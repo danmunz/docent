@@ -3752,7 +3752,7 @@
       if (!detailItem) return;
 
       renderDetailTitle(detailItem);
-      const thumbSrc = thumbCache[id] || document.getElementById('thumb-' + id)?.src || '';
+      const thumbSrc = thumbCache[id] || document.getElementById('thumb-' + id)?.src || '/api/thumbnail/' + encodeURIComponent(id);
       document.getElementById('detailThumb').src = thumbSrc;
       document.getElementById('detailThumb').alt = getArtworkTitle(detailItem);
       const meta = artworkMeta[id];
