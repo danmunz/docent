@@ -2796,6 +2796,7 @@
   </footer>
 
   <script src="/assets/js/smartcrop.js"></script>
+  <script src="/assets/js/chroma-echo.js"></script>
   <script>
     let artItems = [];
     let currentId = null;
@@ -2810,84 +2811,6 @@
     let collections = [];
     let activeCollectionId = null;
     const thumbCache = {};
-    const _colorCache = {};
-
-    // Dynamic favicon recoloring
-    const _faviconState = { img: null, links: [], originals: [] };
-    function initDynamicFavicon() {
-      const links = document.querySelectorAll('link[rel="icon"][type="image/png"]');
-      if (!links.length) return;
-      _faviconState.links = [...links];
-      _faviconState.originals = [...links].map(l => l.href);
-      const img = new Image();
-      img.crossOrigin = 'anonymous';
-      img.onload = () => { _faviconState.img = img; };
-      img.src = links[0].href;
-    }
-    function recolorFavicon(sourceImg, size, hexColor) {
-      const c = document.createElement('canvas');
-      c.width = c.height = size;
-      const ctx = c.getContext('2d');
-      ctx.drawImage(sourceImg, 0, 0, size, size);
-      const imageData = ctx.getImageData(0, 0, size, size);
-      const d = imageData.data;
-      const r = parseInt(hexColor.slice(1, 3), 16);
-      const g = parseInt(hexColor.slice(3, 5), 16);
-      const b = parseInt(hexColor.slice(5, 7), 16);
-      for (let i = 0; i < d.length; i += 4) {
-        if (d[i + 3] < 10) continue;
-        d[i] = r; d[i + 1] = g; d[i + 2] = b;
-      }
-      ctx.putImageData(imageData, 0, 0);
-      return c.toDataURL('image/png');
-    }
-    function setFaviconColor(hexColor) {
-      const { img, links } = _faviconState;
-      if (!img || !links.length) return;
-      const dataUrl = recolorFavicon(img, 32, hexColor);
-      links.forEach(l => { l.href = dataUrl; });
-    }
-    function resetFavicon() {
-      _faviconState.links.forEach((l, i) => {
-        if (_faviconState.originals[i]) l.href = _faviconState.originals[i];
-      });
-    }
-
-    function extractDominantColor(imgSrc) {
-      if (_colorCache[imgSrc]) return Promise.resolve(_colorCache[imgSrc]);
-      return new Promise(resolve => {
-        const img = new Image();
-        img.onload = () => {
-          const c = document.createElement('canvas');
-          c.width = c.height = 32;
-          const ctx = c.getContext('2d');
-          ctx.drawImage(img, 0, 0, 32, 32);
-          const d = ctx.getImageData(0, 0, 32, 32).data;
-          const pixels = [];
-          for (let i = 0; i < d.length; i += 4) {
-            if (d[i + 3] < 128) continue;
-            const pr = d[i], pg = d[i + 1], pb = d[i + 2];
-            const mx = Math.max(pr, pg, pb), mn = Math.min(pr, pg, pb);
-            if (mx < 20 || mn > 240) continue;
-            const sat = mx > 0 ? (mx - mn) / mx : 0;
-            pixels.push({ r: pr, g: pg, b: pb, sat });
-          }
-          if (!pixels.length) { resolve('#3A3632'); return; }
-          pixels.sort((a, b) => b.sat - a.sat);
-          const top = Math.max(1, Math.floor(pixels.length * 0.1));
-          let r = 0, g = 0, b = 0;
-          for (let i = 0; i < top; i++) { r += pixels[i].r; g += pixels[i].g; b += pixels[i].b; }
-          let avg = [r / top, g / top, b / top];
-          const gray = (avg[0] + avg[1] + avg[2]) / 3;
-          avg = avg.map(v => Math.min(255, Math.round(gray + (v - gray) * 1.5)));
-          const hex = '#' + avg.map(v => v.toString(16).padStart(2, '0')).join('');
-          _colorCache[imgSrc] = hex;
-          resolve(hex);
-        };
-        img.onerror = () => resolve('#3A3632');
-        img.src = imgSrc;
-      });
-    }
 
     let artworkMeta = {};
     let atmosphereResult = null;
@@ -3203,31 +3126,20 @@
         }
       });
 
-      let _lastHoveredCardId = null;
-      grid.addEventListener('mouseover', async (e) => {
-        const card = e.target.closest('.art-card');
-        if (!card) return;
-        const cardId = card.dataset.id;
-        _lastHoveredCardId = cardId;
-        const src = thumbCache[cardId];
-        if (!src) return;
-        const color = await extractDominantColor(src);
-        if (_lastHoveredCardId !== cardId) return;
-        const r = parseInt(color.slice(1,3),16), g = parseInt(color.slice(3,5),16), b = parseInt(color.slice(5,7),16);
-        document.getElementById('logoMark').style.backgroundColor = color;
-        document.querySelector('header').style.backgroundColor = `rgba(${r},${g},${b},0.25)`;
-        document.querySelector('header h1').style.color = color;
-        setFaviconColor(color);
+      // Chroma Echo — hover a painting to echo its dominant color into the
+      // header chrome (logo glyph, wordmark, header wash, icon glyphs, favicon).
+      // Functional colors stay put: the jade status dot is hardcoded in CSS and
+      // is not a target here; the clay Art Mode fill never echoes (only its glow).
+      ChromaEcho.initFavicon();
+      ChromaEcho.bindGallery(grid, headerEl, {
+        cardSelector: '.art-card',
+        srcFor: card => thumbCache[card.dataset.id],
+        logo: document.getElementById('logoMark'),
+        word: document.querySelector('header h1'),
+        icons: [...headerEl.querySelectorAll('.header-controls button:not(#btnArtMode)')],
+        pill: document.getElementById('tvStatus'),
+        cta: document.getElementById('btnArtMode'),
       });
-      grid.addEventListener('mouseleave', () => {
-        _lastHoveredCardId = null;
-        document.getElementById('logoMark').style.backgroundColor = '';
-        document.querySelector('header').style.backgroundColor = '';
-        document.querySelector('header h1').style.color = '';
-        resetFavicon();
-      });
-
-      initDynamicFavicon();
     }
 
     async function loadArtworkMeta() {
