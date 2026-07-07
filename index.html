@@ -239,52 +239,6 @@
 
     /* App constants (JS-driven zoom variable — do not rename) */
     --thumb-size: 220px;
-
-    /* ==========================================================
-       Legacy aliases — remove in Phase 8
-       ========================================================== */
-    --color-gallery-white: var(--paper); /* legacy alias — remove in Phase 8 */
-    --color-linen: var(--linen); /* legacy alias — remove in Phase 8 */
-    --color-parchment: var(--parchment); /* legacy alias — remove in Phase 8 */
-    --color-stone: var(--stone); /* legacy alias — remove in Phase 8 */
-    --color-graphite: var(--graphite); /* legacy alias — remove in Phase 8 */
-    --color-charcoal: var(--bark); /* legacy alias — remove in Phase 8 */
-    --color-soot: var(--soot); /* legacy alias — remove in Phase 8 */
-    --color-ultramarine-50: var(--clay-50); /* legacy alias — remove in Phase 8 */
-    --color-ultramarine-200: var(--clay-200); /* legacy alias — remove in Phase 8 */
-    --color-ultramarine-400: var(--clay-400); /* legacy alias — remove in Phase 8 */
-    --color-ultramarine-600: var(--clay-600); /* legacy alias — remove in Phase 8 */
-    --color-ultramarine-800: var(--clay-800); /* legacy alias — remove in Phase 8 */
-    --color-vermillion-50: var(--vermillion-50); /* legacy alias — remove in Phase 8 */
-    --color-vermillion-200: var(--vermillion-400); /* legacy alias — remove in Phase 8 */
-    --color-vermillion-400: var(--vermillion-400); /* legacy alias — remove in Phase 8 */
-    --color-vermillion-600: var(--vermillion-600); /* legacy alias — remove in Phase 8 */
-    --color-vermillion-800: var(--vermillion-800); /* legacy alias — remove in Phase 8 */
-    --color-verdigris-50: var(--jade-50); /* legacy alias — remove in Phase 8 */
-    --color-verdigris-200: var(--jade-200); /* legacy alias — remove in Phase 8 */
-    --color-verdigris-400: var(--jade-400); /* legacy alias — remove in Phase 8 */
-    --color-verdigris-600: var(--jade-600); /* legacy alias — remove in Phase 8 */
-    --color-verdigris-800: var(--jade-800); /* legacy alias — remove in Phase 8 */
-    --color-ochre-50: rgba(199, 154, 69, 0.10); /* brass-500 tint — legacy alias — remove in Phase 8 */
-    --color-ochre-200: var(--brass-300); /* legacy alias — remove in Phase 8 */
-    --color-ochre-400: var(--brass-500); /* legacy alias — remove in Phase 8 */
-    --color-ochre-600: var(--brass-500); /* legacy alias — remove in Phase 8 */
-    --color-ochre-800: var(--brass-500); /* legacy alias — remove in Phase 8 */
-    --surface2: var(--surface-inset); /* legacy alias — remove in Phase 8 */
-    --border: var(--border-soft); /* legacy alias — remove in Phase 8 */
-    --text: var(--text-body); /* legacy alias — remove in Phase 8 */
-    --text2: var(--text-muted); /* legacy alias — remove in Phase 8 */
-    --accent-glow: var(--accent-tint); /* legacy alias — remove in Phase 8 */
-    --success: var(--status); /* legacy alias — remove in Phase 8 */
-    --font-body: var(--font-ui); /* legacy alias — remove in Phase 8 */
-    --duration-feedback: var(--dur-feedback); /* legacy alias — remove in Phase 8 */
-    --duration-hover: var(--dur-hover); /* legacy alias — remove in Phase 8 */
-    --duration-entrance: var(--dur-entrance); /* legacy alias — remove in Phase 8 */
-    --duration-nav: var(--dur-panel); /* legacy alias — remove in Phase 8 */
-    --ease-entrance: var(--ease-out-expo); /* legacy alias — remove in Phase 8 */
-    --ease-exit: var(--ease-in-expo); /* legacy alias — remove in Phase 8 */
-    --shadow-pop: 3px 3px 0; /* legacy pop-art token — remove in Phase 8 */
-    --card-border: 2px solid var(--bark); /* legacy pop-art token — remove in Phase 8 */
   }
 
   /* Atelier signature keyframes — import once, reuse everywhere */
@@ -313,7 +267,7 @@
   * { box-sizing: border-box; margin: 0; padding: 0; }
 
   :focus-visible {
-    outline: 2px solid var(--color-ultramarine-400);
+    outline: 2px solid var(--clay-400);
     outline-offset: 2px;
   }
 
@@ -698,7 +652,7 @@
     justify-content: center;
     color: transparent;
     font-size: 12px;
-    background: linear-gradient(90deg, var(--surface) 25%, var(--surface2) 50%, var(--surface) 75%);
+    background: linear-gradient(90deg, var(--surface) 25%, var(--surface-inset) 50%, var(--surface) 75%);
     background-size: 200% 100%;
     animation: skeleton-shimmer 1.5s infinite;
   }
@@ -714,8 +668,8 @@
     justify-content: center;
     flex-direction: column;
     gap: 6px;
-    background: var(--surface2);
-    color: var(--text2);
+    background: var(--surface-inset);
+    color: var(--text-muted);
     font-size: 12px;
     cursor: pointer;
   }
@@ -754,7 +708,7 @@
   .art-card .info {
     padding: var(--space-xs) var(--space-sm);
     font-size: 12px;
-    color: var(--text2);
+    color: var(--text-muted);
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -818,25 +772,25 @@
 
   /* Upload drop zone */
   .upload-zone {
-    border: 2px dashed var(--color-stone);
+    border: 2px dashed var(--stone);
     border-radius: var(--radius-xl);
     padding: var(--space-2xl) var(--space-md);
     text-align: center;
-    color: var(--text2);
+    color: var(--text-muted);
     cursor: pointer;
     transition: border-color 0.2s, background 0.2s, padding 0.2s;
     margin: var(--space-lg);
-    background: var(--color-linen);
+    background: var(--linen);
   }
 
   .upload-zone:hover {
-    border-color: var(--color-ultramarine-400);
-    background: var(--color-ultramarine-50);
+    border-color: var(--clay-400);
+    background: var(--clay-50);
   }
 
   .upload-zone.dragover {
-    border-color: var(--color-ultramarine-400);
-    background: var(--color-ultramarine-50);
+    border-color: var(--clay-400);
+    background: var(--clay-50);
   }
 
   /* Collapsed: a review session is active, so the drop target recedes to a
@@ -854,7 +808,7 @@
     50% { box-shadow: 0 0 20px 4px rgba(43,79,160,0.1); }
   }
 
-  .upload-zone h3 { color: var(--text); margin-bottom: 8px; font-size: 1.125rem; font-family: var(--font-ui); font-weight: 500; letter-spacing: -0.01em; }
+  .upload-zone h3 { color: var(--text-body); margin-bottom: 8px; font-size: 1.125rem; font-family: var(--font-ui); font-weight: 500; letter-spacing: -0.01em; }
   .upload-zone p { font-size: 13px; }
 
   .upload-zone input[type="file"] { display: none; }
@@ -867,13 +821,13 @@
     gap: 8px;
     margin: var(--space-md) var(--space-lg) 0;
     font-size: 15px;
-    color: var(--text2);
+    color: var(--text-muted);
     font-family: var(--font-ui);
   }
   .upload-step-bar.active { display: flex; }
-  .upload-step-bar .step { color: var(--text2); }
+  .upload-step-bar .step { color: var(--text-muted); }
   .upload-step-bar .step.current { color: var(--accent); font-weight: 600; }
-  .upload-step-bar .step-sep { color: var(--border); }
+  .upload-step-bar .step-sep { color: var(--border-soft); }
 
   /* Upload preview */
   .upload-preview {
@@ -882,7 +836,7 @@
     padding: 16px;
     background: var(--surface);
     border-radius: var(--radius-lg);
-    border: 1px solid var(--border);
+    border: 1px solid var(--border-soft);
   }
 
   .upload-preview.active { display: flex; flex-direction: column; gap: 14px; }
@@ -917,7 +871,7 @@
 
   .upload-thumb-item .thumb-name {
     font-size: 13px;
-    color: var(--text2);
+    color: var(--text-muted);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -944,11 +898,11 @@
     border-radius: 50%;
     flex-shrink: 0;
   }
-  .thumb-status.pending { color: var(--text2); }
-  .thumb-status.pending .dot { background: var(--border); }
-  .thumb-status.ok { color: var(--text2); }
+  .thumb-status.pending { color: var(--text-muted); }
+  .thumb-status.pending .dot { background: var(--border-soft); }
+  .thumb-status.ok { color: var(--text-muted); }
   .thumb-status.ok .dot { background: rgba(68, 204, 102, 0.9); }
-  .thumb-status.warn { color: var(--text); font-weight: 600; }
+  .thumb-status.warn { color: var(--text-body); font-weight: 600; }
   .thumb-status.warn .dot { background: rgba(255, 180, 0, 0.95); }
 
   .thumb-actions {
@@ -964,12 +918,12 @@
     font-weight: 400;
     text-transform: none;
     letter-spacing: normal;
-    color: var(--text2);
+    color: var(--text-muted);
     cursor: pointer;
     text-decoration: underline;
   }
   .thumb-action-link:hover { color: var(--accent); box-shadow: none; transform: none; }
-  .thumb-action-sep { color: var(--border); margin: 0 4px; }
+  .thumb-action-sep { color: var(--border-soft); margin: 0 4px; }
 
   .upload-preview .upload-controls {
     display: flex;
@@ -979,7 +933,7 @@
 
   .upload-preview label {
     font-size: 14px;
-    color: var(--text2);
+    color: var(--text-muted);
   }
 
   /* Footer row: matte choice on the left, status + primary actions on the
@@ -1006,7 +960,7 @@
   }
   .upload-status-text {
     font-size: 14px;
-    color: var(--text2);
+    color: var(--text-muted);
     margin: 0;
     white-space: nowrap;
   }
@@ -1022,18 +976,18 @@
 
   .upload-progress .progress-label {
     font-size: 13px;
-    color: var(--text);
+    color: var(--text-body);
   }
 
   .upload-progress .progress-sublabel {
     font-size: 11px;
-    color: var(--text2);
+    color: var(--text-muted);
   }
 
   .progress-bar-track {
     width: 100%;
     height: 6px;
-    background: var(--surface2);
+    background: var(--surface-inset);
     border-radius: 3px;
     overflow: hidden;
   }
@@ -1061,7 +1015,7 @@
     display: flex;
     justify-content: space-between;
     font-size: 11px;
-    color: var(--text2);
+    color: var(--text-muted);
   }
 
   /* Two explicit, checked-off stages instead of one swapped text label —
@@ -1072,9 +1026,9 @@
     gap: 4px;
     font-size: 12px;
   }
-  .progress-stages .stage { color: var(--text2); }
+  .progress-stages .stage { color: var(--text-muted); }
   .progress-stages .stage.active { color: var(--accent); font-weight: 600; }
-  .progress-stages .stage.done { color: var(--text2); }
+  .progress-stages .stage.done { color: var(--text-muted); }
   .progress-stages .stage .mark { display: inline-block; width: 14px; }
 
   /* Detail panel title */
@@ -1096,12 +1050,12 @@
   }
 
   .detail-title-wrap h3:hover {
-    border-bottom-color: var(--text2);
+    border-bottom-color: var(--text-muted);
   }
 
   .detail-title-wrap .edit-icon {
     font-size: 14px;
-    color: var(--text2);
+    color: var(--text-muted);
     cursor: pointer;
     opacity: 0.5;
     transition: opacity 0.15s;
@@ -1120,8 +1074,8 @@
 
   .detail-title-edit input {
     flex: 1;
-    background: var(--surface2);
-    color: var(--text);
+    background: var(--surface-inset);
+    color: var(--text-body);
     border: 1px solid var(--accent);
     padding: 6px 10px;
     border-radius: var(--radius-sm);
@@ -1155,7 +1109,7 @@
 
   .detail-panel .detail-info {
     font-size: 13px;
-    color: var(--text2);
+    color: var(--text-muted);
     margin-bottom: 16px;
   }
 
@@ -1171,7 +1125,7 @@
     align-items: center;
     gap: 4px;
     padding: 3px 10px;
-    background: var(--color-ultramarine-50);
+    background: var(--clay-50);
     color: var(--accent);
     border-radius: 12px;
     font-size: 11px;
@@ -1192,7 +1146,7 @@
     letter-spacing: 0.08em;
     text-transform: uppercase;
     margin-bottom: 8px;
-    color: var(--text2);
+    color: var(--text-muted);
   }
 
   .matte-type-row {
@@ -1215,7 +1169,7 @@
                 color var(--dur-feedback) var(--ease-out-expo);
   }
 
-  .matte-type-btn:hover { background: var(--glass-hi); color: var(--text); }
+  .matte-type-btn:hover { background: var(--glass-hi); color: var(--text-body); }
   .matte-type-btn.active { background: var(--accent-tint); color: var(--accent); border-color: rgba(152, 69, 46, 0.28); }
 
   .matte-color-row {
@@ -1244,7 +1198,7 @@
     left: 50%;
     transform: translateX(-50%);
     font-size: 9px;
-    color: var(--text2);
+    color: var(--text-muted);
     white-space: nowrap;
   }
 
@@ -1277,7 +1231,7 @@
     right: 16px;
     background: none;
     border: none;
-    color: var(--text2);
+    color: var(--text-muted);
     font-size: 20px;
     cursor: pointer;
     padding: 4px;
@@ -1315,7 +1269,7 @@
     top: 100%;
     left: 0;
     background: var(--surface);
-    border: 1px solid var(--border);
+    border: 1px solid var(--border-soft);
     border-radius: var(--radius-md);
     min-width: 180px;
     z-index: 50;
@@ -1330,14 +1284,14 @@
     padding: 8px 14px;
     font-size: 13px;
     cursor: pointer;
-    color: var(--text);
+    color: var(--text-body);
     transition: background 0.1s;
   }
 
-  .collection-dropdown-item:hover { background: var(--surface2); }
+  .collection-dropdown-item:hover { background: var(--surface-inset); }
 
   .collection-dropdown-item.empty {
-    color: var(--text2);
+    color: var(--text-muted);
     font-style: italic;
     cursor: default;
   }
@@ -1764,7 +1718,7 @@
   .ai-meta-section {
     margin-top: 16px;
     padding-top: 16px;
-    border-top: 1px solid var(--border);
+    border-top: 1px solid var(--border-hair);
   }
 
   .ai-meta-section h4 {
@@ -1772,7 +1726,7 @@
     font-weight: 600;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: var(--text2);
+    color: var(--text-muted);
     margin-bottom: 10px;
   }
 
@@ -1784,8 +1738,8 @@
     gap: 8px;
   }
 
-  .ai-meta-row .label { color: var(--text2); flex-shrink: 0; }
-  .ai-meta-row .value { color: var(--text); text-align: right; }
+  .ai-meta-row .label { color: var(--text-faint); flex-shrink: 0; }
+  .ai-meta-row .value { color: var(--text-body); text-align: right; }
 
   /* Wikipedia links — invisible until curious */
   a.wiki-link {
@@ -1823,16 +1777,17 @@
 
   .vibe-pill {
     padding: 3px 10px;
-    border-radius: 12px;
-    font-size: 11px;
-    background: var(--color-ochre-50);
-    color: var(--color-ochre-600);
-    border: 1px solid var(--color-ochre-200);
+    border-radius: var(--radius-pill);
+    font: var(--type-micro);
+    letter-spacing: 0.02em;
+    background: rgba(199, 154, 69, 0.10);
+    color: var(--brass-500);
+    border: 1px solid var(--brass-300);
   }
 
   .ai-description {
     font-size: 13px;
-    color: var(--text2);
+    color: var(--text-muted);
     font-style: italic;
     margin: 8px 0;
     line-height: 1.5;
@@ -2780,13 +2735,13 @@
       </div>
 
       <div class="settings-group" id="usageSection" style="display:none">
-        <label>API Usage <span style="font-weight:normal;color:var(--text2)" id="usageMonth"></span></label>
-        <div id="usageDisplay" style="font-size:13px;color:var(--text2);line-height:1.8"></div>
+        <label>API Usage <span style="font-weight:normal;color:var(--text-muted)" id="usageMonth"></span></label>
+        <div id="usageDisplay" style="font-size:13px;color:var(--text-muted);line-height:1.8"></div>
       </div>
 
       <div class="settings-section" id="storageSection" style="display:none">
         <div class="settings-section-title">TV Storage</div>
-        <div id="storageDisplay" style="font-size:13px;color:var(--text2);line-height:1.8"></div>
+        <div id="storageDisplay" style="font-size:13px;color:var(--text-muted);line-height:1.8"></div>
       </div>
 
       <div class="settings-actions">
@@ -2795,7 +2750,7 @@
         <button onclick="reanalyzeAll()" title="Re-run AI analysis on all artwork">Re-analyze All</button>
         <button onclick="closeSettings()" title="Close settings">Close</button>
       </div>
-      <div id="reanalyzeWarning" style="display:none;font-size:12px;color:var(--text2);margin-top:8px;padding:8px;background:var(--surface2);border-radius:6px"></div>
+      <div id="reanalyzeWarning" style="display:none;font-size:12px;color:var(--text-muted);margin-top:8px;padding:8px;background:var(--surface-inset);border-radius:6px"></div>
       <div class="batch-progress" id="batchProgress"></div>
     </div>
   </div>
@@ -3236,7 +3191,7 @@
 
     async function loadArt() {
       const grid = document.getElementById('artGrid');
-      grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:40px;color:var(--text2)"><div class="spinner"></div><br>Loading artwork...</div>';
+      grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:40px;color:var(--text-muted)"><div class="spinner"></div><br>Loading artwork...</div>';
 
       try {
         const data = await api('/art');
@@ -3370,7 +3325,7 @@
         }
       }
       const failBadge = meta?.ai_failed
-        ? '<span class="aspect-badge" style="background:var(--color-vermillion-600)" title="AI analysis failed">&#9888;</span>'
+        ? '<span class="aspect-badge" style="background:var(--danger)" title="AI analysis failed">&#9888;</span>'
         : '';
       const captionArtist = meta?.ai_meta?.artist;
       const captionYear = meta?.ai_meta?.year;
@@ -5358,7 +5313,7 @@
     function renderSyncList(syncs) {
       const list = document.getElementById('syncList');
       if (!syncs.length) {
-        list.innerHTML = '<div style="font-size:13px;color:var(--text2);padding:8px 0">No syncs configured</div>';
+        list.innerHTML = '<div style="font-size:13px;color:var(--text-muted);padding:8px 0">No syncs configured</div>';
         return;
       }
       list.innerHTML = syncs.map(s => `
