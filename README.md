@@ -25,7 +25,7 @@ Docent is a local web app that puts art on your TV. Drop an image in, press **"D
 
 - **One-click display** — browse your gallery and press "Display on Frame" to instantly show any artwork on your TV. No Samsung app needed
 - Drag-and-drop upload with 16:9 compliance checking and built-in crop editor — images go straight to your TV's storage
-- Dense gallery grid with hover title overlays, lazy-loaded thumbnails, lightbox preview, and keyboard navigation
+- Dense gallery grid with persistent artwork titles, lazy-loaded thumbnails, lightbox preview, and keyboard navigation
 - Automatic year grouping with adaptive bucketing and a sticky group navigation bar
 - Matte selection (shadow box, modern, panoramic) and bulk operations
 - Collections for organizing artwork into named groups
