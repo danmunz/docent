@@ -1573,7 +1573,10 @@
     display: none;
     position: fixed;
     inset: 0;
-    background: rgba(28,26,23,0.75);
+    /* Darker than the standard scrim on purpose: the editing canvas is
+       near-black and needs contrast, but the tone is palette-aligned (soot). */
+    background: rgba(26, 22, 19, 0.74);
+    backdrop-filter: var(--blur-scrim);
     z-index: 2000;
     align-items: center;
     justify-content: center;
@@ -1582,9 +1585,10 @@
   .crop-modal.active { display: flex; }
 
   .crop-modal-content {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 12px;
+    background: var(--surface-card);
+    border: 1px solid var(--border-hair);
+    border-radius: var(--radius-2xl);
+    box-shadow: var(--shadow-lg);
     padding: 24px;
     max-width: 860px;
     width: 95vw;
@@ -1600,7 +1604,7 @@
 
   .crop-queue-indicator {
     font-size: 12px;
-    color: var(--text2);
+    color: var(--text-faint);
     margin-bottom: 8px;
   }
 
@@ -1636,7 +1640,7 @@
     flex: 0 0 170px;
     min-height: 120px;
     background: #000;
-    border: 1px solid var(--border);
+    border: 1px solid var(--border-hair);
     border-radius: var(--radius-sm);
     overflow: hidden;
   }
@@ -1650,7 +1654,7 @@
 
   .crop-controls label {
     font-size: 13px;
-    color: var(--text2);
+    color: var(--text-muted);
   }
 
   .crop-controls input[type="range"] {
@@ -1660,26 +1664,26 @@
 
   .crop-controls span {
     font-size: 13px;
-    color: var(--text2);
+    color: var(--text-muted);
     min-width: 40px;
   }
 
   .crop-caption {
     font-size: 13px;
-    color: var(--text);
+    color: var(--text-body);
     margin-bottom: 4px;
     min-height: 18px;
   }
 
   .crop-upsell {
     font-size: 12px;
-    color: var(--text2);
+    color: var(--text-faint);
     margin-bottom: 8px;
   }
 
   .crop-info {
     font-size: 12px;
-    color: var(--text2);
+    color: var(--text-faint);
     margin-bottom: 16px;
   }
 
@@ -1699,10 +1703,10 @@
   }
   .crop-actions-label {
     font-size: 14px;
-    color: var(--text2);
+    color: var(--text-muted);
   }
   .crop-actions-divider {
-    border-top: 1px solid var(--border);
+    border-top: 1px solid var(--border-hair);
     margin: 2px 0;
   }
   .crop-actions-exit {
@@ -1716,14 +1720,15 @@
   .lightbox {
     position: fixed;
     inset: 0;
-    background: rgba(28,26,23,0.94);
+    /* Art on near-black is correct — kept dark, tone aligned to the soot palette. */
+    background: rgba(26, 22, 19, 0.94);
     z-index: 2500;
     display: flex;
     align-items: center;
     justify-content: center;
     opacity: 0;
     visibility: hidden;
-    transition: opacity var(--duration-nav) var(--ease-entrance), visibility var(--duration-nav);
+    transition: opacity var(--dur-panel) var(--ease-out-expo), visibility var(--dur-panel);
     cursor: zoom-out;
   }
 
@@ -1747,7 +1752,7 @@
     cursor: pointer;
     padding: 4px;
     z-index: 2501;
-    transition: color 0.15s;
+    transition: color var(--dur-feedback) var(--ease-out-expo);
   }
 
   .lightbox-close:hover { color: #fff; background: none; border: none; }
