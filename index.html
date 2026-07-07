@@ -3268,7 +3268,14 @@
       const parts = [];
       if (ai?.artist) parts.push(ai.artist);
       if (ai?.year) parts.push(ai.year);
-      document.getElementById('heroTitle').textContent = getArtworkTitle(item);
+      // Hero caption already shows the artist on its own attribution line, so
+      // drop a redundant trailing " - {artist}" from the composite title here
+      // (display-only; getArtworkTitle and every other surface are untouched).
+      let heroTitleText = getArtworkTitle(item);
+      if (ai?.artist && heroTitleText.endsWith(' - ' + ai.artist)) {
+        heroTitleText = heroTitleText.slice(0, -(ai.artist.length + 3));
+      }
+      document.getElementById('heroTitle').textContent = heroTitleText;
       document.getElementById('heroArtist').textContent = parts.join(', ');
       const img = document.getElementById('heroImg');
       img.src = heroImgSrc(item.content_id);
