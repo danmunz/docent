@@ -1134,21 +1134,24 @@
   .detail-panel {
     position: fixed;
     top: 0; right: 0;
-    width: 380px;
+    width: var(--drawer-w);
     height: 100vh;
-    background: var(--color-gallery-white);
-    border-left: 2px solid var(--color-parchment);
+    background: var(--glass-strong);
+    backdrop-filter: var(--blur-panel);
+    -webkit-backdrop-filter: var(--blur-panel);
+    border-left: 1px solid var(--glass-edge);
+    box-shadow: var(--shadow-drawer);
     padding: var(--space-lg);
     z-index: 300;
     overflow-y: auto;
     transform: translateX(100%);
-    transition: transform var(--duration-entrance) var(--ease-entrance);
+    transition: transform var(--dur-panel) var(--ease-out-expo);
     visibility: hidden;
   }
 
   .detail-panel.active { transform: translateX(0); visibility: visible; }
 
-  .detail-panel h3 { margin-bottom: 16px; font-size: 1.5rem; font-family: var(--font-display); font-weight: 600; letter-spacing: -0.015em; }
+  .detail-panel h3 { margin-bottom: 16px; font: var(--type-display-md); letter-spacing: -0.015em; }
 
   .detail-panel .detail-info {
     font-size: 13px;
@@ -1283,14 +1286,22 @@
   .overlay {
     position: fixed;
     inset: 0;
-    background: rgba(28,26,23,0.4);
+    background: var(--scrim);
+    backdrop-filter: var(--blur-scrim);
+    -webkit-backdrop-filter: var(--blur-scrim);
     z-index: 99;
     opacity: 0;
     visibility: hidden;
-    transition: opacity var(--duration-nav), visibility var(--duration-nav);
+    transition: opacity var(--dur-fade), visibility var(--dur-fade);
   }
 
   .overlay.active { opacity: 1; visibility: visible; }
+
+  /* Below this width the 460px drawer would eat the viewport — go full-width.
+     Deliberate ladder: 600px (existing modals) < 960px (drawer sheet). */
+  @media (max-width: 960px) {
+    .detail-panel { width: 100%; }
+  }
 
   /* Collection add dropdown */
   .collection-dropdown {
