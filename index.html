@@ -250,15 +250,6 @@
     from { opacity: 0; transform: translateY(26px); }
     to   { opacity: 1; transform: none; }
   }
-  @keyframes atelier-sheen {
-    0%        { transform: translateX(-140%) skewX(-16deg); }
-    60%, 100% { transform: translateX(360%)  skewX(-16deg); }
-  }
-  @keyframes atelier-kenburns {
-    0%   { transform: scale(1.02) translate(0, 0); }
-    50%  { transform: scale(1.08) translate(-1.2%, -1%); }
-    100% { transform: scale(1.02) translate(0, 0); }
-  }
   @keyframes atelier-glow-pulse {
     0%, 100% { opacity: 0.45; }
     50%      { opacity: 0.85; }
@@ -431,58 +422,65 @@
   select:hover { background: rgba(255, 255, 255, 0.9); }
   select:focus { border-color: var(--accent); box-shadow: var(--edge-top); outline: none; }
 
-  /* Living hero band (Phase 5a) */
+  /* Living hero band — Main + Rail (Chroma Wash) */
   .hero {
-    position: relative;
     display: flex;
-    align-items: center;
-    margin: 0 var(--inset-frame) var(--inset-frame);
-    height: clamp(220px, 34vw, 360px);
+    gap: var(--space-sm);
+    margin: var(--space-sm) var(--inset-frame) var(--inset-frame);
+    min-height: clamp(240px, 32vw, 360px);
     border-radius: var(--radius-3xl);
     overflow: hidden;
     box-shadow: var(--shadow-lg), inset 0 0 0 1px rgba(255, 255, 255, 0.5);
   }
-  .hero-img {
+  .hero-main {
+    flex: 1 1 68%;
+    position: relative;
+    display: flex;
+    overflow: hidden;
+    min-width: 0;
+  }
+  /* Same thumbnail as the foil card, blown up and blurred into an ambient
+     color field — blur conceals resolution, so it holds at any source size. */
+  .hero-wash {
     position: absolute;
-    inset: -4% -2%;
-    width: 104%;
-    height: 110%;
+    inset: -30%;
+    width: 160%;
+    height: 160%;
     object-fit: cover;
-    cursor: pointer;
-    opacity: 1;
-    transition: opacity 550ms ease;
-    animation: atelier-kenburns 20s ease-in-out infinite;
+    filter: blur(60px) saturate(1.5) brightness(1.1);
+    transition: opacity 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+    pointer-events: none;
+    z-index: 0;
   }
-  .hero-veil-l {
+  /* Soft left scrim so the caption always sits on a consistent light base,
+     regardless of the blurred artwork colors behind it. */
+  .hero-main::before {
+    content: "";
     position: absolute;
     inset: 0;
+    z-index: 1;
     pointer-events: none;
-    background: linear-gradient(90deg, rgba(253, 252, 250, 0.95) 0%, rgba(253, 252, 250, 0.55) 34%, transparent 62%);
+    background: linear-gradient(90deg,
+      rgba(253, 252, 250, 0.92) 0%,
+      rgba(253, 252, 250, 0.55) 34%,
+      transparent 62%);
   }
-  .hero-veil-b {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    background: linear-gradient(180deg, transparent 42%, rgba(40, 36, 32, 0.22) 100%);
-  }
-  .hero-sheen {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: 0;
-    width: 34%;
-    pointer-events: none;
-    background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.35), transparent);
-    animation: atelier-sheen 7s ease-in-out 1.4s infinite;
+  .hero-main-inner {
+    position: relative;
+    z-index: 2;
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: clamp(16px, 3vw, 40px);
+    padding: clamp(20px, 4vw, 40px);
+    min-width: 0;
   }
   .hero-cap {
     position: relative;
-    margin-left: clamp(20px, 4vw, 40px);
-    margin-right: 20px;
     max-width: 540px;
+    min-width: 0;
     z-index: 2;
-    opacity: 1;
-    transition: opacity 550ms ease;
     animation: atelier-float-in var(--dur-panel) var(--ease-out-expo) both;
   }
   .hero-eyebrow {
@@ -494,14 +492,13 @@
   }
   .hero-title {
     font: var(--type-display-xl);
-    font-size: clamp(30px, 5vw, 54px);
-    line-height: 1.04;
+    /* Fixed-height box; fitHeroTitle() shrinks the font per work so the full
+       title always fits without ellipsis, keeping the hero height constant. */
+    height: clamp(96px, 12vw, 132px);
+    overflow: hidden;
+    line-height: 1.06;
     letter-spacing: var(--track-tight);
     color: var(--ink);
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
   }
   .hero-artist {
     font-family: var(--font-display);
@@ -540,6 +537,92 @@
     border-radius: 50%;
     background: var(--status);
     box-shadow: 0 0 8px var(--status);
+  }
+  /* Crisp foil-framed card — the thumbnail shown small + sharp, in a 16:9 mat */
+  .hero-foil {
+    flex: none;
+    background: #fff;
+    padding: 6px;
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-lg);
+  }
+  .hero-foil-img {
+    display: block;
+    width: clamp(220px, 26vw, 340px);
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+    border-radius: calc(var(--radius-lg) - 4px);
+    cursor: pointer;
+    transition: opacity 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  /* Quiet, secondary "Try Next" rail — flat, never competes with Now Showing */
+  .hero-rail {
+    flex: 1 1 32%;
+    min-width: 0;
+    background: var(--surface);
+    padding: clamp(14px, 1.6vw, 20px);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    overflow: hidden;
+  }
+  .hero-rail-label {
+    font: var(--type-eyebrow);
+    letter-spacing: var(--track-eyebrow);
+    text-transform: uppercase;
+    color: var(--text-faint);
+  }
+  .hero-rail-sub {
+    font: var(--type-sm);
+    font-style: italic;
+    color: var(--text-faint);
+  }
+  .hero-rail-sub:empty { display: none; }
+  .hero-rail-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin-top: 6px;
+  }
+  .hero-rail-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px;
+    border-radius: 12px;
+    cursor: pointer;
+    transition: background 0.15s ease;
+  }
+  .hero-rail-row:hover { background: var(--glass); }
+  .hero-rail-thumb {
+    flex: none;
+    width: 64px;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+    border-radius: 8px;
+  }
+  .hero-rail-text { min-width: 0; }
+  .hero-rail-title {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 17px;
+    line-height: 1.2;
+    color: var(--text-strong);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .hero-rail-artist {
+    font: var(--type-sm);
+    font-size: 13px;
+    color: var(--text-faint);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  @media (max-width: 760px) {
+    .hero { flex-direction: column; }
+    .hero-main, .hero-rail { flex-basis: auto; }
   }
 
   .toolbar {
@@ -681,7 +764,7 @@
   .art-card .thumb.load-error:hover { background: var(--surface); }
 
   /* Persistent caption below the frame — Cormorant title, faint artist · year.
-     Sized off the JS-driven --thumb-size so it stays sane across the 120-400px zoom range. */
+     Sized off the JS-driven --thumb-size so it stays sane across the 220-400px zoom range. */
   .art-card .card-caption {
     padding: 10px 4px 0;
   }
@@ -828,6 +911,176 @@
   .upload-step-bar .step { color: var(--text-muted); }
   .upload-step-bar .step.current { color: var(--accent); font-weight: 600; }
   .upload-step-bar .step-sep { color: var(--border-soft); }
+
+  /* Toolbar "+ Add Artwork" button — dashed border is a subtle callback to the
+     old drop zone, signalling an upload target without holding vertical space. */
+  .add-artwork-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    border-radius: var(--radius-md);
+    background: var(--accent-tint);
+    border: 1.5px dashed rgba(152, 69, 46, 0.35);
+    color: var(--accent);
+    font-family: var(--font-ui);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: none;
+    transition: background var(--dur-feedback), border-color var(--dur-feedback);
+  }
+  .add-artwork-btn:hover {
+    background: color-mix(in srgb, var(--accent-tint) 60%, var(--clay-50, #fff));
+    border-color: rgba(152, 69, 46, 0.55);
+    box-shadow: none;
+    transform: none;
+  }
+  .add-artwork-plus { font-size: 16px; font-weight: 600; line-height: 1; }
+
+  /* Sort control — a self-documenting pill: a mono "SORT" label + the native
+     select (kept for accessibility) styled to read as the current value. */
+  .sort-control {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px 5px 12px;
+    border-radius: var(--radius-md);
+    background: var(--glass);
+    border: 1px solid var(--border-hair);
+  }
+  .sort-control-label {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-faint);
+  }
+  .sort-control select {
+    border: none;
+    background: none;
+    box-shadow: none;
+    padding: 2px 4px;
+    margin: 0;
+    font-family: var(--font-ui);
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-body);
+    cursor: pointer;
+  }
+  .sort-control.active { border-color: rgba(152, 69, 46, 0.30); }
+  .sort-control.active select { color: var(--accent); }
+
+  /* --- Upload drawer (on-demand) --- */
+  .upload-drawer-scrim {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(26, 22, 19, 0.30);
+    backdrop-filter: blur(2px);
+    -webkit-backdrop-filter: blur(2px);
+    z-index: 1400;
+  }
+  .upload-drawer-scrim.open { display: block; animation: drawerFade 0.3s ease both; }
+  .upload-drawer {
+    display: none;
+    position: fixed;
+    top: 84px;
+    left: 50%;
+    width: min(1100px, calc(100vw - 40px));
+    max-height: calc(100vh - 104px);
+    overflow-y: auto;
+    transform: translateX(-50%);
+    background: var(--surface);
+    border: 1px solid var(--border-soft);
+    border-radius: var(--radius-2xl);
+    box-shadow: var(--shadow-lg);
+    z-index: 1450;
+  }
+  .upload-drawer.open { display: block; animation: drawerDown 0.45s cubic-bezier(.16,1,.3,1) both; }
+  .upload-drawer-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 20px 0;
+  }
+  .upload-drawer-title {
+    font-family: var(--font-display);
+    font-style: italic;
+    font-weight: 600;
+    font-size: 22px;
+    color: var(--bark);
+  }
+  .upload-drawer-close {
+    width: 32px;
+    height: 32px;
+    border-radius: var(--radius-round);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    line-height: 1;
+    color: var(--text-muted);
+    background: var(--glass);
+    border: 1px solid var(--border-hair);
+    box-shadow: none;
+    cursor: pointer;
+  }
+  .upload-drawer-close:hover { color: var(--accent); box-shadow: none; transform: none; }
+  /* Inside the drawer the drop zone + preview lose their standalone page
+     margins and sit as panel content. */
+  .upload-drawer .upload-zone { margin: 14px 20px; }
+  .upload-drawer .upload-step-bar { margin: 12px 20px 0; }
+  .upload-drawer .upload-preview { margin: 0 20px 18px; }
+
+  @keyframes drawerFade { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes drawerDown {
+    from { opacity: 0; transform: translateX(-50%) translateY(-14px); }
+    to   { opacity: 1; transform: translateX(-50%) translateY(0); }
+  }
+
+  /* --- Global drag-and-drop overlay --- */
+  .global-drop-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 3000;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    background: rgba(253, 252, 250, 0.85);
+    backdrop-filter: blur(2px);
+    -webkit-backdrop-filter: blur(2px);
+    border: 3px dashed var(--clay-300);
+  }
+  .global-drop-overlay.visible { display: flex; animation: drawerFade 0.25s ease both; }
+  .global-drop-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    pointer-events: none;
+  }
+  .global-drop-plus {
+    width: 72px;
+    height: 72px;
+    border-radius: var(--radius-xl);
+    background: var(--accent-tint);
+    color: var(--accent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 36px;
+    font-weight: 300;
+  }
+  .global-drop-title {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 30px;
+    color: var(--ink, var(--bark));
+  }
+  .global-drop-sub { font-size: 15px; color: var(--graphite, var(--text-muted)); }
 
   /* Upload preview */
   .upload-preview {
@@ -1424,61 +1677,95 @@
 
   .empty-state h3 { color: var(--text-strong); margin-bottom: 8px; font-family: var(--font-ui); font-weight: 500; font-size: 1.125rem; letter-spacing: -0.01em; }
 
-  .group-header {
-    background: var(--surface-card);
-    border: 1px solid var(--border-hair);
-    border-radius: var(--radius-md);
-    overflow: hidden;
-    aspect-ratio: 16/9;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    justify-content: flex-end;
-    padding: var(--space-md);
-    position: relative;
-    cursor: default;
-    box-shadow: var(--shadow-xs);
+  /* Sorted views become sections: the outer grid drops its columns and stacks
+     full-bleed section headers, each followed by its own card grid. */
+  .grid.grouped {
+    display: block;
+    padding: 0 var(--space-lg) var(--space-lg);
   }
-  .group-header::before {
-    content: '';
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 2px;
-    height: 100%;
+  .group-section { margin: 0; }
+  .group-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(var(--thumb-size), 1fr));
+    gap: var(--space-md);
+    padding: var(--space-md) 0 var(--space-lg);
+  }
+
+  /* Full-bleed sticky section header — a warm linen bar that pins beneath the
+     site header + jump nav (offset published by syncStickyOffsets()). */
+  .group-header {
+    position: sticky;
+    top: var(--group-sticky-top, 60px);
+    z-index: 4;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 12px 10px 11px;
+    background: linear-gradient(180deg, var(--linen), color-mix(in srgb, var(--linen) 92%, transparent));
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border-hair);
+  }
+  .group-accent-bar {
+    flex: none;
+    width: 3px;
+    height: 26px;
+    border-radius: 2px;
     background: var(--clay-400);
   }
   .group-header-label {
     font-family: var(--font-display);
     font-style: italic;
     font-weight: 600;
-    font-size: clamp(17px, calc(var(--thumb-size) * 0.1), 26px);
+    font-size: 22px;
     color: var(--bark);
     letter-spacing: var(--track-tight);
     line-height: 1.1;
   }
+  .group-header-label a.wiki-link { color: inherit; }
   .group-header-count {
     font-family: var(--font-mono);
     font-size: 11px;
     font-weight: 500;
     letter-spacing: var(--track-micro);
     text-transform: uppercase;
+    color: var(--text-faint);
+    white-space: nowrap;
+    margin-left: auto;
+  }
+  /* Letter bucket (Artist / Title): oversized initial + inline artist names. */
+  .group-header.letter .group-accent-bar { margin-left: 2px; }
+  .group-header-letter {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 34px;
+    line-height: 1;
     color: var(--accent);
-    margin-top: 6px;
+    min-width: 30px;
   }
-  .group-header.sentinel {
-    background: var(--surface-inset);
-    box-shadow: none;
+  .group-header-sub {
+    font-family: var(--font-display);
+    font-style: italic;
+    font-weight: 600;
+    font-size: 17px;
+    color: var(--bark);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
+  /* Vibe section: jade accent ties it to the AI/status color. */
+  .group-header.vibe .group-accent-bar { background: var(--status, var(--jade-500)); }
+  .group-header-vibe {
+    font-family: var(--font-mono);
+    font-size: 16px;
+    letter-spacing: 0.04em;
+    color: var(--status-text, var(--jade-600));
+  }
+  .group-header.sentinel { background: var(--surface-inset); }
+  .group-header.sentinel .group-accent-bar { background: var(--border-soft); }
   .group-header.sentinel .group-header-label {
     color: var(--text-muted);
-    font-style: italic;
-  }
-  .group-header.sentinel .group-header-count {
-    color: var(--text-faint);
-  }
-  .group-header.sentinel::before {
-    background: var(--border-soft);
+    font-size: 19px;
   }
 
   /* Group navigation strip */
@@ -1524,6 +1811,44 @@
     color: inherit;
     opacity: 0.6;
     margin-left: 4px;
+  }
+
+  /* "Jump to" label prefacing the alphabet / vibe jump bars. */
+  .group-nav-jump {
+    flex-shrink: 0;
+    align-self: center;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: var(--track-micro);
+    text-transform: uppercase;
+    color: var(--text-faint);
+    margin-right: 4px;
+  }
+  /* Alphabet bar: compact square letter pills. */
+  .group-nav.alphabet { gap: 3px; }
+  .group-nav-chip.letter {
+    width: 28px;
+    padding: 6px 0;
+    justify-content: center;
+    text-align: center;
+    font-family: var(--font-mono);
+    font-weight: 600;
+    border-radius: var(--radius-sm);
+    display: inline-flex;
+    align-items: center;
+  }
+  /* Vibe bar: rounded jade keyword pills. */
+  .group-nav-chip.vibe {
+    font-family: var(--font-mono);
+    text-transform: none;
+    color: var(--jade-600);
+    border-color: var(--border-soft);
+  }
+  .group-nav-chip.vibe:hover,
+  .group-nav-chip.vibe:active {
+    background: var(--status-tint, var(--accent-tint));
+    color: var(--status-text);
+    border-color: var(--jade-300);
   }
 
   .crop-modal {
@@ -1783,6 +2108,28 @@
     background: rgba(199, 154, 69, 0.10);
     color: var(--brass-500);
     border: 1px solid var(--brass-300);
+  }
+
+  /* Vibe tags shown on cards while in Vibes sort — grouping vibe highlighted. */
+  .card-vibes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 6px;
+  }
+  .card-vibe-tag {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    padding: 3px 8px;
+    border-radius: var(--radius-pill);
+    color: var(--text-faint);
+    background: var(--surface);
+    border: 1px solid var(--border-hair);
+  }
+  .card-vibe-tag.primary {
+    color: var(--status-text);
+    background: var(--status-tint);
+    border-color: var(--jade-300);
   }
 
   .ai-description {
@@ -2334,70 +2681,6 @@
     color: var(--accent);
   }
 
-  /* Jump-to-current FAB */
-  .jump-to-current {
-    position: fixed;
-    bottom: 24px;
-    right: 24px;
-    z-index: 150;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    height: 40px;
-    padding: 0 14px;
-    border-radius: var(--radius-pill);
-    border: none;
-    background: var(--accent-grad);
-    color: var(--on-accent);
-    font-family: var(--font-ui);
-    font-size: 13px;
-    font-weight: 500;
-    cursor: pointer;
-    box-shadow: var(--glow-clay);
-    opacity: 0;
-    pointer-events: none;
-    transform: translateY(12px);
-    transition: opacity var(--dur-feedback) var(--ease-out-expo), transform var(--dur-panel) var(--ease-out-expo), padding var(--dur-panel) var(--ease-out-expo), border-radius var(--dur-panel) var(--ease-out-expo), width var(--dur-panel) var(--ease-out-expo), box-shadow var(--dur-panel) var(--ease-out-expo);
-    white-space: nowrap;
-  }
-  .jump-to-current.visible {
-    opacity: 1;
-    pointer-events: auto;
-    transform: translateY(0);
-  }
-  .jump-to-current .fab-icon {
-    font-size: 16px;
-    flex-shrink: 0;
-    transition: font-size 0.3s;
-  }
-  .jump-to-current .fab-label {
-    max-width: 120px;
-    overflow: hidden;
-    transition: max-width 0.3s ease, opacity 0.2s;
-    opacity: 1;
-  }
-  .jump-to-current.compact {
-    padding: 0;
-    width: 40px;
-    justify-content: center;
-    border-radius: var(--radius-round);
-  }
-  .jump-to-current.compact .fab-label {
-    max-width: 0;
-    opacity: 0;
-  }
-  .jump-to-current:hover {
-    background: var(--accent-hover);
-    box-shadow: var(--glow-clay-lg);
-  }
-  @keyframes pulse-ring {
-    0% { box-shadow: 0 0 0 0 rgba(152, 69, 46, 0.45); }
-    70% { box-shadow: 0 0 0 12px rgba(152, 69, 46, 0); }
-    100% { box-shadow: 0 0 0 0 rgba(152, 69, 46, 0); }
-  }
-  .jump-to-current.highlight {
-    animation: pulse-ring 0.8s ease-out;
-  }
 </style>
 </head>
 <body>
@@ -2416,15 +2699,24 @@
   </header>
 
   <main>
-  <div class="upload-step-bar" id="uploadStepBar">
-    <span class="step" id="stepReview">Review</span>
-    <span class="step-sep">&rarr;</span>
-    <span class="step" id="stepCrop">Crop</span>
-    <span class="step-sep">&rarr;</span>
-    <span class="step" id="stepUpload">Upload</span>
-  </div>
+  <!-- Upload lives in an on-demand drawer (opened by the toolbar "+ Add
+       Artwork" button or by dropping files anywhere on the page) instead of a
+       permanent drop zone that ate ~100px on every visit. -->
+  <div class="upload-drawer-scrim" id="uploadDrawerScrim" onclick="closeUploadDrawer()"></div>
+  <div class="upload-drawer" id="uploadDrawer" role="dialog" aria-modal="true" aria-label="Add artwork">
+    <div class="upload-drawer-head">
+      <span class="upload-drawer-title">Add Artwork</span>
+      <button class="upload-drawer-close" onclick="closeUploadDrawer()" title="Close" aria-label="Close upload">&times;</button>
+    </div>
+    <div class="upload-step-bar" id="uploadStepBar">
+      <span class="step" id="stepReview">Review</span>
+      <span class="step-sep">&rarr;</span>
+      <span class="step" id="stepCrop">Crop</span>
+      <span class="step-sep">&rarr;</span>
+      <span class="step" id="stepUpload">Upload</span>
+    </div>
 
-  <div class="upload-zone" id="uploadZone">
+    <div class="upload-zone" id="uploadZone">
     <h2 id="uploadZoneTitle" style="font-size:inherit;font-weight:inherit">Upload Artwork</h2>
     <p id="uploadZoneSubtitle">Drag art here. Your TV deserves it.</p>
     <input type="file" id="fileInput" accept="image/*" multiple>
@@ -2448,22 +2740,41 @@
       </div>
     </div>
     <div class="upload-progress" id="uploadProgress" style="display:none"></div>
+    </div>
+  </div>
+
+  <!-- Full-page drop target overlay — the whole window accepts a file drag. -->
+  <div class="global-drop-overlay" id="globalDropOverlay" aria-hidden="true">
+    <div class="global-drop-card">
+      <div class="global-drop-plus">+</div>
+      <div class="global-drop-title">Drop artwork here</div>
+      <div class="global-drop-sub">Your TV deserves it.</div>
+    </div>
   </div>
 
   <section class="hero" id="hero" style="display:none" aria-label="Now showing on your Frame">
-    <img class="hero-img" id="heroImg" src="" alt="" onclick="openHeroDetail()">
-    <div class="hero-veil-l"></div>
-    <div class="hero-veil-b"></div>
-    <div class="hero-sheen"></div>
-    <div class="hero-cap" id="heroCap">
-      <div class="hero-eyebrow">Now Showing</div>
-      <div class="hero-title" id="heroTitle"></div>
-      <div class="hero-artist" id="heroArtist"></div>
-      <div class="hero-actions">
-        <span class="hero-onframe" id="heroOnFrame"><span class="dot"></span>On your Frame</span>
-        <button id="heroDetailsBtn" onclick="openHeroDetail()" title="Open details for the featured artwork">View details</button>
+    <div class="hero-main">
+      <img class="hero-wash" id="heroWash" alt="" aria-hidden="true">
+      <div class="hero-main-inner">
+        <div class="hero-cap" id="heroCap">
+          <div class="hero-eyebrow" id="heroEyebrow">Now Showing</div>
+          <div class="hero-title" id="heroTitle"></div>
+          <div class="hero-artist" id="heroArtist"></div>
+          <div class="hero-actions">
+            <span class="hero-onframe" id="heroOnFrame"><span class="dot"></span>On your Frame</span>
+            <button id="heroDetailsBtn" onclick="openHeroDetail()" title="Open details for the featured artwork">View details</button>
+          </div>
+        </div>
+        <div class="hero-foil">
+          <img class="hero-foil-img" id="heroFoilImg" src="" alt="" onclick="openHeroDetail()">
+        </div>
       </div>
     </div>
+    <aside class="hero-rail" id="heroRail">
+      <div class="hero-rail-label">Try Next</div>
+      <div class="hero-rail-sub" id="heroRailSub"></div>
+      <div class="hero-rail-list" id="heroRailList" onmouseleave="clearHeroPreview()"></div>
+    </aside>
   </section>
 
   <div class="toolbar" id="toolbar">
@@ -2473,23 +2784,29 @@
       </select>
       <button class="btn-icon" onclick="createCollection()" title="New collection">+</button>
     </div>
+    <button class="add-artwork-btn" onclick="openUploadDrawer()" title="Add artwork to your Frame">
+      <span class="add-artwork-plus">+</span>Add Artwork
+    </button>
     <button id="btnSelectMode" onclick="toggleSelectMode()" title="Toggle artwork selection mode">Select</button>
     <span class="selection-info" id="selectionInfo"></span>
     <div class="zoom-control">
       <button onclick="zoomOut()" aria-label="Smaller thumbnails" style="background:none;border:none;font:inherit;color:inherit;padding:0">&minus;</button>
-      <input type="range" id="zoomSlider" min="120" max="400" value="220" step="20"
+      <input type="range" id="zoomSlider" min="220" max="400" value="220" step="20"
              oninput="setZoom(this.value)" aria-label="Thumbnail size">
       <button onclick="zoomIn()" aria-label="Larger thumbnails" style="background:none;border:none;font:inherit;color:inherit;padding:0">+</button>
     </div>
-    <select id="sortSelect" aria-label="Sort artwork by" onchange="setSort(this.value)">
-      <option value="none">Unsorted</option>
-      <option value="title">Title</option>
-      <option value="artist">Artist</option>
-      <option value="year">Year</option>
-      <option value="school">School</option>
-      <option value="medium">Medium</option>
-      <option value="date_added">Date Added</option>
-    </select>
+    <div class="sort-control" id="sortControl">
+      <span class="sort-control-label">Sort</span>
+      <select id="sortSelect" aria-label="Sort artwork by" onchange="setSort(this.value)">
+        <option value="none">Unsorted</option>
+        <option value="title">Title</option>
+        <option value="artist">Artist</option>
+        <option value="year">Year</option>
+        <option value="school">School</option>
+        <option value="medium">Medium</option>
+        <option value="date_added">Date Added</option>
+      </select>
+    </div>
     <div class="spacer"></div>
     <div class="collection-dropdown" id="addToCollectionDropdown" style="display:none">
       <button onclick="toggleCollectionDropdown()" title="Add selected artwork to a collection">Add to Collection</button>
@@ -2891,7 +3208,7 @@
     // --- Zoom ---
 
     function setZoom(val) {
-      val = Math.max(120, Math.min(400, parseInt(val)));
+      val = Math.max(220, Math.min(400, parseInt(val)));
       document.getElementById('artGrid').style.setProperty('--thumb-size', val + 'px');
       document.getElementById('zoomSlider').value = val;
       localStorage.setItem('thumbZoom', val);
@@ -2905,7 +3222,34 @@
       currentSort = value;
       document.getElementById('sortSelect').value = value;
       localStorage.setItem('artSort', value);
+      updateSortControl();
       renderGrid();
+    }
+
+    // Accent the sort pill whenever a non-default sort is active, so it reads
+    // as "on" at a glance.
+    function updateSortControl() {
+      const ctl = document.getElementById('sortControl');
+      if (ctl) ctl.classList.toggle('active', currentSort && currentSort !== 'none');
+    }
+
+    // "Vibes" is only offered once at least one analyzed work carries vibes —
+    // otherwise the option is omitted entirely (not shown disabled).
+    function updateVibesSortOption() {
+      const sel = document.getElementById('sortSelect');
+      if (!sel) return;
+      const has = Object.values(artworkMeta).some(m => m?.ai_meta?.vibes?.length);
+      let opt = sel.querySelector('option[value="vibes"]');
+      if (has && !opt) {
+        opt = document.createElement('option');
+        opt.value = 'vibes';
+        opt.textContent = 'Vibes';
+        sel.appendChild(opt);
+      } else if (!has && opt) {
+        if (currentSort === 'vibes') setSort('none');  // don't strand a gone sort
+        opt.remove();
+      }
+      sel.value = currentSort;  // re-assert (adding an option won't change it)
     }
 
     function parseYearForSort(yearStr) {
@@ -2982,22 +3326,81 @@
         case 'year': return hasAiMeta ? 'Year Unknown' : 'Not Yet Analyzed';
         case 'school': return hasAiMeta ? 'School Unknown' : 'Not Yet Analyzed';
         case 'medium': return hasAiMeta ? 'Medium Unknown' : 'Not Yet Analyzed';
+        case 'vibes': return 'Not Yet Analyzed';
         default: return 'Unknown';
       }
+    }
+
+    // Long AI-generated medium strings ("Woodblock print (ukiyo-e) on paper",
+    // "Oil on panel or canvas") collapse into canonical buckets for grouping
+    // only \u2014 the specific medium is still shown in the detail panel. Ordered:
+    // first matching rule wins (oil-and-gold-leaf \u2192 Oil, not Gold Leaf).
+    const MEDIUM_RULES = [
+      [/\boil\b/, 'Oil on Canvas'],
+      [/\btempera\b/, 'Tempera'],
+      [/\bacrylic\b/, 'Acrylic'],
+      [/woodblock|ukiyo|nishiki/, 'Woodblock Print'],
+      [/lithograph|engraving|etching|drypoint/, 'Print'],
+      [/silk/, 'Painting on Silk'],
+      [/\bink\b/, 'Ink on Paper'],
+      [/watercolou?r|gouache/, 'Watercolor'],
+      [/gold leaf|folding screen/, 'Gold Leaf'],
+      [/photograph/, 'Photography'],
+      [/digital/, 'Digital'],
+    ];
+    function normalizeMedium(raw) {
+      if (!raw) return raw;
+      const key = raw.toLowerCase();
+      for (const [pat, canon] of MEDIUM_RULES) if (pat.test(key)) return canon;
+      return raw;
+    }
+    function normalizeSchool(raw) {
+      if (!raw) return raw;
+      if (/neo-?impressionism/i.test(raw)) return 'Post-Impressionism';
+      return raw;
+    }
+    // Last token as surname \u2192 bucket letter. Works for Western "First Last"
+    // and family-first names like "Utagawa Hiroshige" (\u2192 H) alike.
+    function artistSurname(name) {
+      // Drop parentheticals ("(신학권)", "(1471–1528)"), then take the last
+      // token that begins with a Latin letter — so "Sin Hakgwon (신학권)" buckets
+      // under H, not #.
+      const clean = String(name).replace(/\([^)]*\)/g, ' ').trim();
+      const parts = clean.split(/\s+/).filter(Boolean);
+      for (let i = parts.length - 1; i >= 0; i--) {
+        if (/^[A-Za-z]/.test(parts[i])) return parts[i];
+      }
+      return parts[parts.length - 1] || clean;
+    }
+    function artistBucketLetter(name) {
+      const ch = artistSurname(name).charAt(0).toUpperCase();
+      return /[A-Z]/.test(ch) ? ch : '#';
     }
 
     function getSortedGroupedItems(items) {
       const MISSING_PREFIX = '\uffff';
       const yearBuckets = currentSort === 'year' ? computeYearBuckets(items) : [];
       const missingKey = (item) => MISSING_PREFIX + missingGroupLabel(item, currentSort);
+
+      // Group key: what visually partitions the grid into sections.
       const getGroupKey = (item) => {
         const meta = artworkMeta[item.content_id];
         const ai = meta?.ai_meta;
         switch (currentSort) {
-          case 'artist': return ai?.artist || missingKey(item);
+          case 'artist': return ai?.artist ? artistBucketLetter(ai.artist) : missingKey(item);
           case 'year': return getYearBucket(ai?.year, yearBuckets) || missingKey(item);
-          case 'school': return (ai?.school && ai.school !== 'N/A') ? ai.school : missingKey(item);
-          case 'medium': return ai?.medium || missingKey(item);
+          case 'school': {
+            const s = normalizeSchool(ai?.school);
+            return (s && s !== 'N/A') ? s : missingKey(item);
+          }
+          case 'medium': {
+            const m = normalizeMedium(ai?.medium);
+            return (m && !/^(unknown|n\/a)$/i.test(m)) ? m : missingKey(item);
+          }
+          case 'vibes': {
+            const v = ai?.vibes;
+            return (v && v.length) ? v[0] : missingKey(item);
+          }
           case 'title': {
             const t = getArtworkTitle(item);
             const ch = t.charAt(0).toUpperCase();
@@ -3011,12 +3414,26 @@
         }
       };
 
+      // Sort value: drives ordering. For artist, order within a letter bucket
+      // by surname \u2192 full name \u2192 title; for vibes by keyword \u2192 title.
       const getSortVal = (item) => {
+        const meta = artworkMeta[item.content_id];
+        const ai = meta?.ai_meta;
         if (currentSort === 'year') {
-          const y = parseYearForSort(artworkMeta[item.content_id]?.ai_meta?.year);
+          const y = parseYearForSort(ai?.year);
           return y === Infinity ? getGroupKey(item) : y;
         }
-        if (currentSort === 'date_added') return artworkMeta[item.content_id]?.uploaded_at || MISSING_PREFIX;
+        if (currentSort === 'date_added') return meta?.uploaded_at || MISSING_PREFIX;
+        if (currentSort === 'artist') {
+          const gk = getGroupKey(item);
+          if (gk.startsWith(MISSING_PREFIX)) return gk;
+          return (artistSurname(ai.artist) + ' ' + ai.artist + ' ' + getArtworkTitle(item)).toLowerCase();
+        }
+        if (currentSort === 'vibes') {
+          const gk = getGroupKey(item);
+          if (gk.startsWith(MISSING_PREFIX)) return gk;
+          return (gk + ' ' + getArtworkTitle(item)).toLowerCase();
+        }
         return getGroupKey(item).toLowerCase();
       };
 
@@ -3033,18 +3450,37 @@
       const result = [];
       let lastKey = null;
       let headerIdx = -1;
+      let seenNames = null;  // artist names already listed in the current bucket
       for (const item of sorted) {
         const key = getGroupKey(item);
+        const ai = artworkMeta[item.content_id]?.ai_meta;
         if (key !== lastKey) {
-          const label = key.startsWith(MISSING_PREFIX)
-            ? key.slice(MISSING_PREFIX.length)
-            : formatGroupLabel(key, currentSort);
-          result.push({ type: 'header', label, count: 0 });
+          const isMissing = key.startsWith(MISSING_PREFIX);
+          const bare = isMissing ? key.slice(MISSING_PREFIX.length) : key;
+          let kind = 'plain';
+          if (isMissing) kind = 'sentinel';
+          else if (currentSort === 'artist' || currentSort === 'title') kind = 'letter';
+          else if (currentSort === 'vibes') kind = 'vibe';
+          result.push({
+            type: 'header', kind, key,
+            label: isMissing ? bare : formatGroupLabel(key, currentSort),
+            sublabel: '', names: [],
+            count: 0, sortType: currentSort,
+          });
           headerIdx = result.length - 1;
           lastKey = key;
+          seenNames = new Set();
+        }
+        // Accumulate distinct artist names for the letter-bucket sublabel.
+        if (currentSort === 'artist' && ai?.artist && !seenNames.has(ai.artist)) {
+          seenNames.add(ai.artist);
+          result[headerIdx].names.push(ai.artist);
         }
         result[headerIdx].count++;
         result.push({ type: 'item', item });
+      }
+      for (const e of result) {
+        if (e.type === 'header' && e.names.length) e.sublabel = e.names.join(' \u00b7 ');
       }
       return result;
     }
@@ -3090,7 +3526,7 @@
               headerEl.classList.remove('compact');
               _headerCompact = false;
             }
-            groupNavEl.style.top = headerEl.offsetHeight + 'px';
+            syncStickyOffsets();
             _scrollTicking = false;
           });
           _scrollTicking = true;
@@ -3198,10 +3634,11 @@
         artItems = data.items || [];
         currentId = data.current_id;
         if (data.stale) toast('Showing cached data — TV unreachable', 'info');
+        updateVibesSortOption();
+        updateSortControl();
         updateArtworkCount();
         renderGrid();
         renderHero();
-        _updateCurrentCardObserver();
       } catch (e) {
         grid.innerHTML = `<div class="empty-state"><h3>Could not load artwork</h3><p>${e.message}</p></div>`;
       }
@@ -3218,7 +3655,6 @@
         updateArtworkCount();
         renderGrid();
         renderHero();
-        _updateCurrentCardObserver();
         if (newCount || removedCount) {
           toast(`${newCount} new, ${removedCount} removed`, 'success');
         } else {
@@ -3229,92 +3665,169 @@
       }
     }
 
-    // --- Living hero (Phase 5a) ---
+    // --- Living hero — Main + Rail (Chroma Wash) ---
 
-    let heroRotation = [];
-    let _heroIdx = 0;
-    let _heroTimer = null;
-    let heroCurrentSlideId = null;
+    let heroPinnedId = null;      // the on-Frame displayed work ("Now Showing")
+    let heroPreviewId = null;     // rail row currently hovered, else null
+    let heroSuggestions = [];     // ids of the up-to-4 "Try Next" works
+    let heroCurrentSlideId = null; // whatever the main hero currently shows
 
     function heroImgSrc(id) {
       return thumbCache[id] || '/api/thumbnail/' + encodeURIComponent(id);
     }
 
-    function stopHeroRotation() {
-      if (_heroTimer) { clearInterval(_heroTimer); _heroTimer = null; }
+    // Bare work title (no trailing " - {artist}"); the artist shows on its own
+    // line in the caption / rail row.
+    function heroDisplayTitle(id) {
+      const ai = artworkMeta[id]?.ai_meta;
+      if (ai?.title) return ai.title;
+      const item = artItems.find(a => a.content_id === id) || { content_id: id };
+      let t = getArtworkTitle(item);
+      if (ai?.artist && t.endsWith(' - ' + ai.artist)) t = t.slice(0, -(ai.artist.length + 3));
+      return t;
     }
 
-    function buildHeroRotation() {
-      // Anchor slide is always the current-on-Frame artwork.
-      const currentItem = artItems.find(a => a.content_id === currentId);
-      // Additional slides: analyzed works (real caption data), excluding the anchor.
-      const pool = artItems.filter(a =>
-        a.content_id !== currentId && artworkMeta[a.content_id]?.ai_meta);
-      const sample = [];
-      while (sample.length < 3 && pool.length) {
-        sample.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
-      }
-      if (currentItem) return [currentItem, ...sample];
-      // No known on-Frame item: fall back to analyzed samples, else the first work.
-      if (sample.length) return sample;
-      return artItems.length ? [artItems[0]] : [];
-    }
-
-    function renderHeroSlide(idx) {
-      const item = heroRotation[idx];
-      if (!item) return;
-      heroCurrentSlideId = item.content_id;
-      const ai = artworkMeta[item.content_id]?.ai_meta;
+    function heroArtistYear(id) {
+      const ai = artworkMeta[id]?.ai_meta;
       const parts = [];
       if (ai?.artist) parts.push(ai.artist);
       if (ai?.year) parts.push(ai.year);
-      // Hero caption already shows the artist on its own attribution line, so
-      // drop a redundant trailing " - {artist}" from the composite title here
-      // (display-only; getArtworkTitle and every other surface are untouched).
-      let heroTitleText = getArtworkTitle(item);
-      if (ai?.artist && heroTitleText.endsWith(' - ' + ai.artist)) {
-        heroTitleText = heroTitleText.slice(0, -(ai.artist.length + 3));
-      }
-      document.getElementById('heroTitle').textContent = heroTitleText;
-      document.getElementById('heroArtist').textContent = parts.join(', ');
-      const img = document.getElementById('heroImg');
-      img.src = heroImgSrc(item.content_id);
-      img.alt = getArtworkTitle(item);
-      // "On your Frame" is only truthful for the actual on-Frame work.
-      document.getElementById('heroOnFrame').style.display =
-        (item.content_id === currentId) ? '' : 'none';
+      return parts.join(', ');
     }
+
+    function _shuffle(arr) {
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    // A work is only rail-worthy if it resolves to a real, showable title —
+    // keeps untitled/placeholder works ("Unknown", "My Photo") out of Try Next.
+    function heroHasRealTitle(id) {
+      const t = heroDisplayTitle(id);
+      return !!t && t !== 'Unknown' && t !== 'My Photo';
+    }
+
+    // Blended "Try Next": 1-2 metadata matches (same school/medium), 1 vibe
+    // overlap, 1 wildcard — always excluding the work currently on the Frame.
+    function buildHeroSuggestions() {
+      const pool = artItems
+        .map(a => a.content_id)
+        .filter(id => id !== currentId && artworkMeta[id]?.ai_meta && heroHasRealTitle(id));
+      if (!pool.length) return [];
+      const cur = artworkMeta[currentId]?.ai_meta || {};
+      const curSchool = cur.school ? normalizeSchool(cur.school) : null;
+      const curMedium = cur.medium ? normalizeMedium(cur.medium) : null;
+      const curVibes = Array.isArray(cur.vibes) ? cur.vibes : [];
+
+      const picked = [];
+      const take = (id) => { if (id && !picked.includes(id)) picked.push(id); };
+      const remaining = () => pool.filter(id => !picked.includes(id));
+
+      // 1-2 metadata matches (same normalized school or medium)
+      const metaMatches = _shuffle(remaining().filter(id => {
+        const ai = artworkMeta[id].ai_meta;
+        const s = ai.school ? normalizeSchool(ai.school) : null;
+        const m = ai.medium ? normalizeMedium(ai.medium) : null;
+        return (curSchool && s === curSchool) || (curMedium && m === curMedium);
+      }));
+      take(metaMatches[0]);
+      take(metaMatches[1]);
+
+      // 1 vibe overlap
+      if (curVibes.length) {
+        const vibeMatch = _shuffle(remaining().filter(id => {
+          const v = artworkMeta[id].ai_meta.vibes;
+          return Array.isArray(v) && v.some(x => curVibes.includes(x));
+        }));
+        take(vibeMatch[0]);
+      }
+
+      // 1 wildcard, then backfill to min(4, pool.length)
+      for (const id of _shuffle(remaining())) { if (picked.length >= 4) break; take(id); }
+      return picked.slice(0, 4);
+    }
+
+    function heroSubtext() {
+      const cur = artworkMeta[currentId]?.ai_meta;
+      const school = cur?.school ? normalizeSchool(cur.school) : null;
+      return school ? 'Because you’re showing ' + school : '';
+    }
+
+    // Paint the main hero for a given work (pinned or hover-previewed).
+    // Shrink the title font until the full text fits its fixed-height box, so
+    // the hero height stays constant across works without truncating.
+    function fitHeroTitle() {
+      const el = document.getElementById('heroTitle');
+      const MAX = 42, MIN = 20;
+      let size = MAX;
+      el.style.fontSize = size + 'px';
+      while (size > MIN && el.scrollHeight > el.clientHeight) {
+        size -= 1;
+        el.style.fontSize = size + 'px';
+      }
+    }
+
+    function renderHeroMain(id) {
+      heroCurrentSlideId = id;
+      document.getElementById('heroEyebrow').textContent =
+        (id === heroPinnedId) ? 'Now Showing' : 'Suggested';
+      document.getElementById('heroTitle').textContent = heroDisplayTitle(id);
+      fitHeroTitle();
+      document.getElementById('heroArtist').textContent = heroArtistYear(id);
+      const src = heroImgSrc(id);
+      document.getElementById('heroWash').src = src;
+      const foil = document.getElementById('heroFoilImg');
+      foil.src = src;
+      foil.alt = heroDisplayTitle(id);
+      // "On your Frame" is only truthful for the actually-displayed work.
+      document.getElementById('heroOnFrame').style.display = (id === currentId) ? '' : 'none';
+    }
+
+    function renderHeroRowHtml(id) {
+      const title = heroDisplayTitle(id).replace(/"/g, '&quot;');
+      const artist = (artworkMeta[id]?.ai_meta?.artist || '').replace(/"/g, '&quot;');
+      return `
+        <div class="hero-rail-row" onmouseenter="previewHero('${id}')" onclick="openDetail('${id}')">
+          <img class="hero-rail-thumb" src="${heroImgSrc(id)}" alt="">
+          <div class="hero-rail-text">
+            <div class="hero-rail-title">${title}</div>
+            ${artist ? `<div class="hero-rail-artist">${artist}</div>` : ''}
+          </div>
+        </div>`;
+    }
+
+    function renderHeroRail() {
+      const rail = document.getElementById('heroRail');
+      if (!heroSuggestions.length) { rail.style.display = 'none'; return; }
+      rail.style.display = '';
+      document.getElementById('heroRailSub').textContent = heroSubtext();
+      document.getElementById('heroRailList').innerHTML =
+        heroSuggestions.map(renderHeroRowHtml).join('');
+    }
+
+    function previewHero(id) { heroPreviewId = id; renderHeroMain(id); }
+    function clearHeroPreview() { heroPreviewId = null; renderHeroMain(heroPinnedId); }
 
     function openHeroDetail() {
       if (heroCurrentSlideId) openDetail(heroCurrentSlideId);
     }
 
-    // Re-seeds the rotation set; call wherever artItems is repopulated.
+    // Re-renders the hero; call wherever artItems/currentId change. Pins to the
+    // on-Frame artwork; the rail hover-previews but never auto-rotates.
     function renderHero() {
       const hero = document.getElementById('hero');
       if (!hero) return;
-      if (!artItems.length) { hero.style.display = 'none'; stopHeroRotation(); return; }
-      heroRotation = buildHeroRotation();
-      if (!heroRotation.length) { hero.style.display = 'none'; stopHeroRotation(); return; }
+      if (!artItems.length) { hero.style.display = 'none'; return; }
+      heroPinnedId = artItems.some(a => a.content_id === currentId)
+        ? currentId : artItems[0].content_id;
       hero.style.display = '';
-      _heroIdx = 0;
-      renderHeroSlide(0);
-      stopHeroRotation();
-      if (heroRotation.length >= 2) {
-        _heroTimer = setInterval(() => {
-          _heroIdx = (_heroIdx + 1) % heroRotation.length;
-          const img = document.getElementById('heroImg');
-          const cap = document.getElementById('heroCap');
-          if (!img || !cap) return;
-          img.style.opacity = '0';
-          cap.style.opacity = '0';
-          setTimeout(() => {
-            renderHeroSlide(_heroIdx);
-            img.style.opacity = '1';
-            cap.style.opacity = '1';
-          }, 550);
-        }, 5200);
-      }
+      heroPreviewId = null;
+      heroSuggestions = buildHeroSuggestions();
+      renderHeroMain(heroPinnedId);
+      renderHeroRail();
     }
 
     function renderCardHtml(item) {
@@ -3339,6 +3852,17 @@
       const captionMeta = captionArtist
         ? `${captionArtist}${captionYear ? ' · ' + captionYear : ''}`
         : (captionYear || '');
+      // The artist already lives in .card-meta below, so the title line shows the
+      // bare work title (ai_meta.title) rather than the "Title - Artist" composite;
+      // fall back to the composite for works without AI analysis yet.
+      const cardTitle = meta?.ai_meta?.title || title;
+      // In Vibes sort, surface each work's vibes on the card; the grouping vibe
+      // (vibes[0]) is highlighted, the rest are neutral.
+      let vibesHtml = '';
+      if (currentSort === 'vibes' && meta?.ai_meta?.vibes?.length) {
+        vibesHtml = '<div class="card-vibes">' + meta.ai_meta.vibes.map((v, i) =>
+          `<span class="card-vibe-tag${i === 0 ? ' primary' : ''}">${v}</span>`).join('') + '</div>';
+      }
       return `
         <div class="art-card ${isSelected ? 'selected' : ''} ${isCurrent ? 'current' : ''}"
              data-id="${id}" onclick="onCardClick('${id}', event)">
@@ -3352,8 +3876,9 @@
               : `<div class="thumb loading" id="thumb-${id}">Loading...</div>`}
           </div>
           <div class="card-caption">
-            <div class="card-title">${title}</div>
+            <div class="card-title">${cardTitle}</div>
             ${captionMeta ? `<div class="card-meta">${captionMeta}</div>` : ''}
+            ${vibesHtml}
           </div>
         </div>`;
     }
@@ -3385,51 +3910,108 @@
       if (!items.length) {
         const msg = activeCollectionId ? 'This collection is empty' : 'Your TV is just a TV';
         const sub = activeCollectionId ? 'Select artwork and add them here' : 'Drop some art to change that';
+        grid.classList.remove('grouped');
         grid.innerHTML = `<div class="empty-state"><h3>${msg}</h3><p>${sub}</p></div>`;
+        renderGroupNav(null);
         return;
       }
 
       if (currentSort !== 'none') {
         const grouped = getSortedGroupedItems(items);
-        grid.innerHTML = grouped.map(entry => {
-          if (entry.type === 'header') {
-            const slug = entry.label.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-            const isSentinel = entry.label === 'Not Yet Analyzed';
-            const headerLabel = isSentinel ? entry.label : wikiHeaderLabel(entry.label, currentSort);
-            return `<div class="group-header${isSentinel ? ' sentinel' : ''}" id="group-${slug}">
-              <span class="group-header-label">${headerLabel}</span>
-              <span class="group-header-count">${entry.count} work${entry.count !== 1 ? 's' : ''}</span>
-            </div>`;
-          }
-          return renderCardHtml(entry.item);
-        }).join('');
+        // Section-per-group: each header is a full-bleed sticky bar, and each
+        // group owns its own card grid (the header breaks grid flow, creating a
+        // clean visual partition instead of a card-shaped divider in-flow).
+        const sections = [];
+        let cur = null;
+        for (const entry of grouped) {
+          if (entry.type === 'header') { cur = { header: entry, cards: [] }; sections.push(cur); }
+          else if (cur) cur.cards.push(renderCardHtml(entry.item));
+        }
+        grid.classList.add('grouped');
+        grid.innerHTML = sections.map(s =>
+          `<section class="group-section">${renderGroupHeaderHtml(s.header)}` +
+          `<div class="group-grid">${s.cards.join('')}</div></section>`
+        ).join('');
         renderGroupNav(grouped);
       } else {
+        grid.classList.remove('grouped');
         grid.innerHTML = items.map(item => renderCardHtml(item)).join('');
         renderGroupNav(null);
       }
       setupThumbObserver();
     }
 
+    // Stable id shared by a section header and its jump-nav chip.
+    function groupSlug(entry) {
+      return 'group-' + ((entry.key || entry.label || '')
+        .toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'x');
+    }
+
+    function renderGroupHeaderHtml(entry) {
+      const id = groupSlug(entry);
+      const countTxt = `${entry.count} work${entry.count !== 1 ? 's' : ''}`;
+      const count = `<span class="group-header-count">${countTxt}</span>`;
+      if (entry.kind === 'letter') {
+        const sub = entry.sublabel ? `<span class="group-header-sub">${entry.sublabel}</span>` : '';
+        return `<div class="group-header letter" id="${id}">
+          <span class="group-header-letter">${entry.label}</span>
+          <span class="group-accent-bar"></span>${sub}${count}</div>`;
+      }
+      if (entry.kind === 'vibe') {
+        return `<div class="group-header vibe" id="${id}">
+          <span class="group-accent-bar"></span>
+          <span class="group-header-vibe">${entry.label}</span>${count}</div>`;
+      }
+      if (entry.kind === 'sentinel') {
+        return `<div class="group-header sentinel" id="${id}">
+          <span class="group-accent-bar"></span>
+          <span class="group-header-label">${entry.label}</span>${count}</div>`;
+      }
+      return `<div class="group-header" id="${id}">
+        <span class="group-accent-bar"></span>
+        <span class="group-header-label">${wikiHeaderLabel(entry.label, entry.sortType)}</span>${count}</div>`;
+    }
+
     function renderGroupNav(grouped) {
       const nav = document.getElementById('groupNav');
-      if (!grouped) {
-        nav.classList.remove('visible');
-        nav.innerHTML = '';
-        return;
-      }
+      const clear = () => { nav.className = 'group-nav'; nav.innerHTML = ''; syncStickyOffsets(); };
+      if (!grouped) return clear();
       const headers = grouped.filter(e => e.type === 'header');
-      if (headers.length < 2) {
-        nav.classList.remove('visible');
-        nav.innerHTML = '';
-        return;
-      }
-      nav.innerHTML = headers.map(h => {
-        const slug = h.label.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+      if (headers.length < 2) return clear();
+      const sort = headers[0].sortType;
+      const isLetter = sort === 'artist' || sort === 'title';
+      const isVibe = sort === 'vibes';
+      const chips = headers.map(h => {
+        const slug = groupSlug(h);
+        if (isLetter) {
+          const face = h.kind === 'sentinel' ? '#' : h.label;
+          const tip = (h.sublabel || h.label).replace(/"/g, '&quot;');
+          return `<button class="group-nav-chip letter" title="${tip}" onclick="scrollToGroup('${slug}')">${face}</button>`;
+        }
+        if (isVibe) {
+          const face = h.kind === 'sentinel' ? 'unanalyzed' : h.label;
+          return `<button class="group-nav-chip vibe" onclick="scrollToGroup('${slug}')">${face}</button>`;
+        }
         return `<button class="group-nav-chip" onclick="scrollToGroup('${slug}')">${h.label}<span class="chip-count">${h.count}</span></button>`;
       }).join('');
-      nav.classList.add('visible');
+      const jump = (isLetter || isVibe) ? '<span class="group-nav-jump">Jump to</span>' : '';
+      nav.className = 'group-nav visible' + (isLetter ? ' alphabet' : isVibe ? ' vibes' : '');
+      nav.innerHTML = jump + chips;
+      syncStickyOffsets();
     }
+
+    // Header compacts on scroll and the jump nav toggles visibility, so the
+    // section headers' sticky offset can't be a CSS constant — recompute it and
+    // publish as a CSS var the sticky group headers read.
+    function syncStickyOffsets() {
+      const header = document.querySelector('header');
+      const nav = document.getElementById('groupNav');
+      const headerH = header ? header.offsetHeight : 0;
+      if (nav) nav.style.top = headerH + 'px';
+      const navH = (nav && nav.classList.contains('visible')) ? nav.offsetHeight : 0;
+      document.documentElement.style.setProperty('--group-sticky-top', (headerH + navH) + 'px');
+    }
+    window.addEventListener('resize', syncStickyOffsets, { passive: true });
 
     function scrollToGroup(slug) {
       const el = document.getElementById('group-' + slug);
@@ -3440,36 +4022,6 @@
         window.scrollTo({ top: y, behavior: 'smooth' });
       }
     }
-
-    /* --- Jump-to-current FAB (#63) --- */
-
-    function scrollToCurrentCard() {
-      const card = document.querySelector('.art-card.current');
-      if (!card) {
-        toast('Current artwork is not visible — try clearing filters', 'info');
-        return;
-      }
-      const headerH = document.querySelector('header').offsetHeight;
-      const navEl = document.getElementById('groupNav');
-      const navH = navEl ? navEl.offsetHeight : 0;
-      const y = card.getBoundingClientRect().top + window.scrollY - headerH - navH - 12;
-      window.scrollTo({ top: y, behavior: 'smooth' });
-      const fab = document.getElementById('jumpToCurrentFab');
-      fab.classList.add('highlight');
-      setTimeout(() => fab.classList.remove('highlight'), 900);
-    }
-
-    function _updateCurrentCardObserver() {
-      const fab = document.getElementById('jumpToCurrentFab');
-      fab.classList.toggle('visible', !!currentId);
-      _updateFabCompact();
-    }
-
-    function _updateFabCompact() {
-      const fab = document.getElementById('jumpToCurrentFab');
-      fab.classList.toggle('compact', window.scrollY > 200);
-    }
-    window.addEventListener('scroll', _updateFabCompact, { passive: true });
 
     let _thumbObserver = null;
     let _pendingObserveIds = new Set();
@@ -3979,7 +4531,7 @@
         await api('/select', { method: 'POST', body: { content_id: detailItem.content_id } });
         currentId = detailItem.content_id;
         renderGrid();
-        _updateCurrentCardObserver();
+        renderHero();
         toast('Now displaying', 'success');
       } catch (e) {
         toast('Failed: ' + e.message, 'error');
@@ -4145,6 +4697,50 @@
       handleFiles(e.dataTransfer.files);
     });
     fileInput.addEventListener('change', () => handleFiles(fileInput.files));
+
+    // --- On-demand upload drawer + global drag-and-drop ---
+    function openUploadDrawer() {
+      document.getElementById('uploadDrawerScrim').classList.add('open');
+      document.getElementById('uploadDrawer').classList.add('open');
+    }
+    function hideUploadDrawer() {
+      document.getElementById('uploadDrawerScrim').classList.remove('open');
+      document.getElementById('uploadDrawer').classList.remove('open');
+    }
+    // Closing discards any pending (un-uploaded) review batch — same semantics
+    // as the old Cancel button. cancelUpload() itself calls hideUploadDrawer().
+    function closeUploadDrawer() {
+      if (pendingFiles.length) cancelUpload();
+      else hideUploadDrawer();
+    }
+
+    // The whole window stays a valid drop target. A depth counter absorbs the
+    // dragenter/dragleave storms fired as the cursor crosses child elements.
+    function isFileDrag(e) {
+      return e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files');
+    }
+    let _dragDepth = 0;
+    const globalDropOverlay = document.getElementById('globalDropOverlay');
+    window.addEventListener('dragenter', e => {
+      if (!isFileDrag(e)) return;
+      e.preventDefault();
+      _dragDepth++;
+      globalDropOverlay.classList.add('visible');
+    });
+    window.addEventListener('dragover', e => { if (isFileDrag(e)) e.preventDefault(); });
+    window.addEventListener('dragleave', e => {
+      if (!isFileDrag(e)) return;
+      _dragDepth = Math.max(0, _dragDepth - 1);
+      if (_dragDepth === 0) globalDropOverlay.classList.remove('visible');
+    });
+    window.addEventListener('drop', e => {
+      if (!isFileDrag(e)) return;
+      e.preventDefault();
+      _dragDepth = 0;
+      globalDropOverlay.classList.remove('visible');
+      const files = e.dataTransfer.files;
+      if (files && files.length) { openUploadDrawer(); handleFiles(files); }
+    });
 
     function handleFiles(files) {
       if (!files.length) return;
@@ -4850,6 +5446,7 @@
       setUploadZoneCollapsed(false);
       setUploadStage('review');
       fileInput.value = '';
+      hideUploadDrawer();
     }
 
     // Plain upload only — saves + pushes to the TV, then returns. AI analysis
@@ -5550,7 +6147,7 @@
         await api('/select', { method: 'POST', body: { content_id: rec.content_id } });
         currentId = rec.content_id;
         renderGrid();
-        _updateCurrentCardObserver();
+        renderHero();
         toast(`Now displaying: ${rec.artwork_title}`, 'success');
         closeAtmosphere();
       } catch (e) {
@@ -5658,6 +6255,7 @@
       const settingsOpen = document.getElementById('settingsModal').classList.contains('active');
       const syncOpen = document.getElementById('syncModal').classList.contains('active');
       const detailOpen = document.getElementById('detailPanel').classList.contains('active');
+      const uploadDrawerOpen = document.getElementById('uploadDrawer').classList.contains('open');
 
       if (e.key === 'Escape') {
         if (lightboxOpen) { closeLightbox(); return; }
@@ -5666,6 +6264,7 @@
         if (settingsOpen) { closeSettings(); return; }
         if (syncOpen) { closeSyncModal(); return; }
         if (detailOpen) { closeDetail(); return; }
+        if (uploadDrawerOpen) { closeUploadDrawer(); return; }
         return;
       }
 
@@ -5694,6 +6293,5 @@
     // --- Start ---
     init();
   </script>
-  <button class="jump-to-current" id="jumpToCurrentFab" title="Scroll to the artwork currently on your TV" onclick="scrollToCurrentCard()"><span class="fab-icon">▶</span><span class="fab-label">Now showing</span></button>
 </body>
 </html>
