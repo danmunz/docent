@@ -817,266 +817,157 @@
   .hero-row-reason { -webkit-line-clamp: 2; }
   #sortSelect.on { background-color: var(--sg-ochre-pale); }
 
-  /* Upload drop zone */
-  .upload-zone {
-    border: 2px dashed var(--stone);
-    border-radius: var(--radius-xl);
-    padding: var(--space-2xl) var(--space-md);
-    text-align: center;
-    color: var(--text-muted);
-    cursor: pointer;
-    transition: border-color 0.2s, background 0.2s, padding 0.2s;
-    margin: var(--space-lg);
-    background: var(--linen);
+  /* --- Add artwork: review, crop, send --- */
+  @keyframes sg-slide { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+  .up-steps { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0; padding: 0; list-style: none; font-weight: 700; font-size: 17px; }
+  .up-steps li {
+    display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px 0 6px;
+    color: var(--sg-muted); border: 2px solid rgba(28, 26, 23, .35); border-radius: 18px;
   }
+  .up-step-n {
+    width: 22px; height: 22px; display: flex; align-items: center; justify-content: center;
+    border-radius: 50%; font-size: 14px;
+  }
+  .up-steps li.past { color: var(--sg-ink); border-color: var(--sg-ink); }
+  .up-steps li.past .up-step-n { background: var(--sg-verdi); color: var(--sg-white); }
+  .up-steps li[aria-current="step"] { background: var(--sg-ink); color: var(--sg-ground); border-color: var(--sg-ink); }
+  .up-steps li[aria-current="step"] .up-step-n { background: var(--sg-ground); color: var(--sg-ink); }
+  .upload-preview { display: none; flex-direction: column; gap: 22px; }
+  .upload-preview.active { display: flex; }
+  .up-files { display: flex; flex-wrap: wrap; gap: 14px; container-type: inline-size; }
+  .up-card { width: 212px; min-width: 0; display: flex; flex-direction: column; gap: 6px; transition: opacity .3s; }
+  @container (max-width: 560px) { .up-card { width: calc(50% - 7px); } }
+  .up-card.dim { opacity: .5; }
+  .up-card-pic { position: relative; aspect-ratio: 16 / 9; display: flex; align-items: center; justify-content: center; background: var(--sg-ink); box-shadow: 0 0 0 2px transparent; transition: box-shadow .2s; }
+  .up-card.now .up-card-pic { box-shadow: 0 0 0 2px var(--sg-verm-mid); }
+  .up-card-pic img { display: block; width: 100%; height: 100%; object-fit: contain; }
+  .up-card-done {
+    position: absolute; right: 8px; top: 8px; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center;
+    border-radius: 50%; background: var(--sg-verdi); color: var(--sg-white); border: 2px solid var(--sg-white);
+  }
+  .up-card-done.warn { background: var(--sg-ochre); color: var(--sg-ink); }
+  .up-card-done.fail { background: var(--sg-verm); }
+  .thumb-status { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 16px; line-height: 1.25; }
+  .thumb-status .dot { flex: none; width: 11px; height: 11px; border-radius: 50%; background: var(--sg-ground); border: 1.5px solid var(--sg-ink); }
+  .thumb-status.pending { animation: sg-wait 1.6s ease-in-out infinite; }
+  .thumb-status.ok .dot { background: var(--sg-verdi-mid); }
+  .thumb-status.warn .dot { background: var(--sg-ochre); }
+  .thumb-status.busy .dot { background: var(--sg-verm-mid); }
+  .thumb-status.busy { animation: sg-wait 1.6s ease-in-out infinite; }
+  .thumb-status.fail { color: var(--sg-verm); }
+  .thumb-status.fail .dot { background: var(--sg-verm); }
+  .up-card-name { font-size: 16px; color: var(--sg-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .up-card-acts { display: flex; gap: 2px; margin: -4px 0 0 -10px; }
+  .up-card-acts button { min-height: 40px; height: 40px; padding: 0 10px; border: 0; border-radius: 20px; font-size: 16px; color: var(--sg-ultra); }
+  .up-card-acts button.up-remove { color: var(--sg-verm); }
+  .up-add {
+    align-self: flex-start; aspect-ratio: 16 / 9; height: auto; padding: 0; flex-direction: column; gap: 4px;
+    background-color: var(--sg-ground); border: 2px dashed var(--sg-ink); border-radius: 0; font-weight: 700; font-size: 17px;
+  }
+  .up-add:hover { background-color: var(--sg-white); transform: translateY(-2px); }
+  .up-foot, .up-send, .up-done { padding-top: 20px; border-top: 2px solid var(--sg-ink); }
+  .up-foot { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 20px 40px; }
+  .up-matte { flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+  .up-sub { font-weight: 700; font-size: 20px; }
+  .up-matte .matte-color-row { align-items: center; }
+  .up-matte-name { padding-left: 6px; font-size: 17px; color: var(--sg-muted); }
+  .up-go { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+  .up-go-status { font-size: 18px; text-align: right; }
+  .up-go-btns { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
+  .up-go-btns button, .up-done-btns button { height: 52px; padding: 0 26px; border-radius: 26px; font-size: 18px; font-weight: 700; }
+  .up-go-btns .sg-solid[aria-disabled="true"] { opacity: .45; cursor: default; filter: none; transform: none; }
+  .up-send { display: flex; flex-direction: column; gap: 12px; }
+  .up-send[hidden], .up-done[hidden], .up-foot[hidden] { display: none; }
+  .up-send-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 24px; }
+  .up-now { min-width: 0; font-weight: 700; font-size: 22px; overflow-wrap: anywhere; }
+  .up-overall { font-size: 18px; color: var(--sg-muted); }
+  .up-bar { position: relative; display: block; height: 12px; overflow: hidden; background: rgba(28, 26, 23, .14); }
+  .up-bar-fill { position: absolute; inset: 0; transform-origin: 0 50%; transform: scaleX(0); background: var(--sg-verm-mid); transition: transform .3s ease; }
+  .up-bar-sheen { position: absolute; top: 0; bottom: 0; left: 0; width: 30%; background: rgba(255, 255, 255, .55); display: none; }
+  .up-bar.looking .up-bar-sheen { display: block; animation: sg-slide 1.3s ease-in-out infinite; }
+  .up-send-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; }
+  .up-stages { display: flex; flex-wrap: wrap; gap: 6px 24px; font-weight: 600; font-size: 17px; }
+  .up-stage { display: flex; align-items: center; gap: 8px; color: var(--sg-muted); }
+  .up-stage-mark {
+    width: 20px; height: 20px; display: flex; align-items: center; justify-content: center;
+    border-radius: 50%; border: 2px solid rgba(28, 26, 23, .4); color: var(--sg-white);
+  }
+  .up-stage.active, .up-stage.done { color: var(--sg-ink); }
+  .up-stage.active .up-stage-mark { background: var(--sg-verm-mid); border-color: var(--sg-verm-mid); }
+  .up-stage.done .up-stage-mark { background: var(--sg-verdi); border-color: var(--sg-verdi); }
+  .up-done { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 32px; }
+  .up-done-say { flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column; gap: 6px; font-size: 18px; }
+  .up-done-head { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 22px; }
+  .up-done-mark { flex: none; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--sg-verdi); color: var(--sg-white); }
+  .up-done-mark.warn { background: var(--sg-ochre); color: var(--sg-ink); }
+  .up-done-btns { display: flex; flex-wrap: wrap; gap: 10px; }
 
-  .upload-zone:hover {
-    border-color: var(--clay-400);
-    background: var(--clay-50);
+  /* --- Dialogs: a sheet under a colour-field head --- */
+  .sg-modal {
+    position: fixed; inset: 0; z-index: 500; display: none; overflow-y: auto; overscroll-behavior: contain;
+    padding: clamp(12px, 4.5vw, 64px) clamp(8px, 3vw, 40px); justify-content: center; align-items: flex-start;
+    background: rgba(28, 26, 23, .5); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px);
   }
+  .sg-modal.active { display: flex; animation: sg-scrim .25s ease both; }
+  .sg-sheet {
+    position: relative; width: min(720px, 100%); background: var(--sg-ground); color: var(--sg-ink);
+    border: 2px solid var(--sg-ink); box-shadow: var(--sg-lift); container-type: inline-size;
+    animation: sg-rise .35s cubic-bezier(.2, .9, .3, 1) both;
+  }
+  .sg-dhead {
+    position: relative; padding: 16px 20px 22px; display: flex; flex-direction: column; gap: 6px;
+    background-color: var(--pop, var(--sg-ochre)); color: var(--ink, var(--sg-ink));
+  }
+  .sg-dhead::after {
+    content: ''; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(rgba(255, 255, 255, .18), rgba(255, 255, 255, 0) 45%, rgba(0, 0, 0, .12));
+  }
+  .sg-dhead-row { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .sg-dhead-eyebrow { min-width: 0; font-weight: 700; font-size: 19px; overflow-wrap: anywhere; }
+  .sg-dhead-x { flex: none; width: 44px; padding: 0; border-radius: 50%; border-color: currentColor; color: inherit; }
+  .sg-dhead-x:hover { background-color: rgba(255, 255, 255, .16); }
+  .sg-dhead-title { position: relative; z-index: 1; font-size: clamp(40px, 7cqw, 76px); line-height: .92; overflow-wrap: anywhere; text-wrap: balance; }
 
-  .upload-zone.dragover {
-    border-color: var(--clay-400);
-    background: var(--clay-50);
+  /* --- Crop: fit the frame --- */
+  .crop-sheet { width: min(1180px, 100%); background: var(--sg-ink); color: var(--sg-ground); }
+  .crop-body { padding: 22px; display: flex; flex-wrap: wrap; gap: 22px 28px; }
+  .crop-main { flex: 3 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+  .crop-canvas-wrap {
+    position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: var(--sg-soot);
+    box-shadow: 0 0 0 2px var(--sg-ground), 0 30px 40px -20px rgba(0, 0, 0, .8);
+    cursor: grab; touch-action: none; user-select: none;
   }
-
-  /* Collapsed: a review session is active, so the drop target recedes to a
-     slim "+ Add more files" bar instead of holding its full empty-state size. */
-  .upload-zone.collapsed {
-    padding: 10px var(--space-md);
-  }
-  .upload-zone.collapsed p {
-    font-size: 14px;
-    margin: 0;
-  }
-
-  @keyframes upload-pulse {
-    0%, 100% { box-shadow: 0 0 0 0 rgba(43,79,160,0.15); }
-    50% { box-shadow: 0 0 20px 4px rgba(43,79,160,0.1); }
-  }
-
-  .upload-zone h3 { color: var(--text-body); margin-bottom: 8px; font-size: 1.125rem; font-family: var(--font-ui); font-weight: 500; letter-spacing: -0.01em; }
-  .upload-zone p { font-size: 13px; }
-
-  .upload-zone input[type="file"] { display: none; }
-
-  /* Step indicator — shown only while a review session is active, so the
-     Select -> Review/Crop -> Upload sequence is visible without hovering. */
-  .upload-step-bar {
-    display: none;
-    align-items: center;
-    gap: 8px;
-    margin: var(--space-md) var(--space-lg) 0;
-    font-size: 15px;
-    color: var(--text-muted);
-    font-family: var(--font-ui);
-  }
-  .upload-step-bar.active { display: flex; }
-  .upload-step-bar .step { color: var(--text-muted); }
-  .upload-step-bar .step.current { color: var(--accent); font-weight: 600; }
-  .upload-step-bar .step-sep { color: var(--border-soft); }
-
-  /* Upload preview */
-  .upload-preview {
-    display: none;
-    margin: 12px 32px 24px;
-    padding: 16px;
-    background: var(--surface);
-    border-radius: var(--radius-lg);
-    border: 1px solid var(--border-soft);
-  }
-
-  .upload-preview.active { display: flex; flex-direction: column; gap: 14px; }
-
-  .upload-thumb-strip {
-    display: flex;
-    gap: 10px;
-    overflow-x: auto;
-    width: 100%;
-    padding: 4px 0 8px;
-    align-items: flex-start;
-  }
-
-  .upload-thumb-item {
-    flex-shrink: 0;
-    width: 160px;
-    position: relative;
-    text-align: center;
-  }
-
-  /* object-fit: contain + a fixed letterbox box, NOT cover — the whole point
-     of reviewing here is seeing what (if anything) needs cropping, which a
-     cropped-to-fill square thumbnail actively hides. */
-  .upload-thumb-item img {
-    width: 160px;
-    height: 120px;
-    object-fit: contain;
-    border-radius: 4px;
-    background: #000;
-    display: block;
-  }
-
-  .upload-thumb-item .thumb-name {
-    font-size: 13px;
-    color: var(--text-muted);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    max-width: 160px;
-    margin-top: 5px;
-  }
-
-  /* Status dot + label and text-link actions live BELOW the thumbnail, not
-     overlaid on it — the overlay icons + 9px badge were illegible without
-     squinting. Same horizontal-scroll footprint, just legible. */
-  .thumb-status {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 5px;
-    font-size: 14px;
-    margin-top: 7px;
-    white-space: normal;
-    line-height: 1.3;
-  }
-  .thumb-status .dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    flex-shrink: 0;
-  }
-  .thumb-status.pending { color: var(--text-muted); }
-  .thumb-status.pending .dot { background: var(--border-soft); }
-  .thumb-status.ok { color: var(--text-muted); }
-  .thumb-status.ok .dot { background: rgba(68, 204, 102, 0.9); }
-  .thumb-status.warn { color: var(--text-body); font-weight: 600; }
-  .thumb-status.warn .dot { background: rgba(255, 180, 0, 0.95); }
-
-  .thumb-actions {
-    margin-top: 4px;
-    white-space: nowrap;
-  }
-  .thumb-action-link {
-    background: none;
-    border: none;
-    box-shadow: none;
-    padding: 0;
-    font-size: 13px;
-    font-weight: 400;
-    text-transform: none;
-    letter-spacing: normal;
-    color: var(--text-muted);
-    cursor: pointer;
-    text-decoration: underline;
-  }
-  .thumb-action-link:hover { color: var(--accent); box-shadow: none; transform: none; }
-  .thumb-action-sep { color: var(--border-soft); margin: 0 4px; }
-
-  .upload-preview .upload-controls {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-
-  .upload-preview label {
-    font-size: 14px;
-    color: var(--text-muted);
-  }
-
-  /* Footer row: matte choice on the left, status + primary actions on the
-     right — one row instead of a tall stacked block, so review stays compact. */
-  .upload-footer-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    flex-wrap: wrap;
-  }
-  .upload-matte-group {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 8px;
-  }
-  .upload-matte-group label { white-space: nowrap; }
-  .upload-footer-actions {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    flex-wrap: wrap;
-  }
-  .upload-status-text {
-    font-size: 14px;
-    color: var(--text-muted);
-    margin: 0;
-    white-space: nowrap;
-  }
-
-  .upload-progress {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    justify-content: center;
-    min-width: 250px;
-  }
-
-  .upload-progress .progress-label {
-    font-size: 13px;
-    color: var(--text-body);
-  }
-
-  .upload-progress .progress-sublabel {
-    font-size: 11px;
-    color: var(--text-muted);
-  }
-
-  .progress-bar-track {
-    width: 100%;
-    height: 6px;
-    background: var(--surface-inset);
-    border-radius: 3px;
-    overflow: hidden;
-  }
-
-  .progress-bar-fill {
-    height: 100%;
-    background: var(--accent);
-    border-radius: 3px;
-    transition: width 0.15s;
-    width: 0%;
-  }
-
-  .progress-bar-fill.pulsing {
-    animation: pulse-bar 1.5s ease-in-out infinite;
-    width: 100% !important;
-    opacity: 0.4;
-  }
-
-  @keyframes pulse-bar {
-    0%, 100% { opacity: 0.2; }
-    50% { opacity: 0.5; }
-  }
-
-  .progress-overall {
-    display: flex;
-    justify-content: space-between;
-    font-size: 11px;
-    color: var(--text-muted);
-  }
-
-  /* Two explicit, checked-off stages instead of one swapped text label —
-     mirrors the upload-step-bar pattern so "where am I" stays consistent. */
-  .progress-stages {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    font-size: 12px;
-  }
-  .progress-stages .stage { color: var(--text-muted); }
-  .progress-stages .stage.active { color: var(--accent); font-weight: 600; }
-  .progress-stages .stage.done { color: var(--text-muted); }
-  .progress-stages .stage .mark { display: inline-block; width: 14px; }
+  .crop-canvas-wrap:active { cursor: grabbing; }
+  .crop-canvas-wrap canvas { display: block; width: 100%; height: 100%; }
+  .crop-tag { position: absolute; left: 12px; bottom: 12px; padding: 4px 12px 5px; background: var(--sg-ground); color: var(--sg-ink); font-weight: 600; font-size: 16px; pointer-events: none; }
+  .crop-caption { min-height: 1.35em; margin-top: 4px; font-size: 21px; line-height: 1.35; }
+  .crop-soft { display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; background: var(--sg-ochre-pale); color: var(--sg-ink); font-weight: 600; font-size: 17px; }
+  .crop-soft[hidden] { display: none; }
+  .crop-soft svg { flex: none; margin-top: 2px; }
+  .crop-side { flex: 1 1 250px; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
+  .crop-group { display: flex; flex-direction: column; gap: 8px; }
+  .crop-sub { font-weight: 700; font-size: 18px; }
+  .crop-minimap-wrap { position: relative; align-self: flex-start; width: 230px; max-width: 100%; min-height: 0; aspect-ratio: 16 / 9; overflow: hidden; background: var(--sg-soot); }
+  .crop-minimap-wrap.tall { width: 150px; }
+  .crop-minimap-wrap canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+  .crop-info { font-size: 16px; color: #C9C3BC; }
+  .crop-zoom { display: flex; align-items: center; gap: 4px; }
+  .crop-zoom input { flex: 1 1 120px; min-width: 0; height: 44px; accent-color: var(--sg-ochre); }
+  .crop-zoom output { flex: none; width: 52px; text-align: right; font-weight: 600; font-size: 17px; }
+  .crop-ghost { flex: none; width: 44px; padding: 0; border: 0; border-radius: 50%; color: var(--sg-ground); }
+  .crop-sheet button:hover { background-color: rgba(250, 250, 248, .14); }
+  .crop-resets { display: flex; flex-wrap: wrap; gap: 8px; }
+  .crop-pill { border-color: var(--sg-ground); color: var(--sg-ground); font-size: 17px; }
+  .crop-pill[aria-pressed="true"], .crop-sheet .crop-pill[aria-pressed="true"]:hover { background: var(--sg-ground); color: var(--sg-ink); }
+  .crop-upsell { font-size: 17px; color: #C9C3BC; }
+  .crop-upsell[hidden] { display: none; }
+  .crop-upsell a { color: inherit; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; text-decoration-color: var(--sg-ochre); }
+  .crop-foot { padding: 14px 22px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; border-top: 2px solid rgba(250, 250, 248, .28); }
+  .crop-apply, .crop-sheet .crop-apply:hover { height: 52px; padding: 0 30px; border: 0; border-radius: 26px; background: var(--sg-ground); color: var(--sg-ink); box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .18), 0 10px 18px -8px rgba(0, 0, 0, .7); font-weight: 700; font-size: 18px; }
+  .crop-apply:hover { transform: translateY(-2px); filter: brightness(1.06); }
+  .crop-exits { display: flex; flex-wrap: wrap; gap: 4px; }
+  .crop-exits button { min-height: 48px; padding: 0 16px; border: 0; border-radius: 24px; color: var(--sg-ground); font-size: 17px; }
+  .crop-exits .crop-remove { color: var(--sg-verm-pale); }
 
   /* --- Details drawer: a colour-field head, the work in its matte, a wall label --- */
   .overlay {
@@ -1330,153 +1221,6 @@
   }
 
   .empty-state h3 { color: var(--text-strong); margin-bottom: 8px; font-family: var(--font-ui); font-weight: 500; font-size: 1.125rem; letter-spacing: -0.01em; }
-
-  .crop-modal {
-    display: none;
-    position: fixed;
-    inset: 0;
-    /* Darker than the standard scrim on purpose: the editing canvas is
-       near-black and needs contrast, but the tone is palette-aligned (soot). */
-    background: rgba(26, 22, 19, 0.74);
-    backdrop-filter: var(--blur-scrim);
-    z-index: 2000;
-    align-items: center;
-    justify-content: center;
-  }
-
-  .crop-modal.active { display: flex; }
-
-  .crop-modal-content {
-    background: var(--surface-card);
-    border: 1px solid var(--border-hair);
-    border-radius: var(--radius-2xl);
-    box-shadow: var(--shadow-lg);
-    padding: 24px;
-    max-width: 860px;
-    width: 95vw;
-  }
-
-  .crop-modal-content h3 {
-    margin-bottom: 16px;
-    font-size: 1.5rem;
-    font-family: var(--font-display);
-    font-weight: 600;
-    letter-spacing: -0.015em;
-  }
-
-  .crop-queue-indicator {
-    font-size: 12px;
-    color: var(--text-faint);
-    margin-bottom: 8px;
-  }
-
-  .crop-canvas-row {
-    display: flex;
-    align-items: stretch;
-    gap: 12px;
-    margin-bottom: 16px;
-  }
-
-  .crop-canvas-wrap {
-    position: relative;
-    flex: 1 1 auto;
-    min-width: 0;
-    aspect-ratio: 16/9;
-    background: #000;
-    border-radius: var(--radius-md);
-    overflow: hidden;
-    cursor: grab;
-  }
-
-  .crop-canvas-wrap:active { cursor: grabbing; }
-
-  .crop-canvas-wrap canvas,
-  .crop-minimap-wrap canvas {
-    width: 100%;
-    height: 100%;
-    display: block;
-  }
-
-  .crop-minimap-wrap {
-    width: 170px;
-    flex: 0 0 170px;
-    min-height: 120px;
-    background: #000;
-    border: 1px solid var(--border-hair);
-    border-radius: var(--radius-sm);
-    overflow: hidden;
-  }
-
-  .crop-controls {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    margin-bottom: 12px;
-  }
-
-  .crop-controls label {
-    font-size: 13px;
-    color: var(--text-muted);
-  }
-
-  .crop-controls input[type="range"] {
-    flex: 1;
-    accent-color: var(--accent);
-  }
-
-  .crop-controls span {
-    font-size: 13px;
-    color: var(--text-muted);
-    min-width: 40px;
-  }
-
-  .crop-caption {
-    font-size: 13px;
-    color: var(--text-body);
-    margin-bottom: 4px;
-    min-height: 18px;
-  }
-
-  .crop-upsell {
-    font-size: 12px;
-    color: var(--text-faint);
-    margin-bottom: 8px;
-  }
-
-  .crop-info {
-    font-size: 12px;
-    color: var(--text-faint);
-    margin-bottom: 16px;
-  }
-
-  /* Grouped by intent: the primary action stands alone and prominent; the
-     two "pick a starting point" resets sit together; the three "leave this
-     image" exits are visually demoted and separated by a divider. */
-  .crop-actions {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-  .crop-actions-reset {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-  }
-  .crop-actions-label {
-    font-size: 14px;
-    color: var(--text-muted);
-  }
-  .crop-actions-divider {
-    border-top: 1px solid var(--border-hair);
-    margin: 2px 0;
-  }
-  .crop-actions-exit {
-    display: flex;
-    justify-content: flex-end;
-    gap: 8px;
-    flex-wrap: wrap;
-  }
 
   /* Wikipedia links — invisible until curious */
   a.wiki-link {
@@ -1994,12 +1738,6 @@
     .atmosphere-content { padding: 20px; }
     .atmosphere-picks { flex-direction: column; }
     .atmosphere-pick-card .pick-img { max-height: 160px; }
-    .crop-canvas-row { flex-direction: column; }
-    .crop-minimap-wrap {
-      width: 100%;
-      flex-basis: 132px;
-      min-height: 132px;
-    }
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -2111,17 +1849,15 @@
        area. Dropping files anywhere on the page opens it too. -->
   <div class="upload-stripe" id="uploadStripe">
     <button class="upload-stripe-btn" id="uploadStripeBtn" aria-expanded="false" aria-controls="uploadDrawer" onclick="toggleUploadDrawer()">
-      <span class="upload-stripe-say"><span class="sg-head">drag art here.</span><span>Your TV deserves it.</span></span>
+      <span class="upload-stripe-say"><span class="sg-head" id="uploadStripeHead">drag art here.</span><span id="uploadStripeSub">Your TV deserves it.</span></span>
       <span class="upload-stripe-act"><span id="uploadStripeLabel">Add artwork</span><span class="upload-stripe-plus" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M5 12h14M12 5v14"/></svg></span></span>
     </button>
     <div class="upload-drawer" id="uploadDrawer" role="region" aria-label="Add artwork">
-      <div class="upload-step-bar" id="uploadStepBar">
-        <span class="step" id="stepReview">Review</span>
-        <span class="step-sep">&rarr;</span>
-        <span class="step" id="stepCrop">Crop</span>
-        <span class="step-sep">&rarr;</span>
-        <span class="step" id="stepUpload">Upload</span>
-      </div>
+      <ol class="up-steps" id="uploadStepBar" aria-label="Steps" hidden>
+        <li id="stepReview"><span class="up-step-n" aria-hidden="true">1</span><span class="up-step-l">Review</span></li>
+        <li id="stepCrop"><span class="up-step-n" aria-hidden="true">2</span><span class="up-step-l">Crop</span></li>
+        <li id="stepUpload"><span class="up-step-n" aria-hidden="true">3</span><span class="up-step-l">Send</span></li>
+      </ol>
 
       <div class="upload-zone" id="uploadZone">
         <h2 id="uploadZoneTitle">Drop image files here, or choose them</h2>
@@ -2130,23 +1866,24 @@
       </div>
 
       <div class="upload-preview" id="uploadPreview">
-        <div class="upload-thumb-strip" id="uploadThumbStrip"></div>
-        <div class="upload-controls" id="uploadControls">
-          <div class="upload-footer-row">
-            <div class="upload-matte-group">
-              <label>Matte Style</label>
-              <input type="hidden" id="uploadMatte" value="shadowbox_polar">
-              <div class="matte-type-row" id="uploadMatteTypeRow"></div>
-              <div class="matte-color-row" id="uploadMatteColorRow"></div>
-            </div>
-            <div class="upload-footer-actions">
-              <p id="uploadStatus" class="upload-status-text"></p>
-              <button class="primary" id="uploadSubmitBtn" onclick="doUpload()" title="Upload selected artwork to your Frame TV">Upload to Frame</button>
-              <button class="ghost" onclick="cancelUpload()" title="Cancel upload and clear selection">Cancel</button>
+        <div class="up-files" id="uploadThumbStrip"></div>
+        <div class="up-foot" id="uploadControls">
+          <div class="up-matte">
+            <span class="up-sub">Matte for this batch</span>
+            <input type="hidden" id="uploadMatte" value="shadowbox_polar">
+            <div class="matte-type-row" id="uploadMatteTypeRow"></div>
+            <div class="matte-color-row" id="uploadMatteColorRow"></div>
+          </div>
+          <div class="up-go">
+            <span class="up-go-status" id="uploadStatus" role="status"></span>
+            <div class="up-go-btns">
+              <button onclick="cancelUpload()">Cancel</button>
+              <button class="sg-solid" id="uploadSubmitBtn" onclick="doUpload()">Send to the Frame</button>
             </div>
           </div>
         </div>
-        <div class="upload-progress" id="uploadProgress" style="display:none"></div>
+        <div class="up-send" id="uploadProgress" hidden></div>
+        <div class="up-done" id="uploadDone" hidden></div>
       </div>
     </div>
   </div>
@@ -2276,43 +2013,62 @@
   </div>
   <div class="toast" id="toast"></div>
 
-  <div class="crop-modal" id="cropModal">
-    <div class="crop-modal-content">
-      <div class="crop-queue-indicator" id="cropQueueIndicator"></div>
-      <h3>Adjust Image &mdash; <span id="cropFileName"></span></h3>
-      <div class="crop-canvas-row">
-        <div class="crop-canvas-wrap" id="cropCanvasWrap">
-          <canvas id="cropCanvas"></canvas>
+  <div class="crop-modal sg-modal" id="cropModal">
+    <section class="sg-sheet crop-sheet" role="dialog" aria-modal="true" aria-labelledby="cropTitle">
+      <div class="sg-dhead sg-field" style="--pop: var(--sg-ochre); --ink: var(--sg-ink)">
+        <span class="sg-grain" aria-hidden="true"></span>
+        <div class="sg-dhead-row">
+          <span class="sg-dhead-eyebrow" id="cropQueueIndicator">Crop</span>
+          <button class="sg-dhead-x" onclick="closeCropModal()" aria-label="Close without saving"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
         </div>
-        <div class="crop-minimap-wrap">
-          <canvas id="cropMinimap"></canvas>
+        <h2 class="sg-head sg-dhead-title" id="cropTitle">fit the frame.</h2>
+      </div>
+
+      <div class="crop-body">
+        <div class="crop-main">
+          <div class="crop-canvas-wrap" id="cropCanvasWrap">
+            <canvas id="cropCanvas" role="img" aria-label="Crop preview. Drag to move the picture."></canvas>
+            <span class="crop-tag">This is what the Frame will show</span>
+          </div>
+          <p class="sg-serif crop-caption" id="cropCaption"></p>
+          <span class="crop-soft" id="cropSoft" role="status" hidden><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4l9 16H3L12 4zM12 10v5M12 17.6v.4"/></svg>The source is small for a 4K screen. It will look a little soft, more so the further you zoom in.</span>
+        </div>
+
+        <div class="crop-side">
+          <div class="crop-group">
+            <span class="crop-sub">Whole picture</span>
+            <div class="crop-minimap-wrap" id="cropMinimapWrap"><canvas id="cropMinimap" aria-hidden="true"></canvas></div>
+            <span class="crop-info" id="cropInfo"></span>
+          </div>
+          <div class="crop-group">
+            <label class="crop-sub" for="cropZoom">Zoom</label>
+            <div class="crop-zoom">
+              <button class="crop-ghost" onclick="nudgeCropZoom(-20)" aria-label="Zoom out"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M5 12h14"/></svg></button>
+              <input type="range" id="cropZoom" min="100" max="400" step="5" value="100" oninput="onCropZoom(this.value)">
+              <button class="crop-ghost" onclick="nudgeCropZoom(20)" aria-label="Zoom in"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M5 12h14M12 5v14"/></svg></button>
+              <output id="cropZoomLabel" for="cropZoom">100%</output>
+            </div>
+          </div>
+          <div class="crop-group">
+            <span class="crop-sub">Start again from</span>
+            <div class="crop-resets">
+              <button class="crop-pill" id="cropSmartBtn" aria-pressed="false" onclick="reapplySmartCrop()">Suggested crop</button>
+              <button class="crop-pill" id="cropCenterBtn" aria-pressed="false" onclick="autoCrop()">Centered</button>
+            </div>
+          </div>
+          <span class="crop-upsell" id="cropUpsell" hidden>Suggestions get sharper with a Google Vision key. <a href="#" onclick="openSettingsFromCrop();return false;">Open Settings</a></span>
         </div>
       </div>
-      <div class="crop-controls">
-        <label>Zoom</label>
-        <input type="range" id="cropZoom" min="100" max="400" value="100" oninput="onCropZoom(this.value)">
-        <span id="cropZoomLabel">100%</span>
-      </div>
-      <div class="crop-caption" id="cropCaption"></div>
-      <div class="crop-upsell" id="cropUpsell" style="display:none">
-        Crops can be sharper with <a href="#" onclick="openSettingsFromCrop();return false;">Enhanced Mode</a>.
-      </div>
-      <div class="crop-info" id="cropInfo"></div>
-      <div class="crop-actions">
-        <button class="primary" onclick="applyCrop()" title="Save this crop and continue">Apply Crop</button>
-        <div class="crop-actions-reset">
-          <span class="crop-actions-label">Reset to:</span>
-          <button class="ghost" onclick="reapplySmartCrop()" title="Return to the suggested crop, discarding manual adjustments">Smart Crop</button>
-          <button class="ghost" onclick="autoCrop()" title="Reset to a plain centered 16:9 crop">Center</button>
-        </div>
-        <div class="crop-actions-divider"></div>
-        <div class="crop-actions-exit">
-          <button class="ghost" id="cropSkipBtn" onclick="skipCropFile()" title="Upload this image without cropping it to 16:9">Skip (upload as-is)</button>
-          <button class="danger" onclick="removeCropFile()" title="Delete this image — it won't be uploaded">Remove</button>
-          <button class="ghost" onclick="closeCropModal()" title="Close without saving — resume by clicking Upload to Frame again">Cancel</button>
+
+      <div class="crop-foot">
+        <button class="crop-apply" id="cropApplyBtn" onclick="applyCrop()">Use this crop</button>
+        <div class="crop-exits">
+          <button id="cropSkipBtn" onclick="skipCropFile()">Send it uncropped</button>
+          <button class="crop-remove" onclick="removeCropFile()">Remove from batch</button>
+          <button onclick="closeCropModal()">Cancel</button>
         </div>
       </div>
-    </div>
+    </section>
   </div>
 
   <div class="sync-modal" id="syncModal">
@@ -2518,7 +2274,7 @@
     let mattes = null;
     let pendingFiles = [];
     let pendingAnalysis = [];
-    let uploadStage = 'review';  // 'review' | 'crop' | 'upload' — drives #uploadStepBar
+    let uploadStage = 'review';  // 'review' | 'crop' | 'upload' | 'done': drives #uploadStepBar and the stripe
     let collections = [];
     let activeCollectionId = null;
     const thumbCache = {};
@@ -4283,7 +4039,7 @@
       } else {
         colorRow.innerHTML = Object.entries(MATTE_COLORS).map(([id, c]) =>
           `<button class="color-swatch ${id === uploadMatteColor ? 'active' : ''}" style="background:${c.bg}" aria-pressed="${id === uploadMatteColor}" aria-label="${c.label}" title="${c.label}" onclick="selectUploadMatteColor('${id}')"></button>`
-        ).join('');
+        ).join('') + `<span class="up-matte-name">${MATTE_TYPES[uploadMatteType].label}, ${MATTE_COLORS[uploadMatteColor].label}</span>`;
       }
       syncUploadMatteValue();
     }
@@ -4499,7 +4255,8 @@
     // Closing discards any pending (un-uploaded) review batch — same semantics
     // as the old Cancel button. cancelUpload() itself calls hideUploadDrawer().
     function closeUploadDrawer() {
-      if (pendingFiles.length) cancelUpload();
+      if (uploadStage === 'upload') hideUploadDrawer();   // keeps sending; the stripe shows progress
+      else if (pendingFiles.length) cancelUpload();
       else hideUploadDrawer();
     }
 
@@ -4537,23 +4294,29 @@
 
     function handleFiles(files) {
       if (!files.length) return;
+      if (uploadStage === 'upload') {
+        toast('Docent is still sending the last batch. Add these when it finishes.', 'info', 4500);
+        return;
+      }
+      if (uploadStage === 'done') clearUploadBatch();
       const MAX_MB = 50;
       const oversized = [...files].filter(f => f.size > MAX_MB * 1024 * 1024);
       if (oversized.length) {
-        toast(`${oversized.map(f => f.name).join(', ')} exceed${oversized.length === 1 ? 's' : ''} the ${MAX_MB}MB limit`, 'error');
+        toast(`${oversized.map(f => f.name).join(', ')} ${oversized.length === 1 ? 'is' : 'are'} over the ${MAX_MB} MB limit`, 'error');
         return;
       }
-      // Append to an in-progress review batch rather than replacing it — the
-      // collapsed "+ Add more files" zone reads as "add", and silently
-      // discarding crops already made on the current batch was a footgun.
+      // Append to an in-progress review batch rather than replacing it, so
+      // crops already made on the current batch are kept.
       const startIdx = pendingFiles.length;
       pendingFiles = pendingFiles.concat([...files]);
       pendingAnalysis = pendingAnalysis.concat(new Array(files.length).fill(null));
+      openUploadDrawer();
       setUploadStage('review');
       renderPendingFiles();
       [...files].forEach((file, i) => {
         const idx = startIdx + i;
         analyzeImage(file).then(analysis => {
+          if (pendingFiles[idx] !== file) return;  // removed or replaced meanwhile
           pendingAnalysis[idx] = analysis;
           const status = document.getElementById('thumbStatus_' + idx);
           if (status) {
@@ -4567,67 +4330,77 @@
       updateUploadButtonLabel();
     }
 
-    // Toggle the drop zone between its full empty-state prompt and a slim,
-    // muted "+ Add more files" bar once a review session is active. Stays a
-    // functional drop target either way — it recedes, it doesn't disappear.
+    // Once a batch is under review the big drop zone steps aside for an
+    // "Add more" tile in the grid. The whole page stays a drop target.
     function setUploadZoneCollapsed(collapsed) {
-      const zone = document.getElementById('uploadZone');
-      zone.classList.toggle('collapsed', collapsed);
-      document.getElementById('uploadZoneTitle').style.display = collapsed ? 'none' : '';
-      document.getElementById('uploadZoneSubtitle').textContent =
-        collapsed ? '+ Add more files' : 'JPEG, PNG, WebP or BMP. You can crop each one before it is sent.';
+      document.getElementById('uploadZone').hidden = collapsed;
     }
 
-    // Drives the Review -> Crop -> Upload step bar. Crop/Upload only ever
-    // become "current" when that stage actually starts (queue opens / final
-    // upload begins) — cancelling mid-crop leaves it on Crop, which is the
-    // point: unfinished work stays visibly unfinished.
+    // review -> crop -> upload -> done. Crop and Send only become current when
+    // that stage starts, so a cancelled crop leaves the bar on Crop.
+    const UPLOAD_STAGES = ['review', 'crop', 'upload', 'done'];
     function setUploadStage(stage) {
       uploadStage = stage;
+      const has = pendingFiles.length > 0;
+      const at = UPLOAD_STAGES.indexOf(stage);
       const bar = document.getElementById('uploadStepBar');
-      bar.classList.toggle('active', pendingFiles.length > 0);
-      ['stepReview', 'stepCrop', 'stepUpload'].forEach(id => {
-        document.getElementById(id).classList.remove('current');
+      bar.hidden = !has;
+      ['stepReview', 'stepCrop', 'stepUpload'].forEach((id, i) => {
+        const li = document.getElementById(id);
+        const current = i === at;
+        const past = i < at || (i === 1 && li.dataset.skip === '1' && at === 0);
+        if (current) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
+        li.classList.toggle('past', past && !current);
+        li.querySelector('.up-step-n').textContent = past && !current ? '✓' : String(i + 1);
       });
-      const map = { review: 'stepReview', crop: 'stepCrop', upload: 'stepUpload' };
-      const el = document.getElementById(map[stage]);
-      if (el) el.classList.add('current');
+      document.getElementById('uploadPreview').classList.toggle('active', has);
+      document.getElementById('uploadControls').hidden = !(stage === 'review' || stage === 'crop');
+      document.getElementById('uploadProgress').hidden = stage !== 'upload';
+      document.getElementById('uploadDone').hidden = stage !== 'done';
+      setUploadZoneCollapsed(has);
+      paintUploadStripe();
     }
 
-    // Reflect whether any pending image still needs a 16:9 crop, so the upload
-    // button doesn't imply an immediate upload when a review step is coming.
-    // Also drives the step bar's Crop segment and the footer status line.
+    // The stripe's headline follows the batch: an invitation, then progress,
+    // then the outcome. It stays readable with the drawer folded away.
+    function paintUploadStripe() {
+      const n = pendingFiles.length;
+      let head = 'drag art here.', sub = 'Your TV deserves it.';
+      if (uploadStage === 'upload') {
+        head = 'sending ' + n + '.';
+        sub = 'Keep this tab open until it finishes.';
+      } else if (uploadStage === 'done' && uploadResult) {
+        const k = uploadResult.sent;
+        head = !k ? 'nothing sent.' : k === 1 ? 'it’s up.' : 'all up.';
+        sub = k ? 'Your TV thanks you.' : 'Open this to see what happened.';
+      }
+      document.getElementById('uploadStripeHead').textContent = head;
+      document.getElementById('uploadStripeSub').textContent = sub;
+    }
+
+    // Name what the button will do next: crop first, or send straight away.
+    // Also drives the Crop step's label and the status line beside the buttons.
     function updateUploadButtonLabel() {
       const btn = document.getElementById('uploadSubmitBtn');
       if (!btn) return;
+      const n = pendingFiles.length;
       const analyzed = pendingAnalysis.filter(a => a !== null).length;
       const needCrop = pendingAnalysis.filter(a => a && !a.compliant && a.issues.includes('not-16:9')).length;
-      if (needCrop > 0) {
-        btn.textContent = 'Adjust Crops & Upload';
-        btn.title = "Some images need a 16:9 crop — you'll review them before they're sent to the TV";
-      } else {
-        btn.textContent = 'Upload to Frame';
-        btn.title = 'Upload selected artwork to your Frame TV';
-      }
+      btn.textContent = needCrop > 0 ? 'Adjust crops and send' : 'Send to the Frame';
 
       const stepCrop = document.getElementById('stepCrop');
-      if (stepCrop) {
-        stepCrop.classList.remove('done');
-        if (analyzed < pendingFiles.length) {
-          stepCrop.textContent = 'Crop';
-        } else if (needCrop > 0) {
-          stepCrop.textContent = `Crop (${needCrop} needed)`;
-        } else {
-          stepCrop.textContent = '✓ No crop needed';
-          stepCrop.classList.add('done');
-        }
-      }
+      const checking = analyzed < n;
+      stepCrop.querySelector('.up-step-l').textContent =
+        checking ? 'Crop' : needCrop > 0 ? `Crop (${needCrop} needed)`
+          : pendingAnalysis.some(x => x && x.crop_box) ? 'Cropped' : 'No crop needed';
+      stepCrop.dataset.skip = !checking && !needCrop ? '1' : '';
+      if (uploadStage === 'review') setUploadStage('review');
 
       const status = document.getElementById('uploadStatus');
-      if (status && pendingFiles.length) {
-        const base = `${pendingFiles.length} file${pendingFiles.length > 1 ? 's' : ''} selected`;
-        status.textContent = needCrop > 0 ? `${base} — ${needCrop} need${needCrop === 1 ? 's' : ''} cropping` : `${base} — ready`;
-      }
+      if (!n) { status.textContent = ''; return; }
+      const files = `${n} file${n === 1 ? '' : 's'}`;
+      status.textContent = checking ? `Checking ${files}…`
+        : needCrop > 0 ? `${files}, ${needCrop} need${needCrop === 1 ? 's' : ''} cropping` : `${files}, ready`;
     }
 
     function analyzeImage(file) {
@@ -4815,18 +4588,52 @@
     }
 
     function updateCropCaption(source) {
-      const cap = document.getElementById('cropCaption');
-      const upsell = document.getElementById('cropUpsell');
-      if (source === 'google') {
-        cap.textContent = 'Smart crop by Google Vision — drag to adjust.';
-      } else if (source === 'smartcrop') {
-        cap.textContent = 'Suggested crop — drag to adjust.';
-      } else {
-        cap.textContent = '';
-      }
+      setCropMode(source === 'google' || source === 'smartcrop' ? 'smart' : 'center', source);
       // Upsell only when no key is configured and we're on a free local seed.
-      upsell.style.display = (enhancedModeAvailable === false && source !== 'google') ? 'block' : 'none';
+      document.getElementById('cropUpsell').hidden = !(enhancedModeAvailable === false && source !== 'google');
     }
+
+    // Which start the crop shows, said under the picture and on the two pills:
+    // 'smart' (a suggestion), 'center', or 'yours' once dragged or zoomed.
+    function setCropMode(mode, source) {
+      cropState.mode = mode;
+      const cap = document.getElementById('cropCaption');
+      cap.textContent = mode === 'smart'
+        ? (source === 'google' ? 'Smart crop by Google Vision. Drag the picture to adjust it.' : 'Suggested crop. Drag the picture to adjust it.')
+        : mode === 'center' ? 'Centered. Drag the picture to adjust it.' : 'Your crop.';
+      document.getElementById('cropSmartBtn').setAttribute('aria-pressed', mode === 'smart' ? 'true' : 'false');
+      document.getElementById('cropCenterBtn').setAttribute('aria-pressed', mode === 'center' ? 'true' : 'false');
+      document.getElementById('cropSmartBtn').disabled = !cropState.bestBox && mode !== 'smart';
+    }
+
+    function markCropYours() {
+      if (cropState.mode !== 'yours') setCropMode('yours');
+    }
+
+    function nudgeCropZoom(delta) {
+      const slider = document.getElementById('cropZoom');
+      const v = Math.max(100, Math.min(400, Math.round(cropState.zoom * 100) + delta));
+      slider.value = v;
+      onCropZoom(v);
+    }
+
+    // Eyebrow, button wording and the minimap's shape for the picture in hand.
+    function paintCropChrome(fileIndex, img) {
+      const file = pendingFiles[fileIndex];
+      const inQueue = cropQueue.includes(fileIndex) && !cropResolve;
+      const pos = cropQueue.indexOf(fileIndex);
+      const n = cropQueue.length;
+      document.getElementById('cropQueueIndicator').textContent =
+        inQueue && n > 1 ? `Crop ${pos + 1} of ${n}: ${file.name}` : `Crop: ${file.name}`;
+      document.getElementById('cropApplyBtn').textContent =
+        !inQueue ? 'Use this crop' : pos < n - 1 ? 'Use this crop, next picture' : 'Use this crop and send';
+      document.getElementById('cropSkipBtn').hidden = !inQueue;
+      document.getElementById('cropCanvas').setAttribute('aria-label', `Crop preview of ${file.name}. Drag to move the picture.`);
+      const wrap = document.getElementById('cropMinimapWrap');
+      wrap.style.aspectRatio = `${img.naturalWidth} / ${img.naturalHeight}`;
+      wrap.classList.toggle('tall', img.naturalWidth < img.naturalHeight);
+    }
+
 
     function openSettingsFromCrop() {
       closeCropModal();
@@ -4844,19 +4651,18 @@
       cropState.seedSource = '';
       cropState.bestBox = null;
       cropState.bestSource = '';
-      document.getElementById('cropFileName').textContent = file.name;
       document.getElementById('cropCaption').textContent = '';
-      document.getElementById('cropUpsell').style.display = 'none';
-      // Skip ("upload as-is") only makes sense in the mandatory non-16:9 queue —
-      // editing an already-compliant image standalone makes Skip redundant with Cancel.
-      const inQueue = cropQueue.includes(fileIndex);
-      document.getElementById('cropSkipBtn').style.display = inQueue ? '' : 'none';
+      document.getElementById('cropUpsell').hidden = true;
+      document.getElementById('cropSoft').hidden = true;
       const img = new Image();
       img.onload = () => {
         cropState.img = img;
         cropMinimapBase = null;
+        // "Send it uncropped" only belongs to the required non-16:9 queue.
+        paintCropChrome(fileIndex, img);
         autoCrop();  // instant center baseline (sets userAdjusted; reset below before seeding)
         document.getElementById('cropModal').classList.add('active');
+        document.getElementById('cropApplyBtn').focus({ preventScroll: true });
         requestAnimationFrame(() => {
           setupCropCanvas();
           renderCropMinimapBase();
@@ -4905,6 +4711,7 @@
         // back through that same factor (/ bs / zoom) to track the cursor 1:1.
         const scale = getCropScale();
         const bs = getCropBaseScale();
+        markCropYours();
         cropState.offsetX += (e.clientX - cropState.dragStartX) * scale / (bs * cropState.zoom);
         cropState.offsetY += (e.clientY - cropState.dragStartY) * scale / (bs * cropState.zoom);
         cropState.dragStartX = e.clientX;
@@ -4917,6 +4724,7 @@
       canvas.ontouchstart = e => { e.preventDefault(); const t = e.touches[0]; cropState.dragging = true; cropState.userAdjusted = true; cropState.dragStartX = t.clientX; cropState.dragStartY = t.clientY; };
       canvas.ontouchmove = e => {
         if (!cropState.dragging) return;
+        markCropYours();
         const t = e.touches[0]; const scale = getCropScale();
         const bs = getCropBaseScale();
         cropState.offsetX += (t.clientX - cropState.dragStartX) * scale / (bs * cropState.zoom);
@@ -5046,21 +4854,22 @@
       const rectY = cropMinimapBase.imageY + y1 * cropMinimapBase.scale;
       const rectW = Math.max(1, (x2 - x1) * cropMinimapBase.scale);
       const rectH = Math.max(1, (y2 - y1) * cropMinimapBase.scale);
-      const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#c07a3f';
-
+      const dpr = cropMinimapBase.dpr;
       ctx.save();
-      ctx.lineJoin = 'round';
-      ctx.strokeStyle = 'rgba(255,255,255,0.92)';
-      ctx.lineWidth = Math.max(3, 4 * cropMinimapBase.dpr);
-      ctx.strokeRect(rectX, rectY, rectW, rectH);
-      ctx.strokeStyle = accent;
-      ctx.lineWidth = Math.max(2, 2 * cropMinimapBase.dpr);
-      ctx.strokeRect(rectX, rectY, rectW, rectH);
+      ctx.fillStyle = 'rgba(13, 13, 13, 0.62)';
+      ctx.beginPath();
+      ctx.rect(0, 0, canvas.width, canvas.height);
+      ctx.rect(rectX, rectY, rectW, rectH);
+      ctx.fill('evenodd');
+      ctx.strokeStyle = '#C7AA58';
+      ctx.lineWidth = 2 * dpr;
+      ctx.strokeRect(rectX + dpr, rectY + dpr, Math.max(1, rectW - 2 * dpr), Math.max(1, rectH - 2 * dpr));
       ctx.restore();
     }
 
     function onCropZoom(val) {
       cropState.userAdjusted = true;
+      markCropYours();
       const oldZoom = cropState.zoom;
       cropState.zoom = val / 100;
       if (oldZoom > 0) {
@@ -5082,8 +4891,7 @@
       cropState.offsetY = 0;
       cropState.seedSource = 'manual';
       cropState.userAdjusted = true;  // explicit Center press; a late hint must not override
-      const cap = document.getElementById('cropCaption');
-      if (cap) cap.textContent = '';
+      setCropMode('center');
       const slider = document.getElementById('cropZoom');
       if (slider) {
         slider.value = Math.round(cropState.zoom * 100);
@@ -5094,11 +4902,15 @@
       updateCropInfo();
     }
 
+    // The Frame shows 3840 x 2160. Warn once the part kept is well under that,
+    // since it is what gets stretched to fill the screen.
     function updateCropInfo() {
       const img = cropState.img;
       if (!img) return;
-      const info = document.getElementById('cropInfo');
-      info.textContent = `Source: ${img.naturalWidth}\u00d7${img.naturalHeight} \u2022 Output: 3840\u00d72160 (16:9)`;
+      document.getElementById('cropInfo').textContent =
+        `Source ${img.naturalWidth} \u00d7 ${img.naturalHeight}. The Frame gets 3840 \u00d7 2160.`;
+      const box = getCropSourceBox();
+      document.getElementById('cropSoft').hidden = !(box && box.srcW < 2560);
     }
 
     function applyCrop() {
@@ -5115,9 +4927,10 @@
       const ctx = offscreen.getContext('2d');
       ctx.drawImage(img, srcX, srcY, srcW, srcH, 0, 0, outW, outH);
       offscreen.toBlob(blob => {
-        if (!blob) { toast('Crop failed', 'error'); return; }
+        if (!blob) { toast('Could not make that crop', 'error'); return; }
         const name = cropState.file.name.replace(/\.[^.]+$/, '') + '_cropped.jpg';
         const croppedFile = new File([blob], name, { type: 'image/jpeg' });
+        dropPendingUrl(pendingFiles[cropState.fileIndex]);
         pendingFiles[cropState.fileIndex] = croppedFile;
         pendingAnalysis[cropState.fileIndex] = {
           width: outW, height: outH, aspect: 16/9, compliant: true, issues: [],
@@ -5142,11 +4955,12 @@
     function removeCropFile() {
       const idx = cropState.fileIndex;
       document.getElementById('cropModal').classList.remove('active');
+      dropPendingUrl(pendingFiles[idx]);
       pendingFiles.splice(idx, 1);
       pendingAnalysis.splice(idx, 1);
       cropQueue = cropQueue.filter(i => i !== idx).map(i => i > idx ? i - 1 : i);
       cropQueueIndex = Math.min(cropQueueIndex, cropQueue.length);
-      if (!pendingFiles.length) { cancelUpload(); return; }
+      if (!pendingFiles.length) { clearUploadBatch(); return; }
       renderPendingFiles();
       if (cropResolve) { cropResolve('removed'); cropResolve = null; }
       else advanceCropQueue();
@@ -5162,59 +4976,70 @@
       }
     }
 
-    function updateQueueIndicator() {
-      const el = document.getElementById('cropQueueIndicator');
-      if (cropQueue.length > 1) {
-        el.textContent = `Image ${cropQueueIndex + 1} of ${cropQueue.length} needing adjustment`;
-      } else {
-        el.textContent = '';
-      }
+    // The crop dialog's eyebrow says where the queue is; see paintCropChrome.
+    function updateQueueIndicator() {}
+
+    // Object URLs for the batch's previews, made once per File so a re-render
+    // does not decode every picture again.
+    const _pendingUrls = new Map();
+    function pendingUrl(file) {
+      let u = _pendingUrls.get(file);
+      if (!u) { u = URL.createObjectURL(file); _pendingUrls.set(file, u); }
+      return u;
+    }
+    function dropPendingUrl(file) {
+      const u = _pendingUrls.get(file);
+      if (u) { URL.revokeObjectURL(u); _pendingUrls.delete(file); }
     }
 
-    // Each call clears the strip synchronously but repopulates it via async
-    // FileReader reads. If a second call lands before the first call's reads
-    // resolve, both sets of reads append — visible as duplicated cards. The
-    // generation token makes any overlapping/duplicate call safe: only the
-    // most recent call's reads are allowed to actually append.
-    let pendingRenderGen = 0;
+    const UP_STATE = {
+      wait: ['', 'Waiting'],
+      send: ['busy', 'Sending…'],
+      look: ['busy', 'Looking it up…'],
+      up: ['ok', 'On the Frame'],
+      upq: ['warn', 'On the Frame, not identified'],
+      fail: ['fail', 'Did not send'],
+    };
+
+    function pendingCardHtml(file, idx) {
+      const st = uploadStage === 'upload' || uploadStage === 'done' ? (uploadFileState[idx] || 'wait') : null;
+      let s = getThumbStatusHTML(pendingAnalysis[idx]);
+      if (st) s = { cls: UP_STATE[st][0], html: '<span class="dot"></span>' + UP_STATE[st][1] };
+      const a = pendingAnalysis[idx];
+      const ratio = a && a.width && a.height ? `${a.width} / ${a.height}` : '16 / 9';
+      const mark = st === 'up' ? ['', CHECK_SVG] : st === 'upq' ? [' warn', CHECK_SVG]
+        : st === 'fail' ? [' fail', '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>'] : null;
+      const cls = (st === 'send' || st === 'look' ? ' now' : '') + (st === 'wait' ? ' dim' : '');
+      const name = esc(file.name);
+      return `
+        <div class="up-card${cls}" id="upCard_${idx}">
+          <div class="up-card-pic"><img src="${pendingUrl(file)}" alt="${name}" style="aspect-ratio:${ratio}">${mark ? `<span class="up-card-done${mark[0]}" aria-hidden="true">${mark[1]}</span>` : ''}</div>
+          <span class="thumb-status ${s.cls}" id="thumbStatus_${idx}">${s.html}</span>
+          <span class="up-card-name" title="${name}">${name}</span>
+          ${uploadStage === 'review' || uploadStage === 'crop' ? `<span class="up-card-acts">
+            <button onclick="editPendingCrop(${idx})" aria-label="Crop ${name}">Crop</button>
+            <button class="up-remove" onclick="removePendingFile(${idx})" aria-label="Remove ${name}">Remove</button>
+          </span>` : ''}
+        </div>`;
+    }
+
     function renderPendingFiles() {
       const strip = document.getElementById('uploadThumbStrip');
-      strip.innerHTML = '';
-      const gen = ++pendingRenderGen;
-      pendingFiles.forEach((file, idx) => {
-        const reader = new FileReader();
-        reader.onload = e => {
-          if (gen !== pendingRenderGen) return;  // superseded by a newer render
-          const item = document.createElement('div');
-          item.className = 'upload-thumb-item';
-          const a = pendingAnalysis[idx];
-          const s = getThumbStatusHTML(a);
-          item.innerHTML = `
-            <img src="${e.target.result}">
-            <div class="thumb-status ${s.cls}" id="thumbStatus_${idx}">${s.html}</div>
-            <div class="thumb-actions">
-              <button class="thumb-action-link" onclick="editPendingCrop(${idx})">Crop</button>
-              <span class="thumb-action-sep">&middot;</span>
-              <button class="thumb-action-link" onclick="removePendingFile(${idx})">Remove</button>
-            </div>
-            <div class="thumb-name" title="${file.name}">${file.name}</div>
-          `;
-          strip.appendChild(item);
-        };
-        reader.readAsDataURL(file);
-      });
-      document.getElementById('uploadPreview').classList.toggle('active', pendingFiles.length > 0);
-      setUploadZoneCollapsed(pendingFiles.length > 0);
+      strip.innerHTML = pendingFiles.map((f, i) => pendingCardHtml(f, i)).join('') +
+        ((uploadStage === 'review' || uploadStage === 'crop') && pendingFiles.length
+          ? `<button class="up-card up-add" onclick="document.getElementById('fileInput').click()"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M5 12h14M12 5v14"/></svg>Add more</button>` : '');
+      setUploadStage(uploadStage);
       updateUploadButtonLabel();
     }
 
-    // Open the crop modal for a single pending image outside the mandatory
-    // cropQueue flow — lets users adjust crops even on already-compliant
-    // images (e.g. to zoom past an unwanted border). Reuses the existing
-    // cropResolve short-circuit already honored by applyCrop/skipCropFile/
-    // removeCropFile/closeCropModal. Doesn't re-render here: applyCrop() and
-    // removeCropFile() already re-render before resolving, and skip/cancel
-    // don't change pendingFiles/pendingAnalysis, so nothing needs a refresh.
+    function paintPendingCard(idx) {
+      const el = document.getElementById('upCard_' + idx);
+      if (el && pendingFiles[idx]) el.outerHTML = pendingCardHtml(pendingFiles[idx], idx);
+    }
+
+    // Open the crop editor for one picture outside the required queue, so an
+    // already-16:9 picture can still be trimmed. applyCrop and removeCropFile
+    // re-render before they resolve; skip and cancel change nothing.
     function editPendingCrop(idx) {
       return new Promise(resolve => {
         cropResolve = resolve;
@@ -5223,22 +5048,30 @@
     }
 
     function removePendingFile(idx) {
+      dropPendingUrl(pendingFiles[idx]);
       pendingFiles.splice(idx, 1);
       pendingAnalysis.splice(idx, 1);
-      if (!pendingFiles.length) { cancelUpload(); return; }
+      if (!pendingFiles.length) { clearUploadBatch(); return; }
       renderPendingFiles();
     }
 
-    function cancelUpload() {
+    // Forget the batch but keep the drawer where it is.
+    function clearUploadBatch() {
+      pendingFiles.forEach(dropPendingUrl);
       pendingFiles = [];
       pendingAnalysis = [];
-      document.getElementById('uploadPreview').classList.remove('active');
-      document.getElementById('uploadThumbStrip').style.display = '';
-      document.getElementById('uploadControls').style.display = '';
-      document.getElementById('uploadProgress').style.display = 'none';
-      setUploadZoneCollapsed(false);
-      setUploadStage('review');
+      uploadFileState = [];
+      uploadResult = null;
+      document.getElementById('uploadThumbStrip').innerHTML = '';
+      document.getElementById('uploadProgress').innerHTML = '';
+      document.getElementById('uploadDone').innerHTML = '';
       fileInput.value = '';
+      setUploadStage('review');
+      updateUploadButtonLabel();
+    }
+
+    function cancelUpload() {
+      clearUploadBatch();
       hideUploadDrawer();
     }
 
@@ -5307,105 +5140,142 @@
       doFinalUpload();
     }
 
-    async function doFinalUpload() {
-      if (!pendingFiles.length) { cancelUpload(); return; }
-      setUploadStage('upload');
-      const matte = document.getElementById('uploadMatte').value;
+    let uploadFileState = [];      // per pending file while sending: see UP_STATE
+    let uploadResult = null;       // { sent, total, unidentified, failed, stopped }
+    let uploadStopRequested = false;
 
-      document.getElementById('uploadThumbStrip').style.display = 'none';
-      document.getElementById('uploadControls').style.display = 'none';
-      const progressDiv = document.getElementById('uploadProgress');
-      progressDiv.style.display = 'flex';
+    function stopUpload() {
+      uploadStopRequested = true;
+      const b = document.getElementById('uploadStopBtn');
+      if (b) { b.disabled = true; b.textContent = 'Stopping after this one…'; }
+    }
+
+    function setUploadStageMark(id, state, label) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.className = 'up-stage' + (state ? ' ' + state : '');
+      el.innerHTML = `<span class="up-stage-mark" aria-hidden="true">${state === 'done' ? CHECK_SVG.replace(/16/g, '12') : ''}</span>${label}`;
+    }
+
+    function setUploadBar(pct, looking) {
+      const bar = document.getElementById('uploadBar');
+      if (!bar) return;
+      bar.setAttribute('aria-valuenow', String(Math.round(pct)));
+      bar.classList.toggle('looking', !!looking);
+      document.getElementById('progressBar').style.transform = `scaleX(${pct / 100})`;
+    }
+
+    async function doFinalUpload() {
+      if (!pendingFiles.length) { clearUploadBatch(); return; }
+      uploadStopRequested = false;
+      uploadFileState = pendingFiles.map(() => 'wait');
+      setUploadStage('upload');
+      renderPendingFiles();
+      const matte = document.getElementById('uploadMatte').value;
 
       let shouldAnalyze = false;
       try {
         const cfg = await api('/ai/config');
-        shouldAnalyze = cfg.auto_analyze && cfg.claude?.api_key;
+        shouldAnalyze = !!(cfg.auto_analyze && (cfg.claude?.api_key || cfg.openai?.api_key));
       } catch (err) { console.debug('Auto-analyze config check failed:', err); }
 
-      // Two explicit, checked-off stages instead of one swapped text label —
-      // the analyze row only exists in the DOM when analysis is actually on.
-      progressDiv.innerHTML = `
-        <div class="progress-label" id="progressLabel">Preparing upload...</div>
-        <div class="progress-bar-track"><div class="progress-bar-fill" id="progressBar"></div></div>
-        <div class="progress-stages">
-          <span class="stage" id="stageUpload"><span class="mark">○</span>Uploading to TV</span>
-          ${shouldAnalyze ? '<span class="stage" id="stageAnalyze"><span class="mark">○</span>Analyzing with AI</span>' : ''}
-        </div>
-        <div class="progress-overall">
-          <span id="progressOverall"></span>
-        </div>
-        <button onclick="cancelUpload()">Cancel</button>
-      `;
+      // Two stages, each shown only while it is really running: the bytes going
+      // to the TV, then (when it is on) the look-up of title, artist and mood.
+      const prog = document.getElementById('uploadProgress');
+      prog.innerHTML = `
+        <div class="up-send-head"><span class="up-now" id="progressLabel"></span><span class="up-overall" id="progressOverall"></span></div>
+        <span class="up-bar" id="uploadBar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Sending to the Frame"><span class="up-bar-fill" id="progressBar"></span><span class="up-bar-sheen"></span></span>
+        <div class="up-send-foot">
+          <div class="up-stages"><span id="stageUpload"></span>${shouldAnalyze ? '<span id="stageAnalyze"></span>' : ''}</div>
+          <button id="uploadStopBtn" onclick="stopUpload()">Stop</button>
+        </div>`;
 
-      let completed = 0;
       const total = pendingFiles.length;
-
-      for (let fi = 0; fi < pendingFiles.length; fi++) {
+      const res = { sent: 0, total, unidentified: [], failed: [], stopped: false };
+      uploadResult = res;
+      for (let fi = 0; fi < total; fi++) {
+        if (uploadStopRequested) { res.stopped = true; break; }
         const file = pendingFiles[fi];
         const cropBox = pendingAnalysis[fi] && pendingAnalysis[fi].crop_box;
-        document.getElementById('progressLabel').textContent =
-          total > 1 ? `${completed + 1} of ${total}: ${file.name}` : file.name;
-        document.getElementById('progressBar').className = 'progress-bar-fill';
-        document.getElementById('progressBar').style.width = '0%';
-        const stageUpload = document.getElementById('stageUpload');
-        const stageAnalyze = document.getElementById('stageAnalyze');
-        stageUpload.className = 'stage active';
-        stageUpload.innerHTML = '<span class="mark">●</span>Uploading to TV';
-        if (stageAnalyze) {
-          stageAnalyze.className = 'stage';
-          stageAnalyze.innerHTML = '<span class="mark">○</span>Analyzing with AI';
-        }
-        document.getElementById('progressOverall').textContent =
-          total > 1 ? `${completed} of ${total} complete` : '';
+        uploadFileState[fi] = 'send';
+        paintPendingCard(fi);
+        document.getElementById('progressLabel').textContent = total > 1 ? `${fi + 1} of ${total}: ${file.name}` : file.name;
+        document.getElementById('progressOverall').textContent = total > 1 ? `${fi} of ${total} done` : '';
+        setUploadBar(0, false);
+        setUploadStageMark('stageUpload', 'active', 'Sending to the Frame…');
+        setUploadStageMark('stageAnalyze', '', 'Look up title, artist and mood');
 
         try {
-          // Stage 1: real byte progress through the upload + TV push.
           const result = await uploadFileWithProgress(file, matte, {
             cropBox,
-            onUploadProgress: (pct) => {
-              document.getElementById('progressBar').style.width = pct + '%';
-              stageUpload.innerHTML = `<span class="mark">●</span>Uploading to TV... ${Math.round(pct)}%`;
+            onUploadProgress: pct => {
+              setUploadBar(pct, false);
+              setUploadStageMark('stageUpload', 'active', `Sending to the Frame… ${Math.round(pct)}%`);
             },
           });
-
-          completed++;
-          stageUpload.className = 'stage done';
-          stageUpload.innerHTML = '<span class="mark">✓</span>Uploaded to TV';
+          res.sent++;
+          setUploadBar(100, false);
+          setUploadStageMark('stageUpload', 'done', 'On the Frame');
+          let state = 'up';
           if (result.content_id) {
-            artworkMeta[result.content_id] = {
-              title: result.title, width: result.width, height: result.height,
-            };
-
-            // Stage 2: a real, separately-timed analysis call — not folded
-            // into the upload request, so this stage only shows once it's
-            // actually running (no fake progress for either stage).
-            if (shouldAnalyze && stageAnalyze) {
-              document.getElementById('progressBar').className = 'progress-bar-fill pulsing';
-              stageAnalyze.className = 'stage active';
-              stageAnalyze.innerHTML = '<span class="mark">●</span>Analyzing with AI...';
+            artworkMeta[result.content_id] = { title: result.title, width: result.width, height: result.height };
+            if (shouldAnalyze) {
+              uploadFileState[fi] = 'look';
+              paintPendingCard(fi);
+              setUploadBar(100, true);
+              setUploadStageMark('stageAnalyze', 'active', 'Looking up title, artist and mood…');
+              let found = false;
               try {
-                const aiResult = await api(`/ai/analyze/${result.content_id}`, { method: 'POST', timeout: 120000 });
-                artworkMeta[result.content_id].ai_meta = aiResult.ai_meta;
-                stageAnalyze.className = 'stage done';
-                stageAnalyze.innerHTML = '<span class="mark">✓</span>Analyzed';
-              } catch (e) {
-                toast(`AI analysis failed for ${file.name}`, 'error');
-                stageAnalyze.className = 'stage done';
-                stageAnalyze.innerHTML = '<span class="mark">!</span>Analysis failed';
-              }
-              document.getElementById('progressBar').className = 'progress-bar-fill';
+                const ai = await api(`/ai/analyze/${encodeURIComponent(result.content_id)}`, { method: 'POST', timeout: 120000 });
+                artworkMeta[result.content_id].ai_meta = ai.ai_meta;
+                const t = ai.ai_meta?.title;
+                found = !!(t && !/^(unknown|untitled|n\/a)$/i.test(String(t).trim()));
+              } catch (e) { console.debug('analysis failed', e); }
+              setUploadBar(100, false);
+              setUploadStageMark('stageAnalyze', 'done', found ? 'Looked it up' : 'Could not identify it');
+              if (!found) { state = 'upq'; res.unidentified.push({ name: file.name, id: result.content_id }); }
             }
           }
+          uploadFileState[fi] = state;
         } catch (e) {
-          toast(`Failed to upload ${file.name}: ${e.message}`, 'error');
+          uploadFileState[fi] = 'fail';
+          res.failed.push({ name: file.name, why: _extractError(e) });
         }
+        paintPendingCard(fi);
       }
 
-      cancelUpload();
-      toast(`Uploaded ${completed} file(s)`, 'success');
+      const wasOpen = document.getElementById('uploadStripe').classList.contains('open');
+      setUploadStage('done');
+      renderPendingFiles();
+      renderUploadDone();
+      if (!wasOpen && res.sent) toast(`${res.sent} added to the Frame`, 'success');
       await loadArtworkMeta();
       loadArt();
+    }
+
+    // The outcome, in words: what went up, what Docent could not name, what
+    // did not send, and what a Stop left behind.
+    function renderUploadDone() {
+      const r = uploadResult;
+      if (!r) return;
+      const lines = [];
+      for (const u of r.unidentified) {
+        lines.push(`<span>Docent could not identify <strong>${esc(u.name)}</strong>. It is on the Frame under its file name. <a class="sg-a" href="#" onclick="openDetail('${esc(u.id)}'); startEditDetails(); return false">Add its details by hand</a>.</span>`);
+      }
+      for (const f of r.failed) lines.push(`<span><strong>${esc(f.name)}</strong> did not send: ${esc(f.why)}</span>`);
+      const left = r.total - r.sent - r.failed.length;
+      if (r.stopped && left > 0) lines.push(`<span>Stopped. ${left} ${left === 1 ? 'picture was' : 'pictures were'} not sent.</span>`);
+      const ok = r.sent > 0;
+      document.getElementById('uploadDone').innerHTML = `
+        <div class="up-done-say">
+          <span class="up-done-head" role="status"><span class="up-done-mark${ok && !r.failed.length ? '' : ' warn'}" aria-hidden="true">${ok ? CHECK_SVG : '!'}</span>${
+            ok ? `${r.sent} ${r.sent === 1 ? 'work' : 'works'} added to the Frame.` : 'Nothing was sent to the Frame.'}</span>
+          ${lines.join('')}
+        </div>
+        <div class="up-done-btns">
+          <button onclick="clearUploadBatch(); document.getElementById('fileInput').click()">Add more</button>
+          <button class="sg-solid" onclick="cancelUpload()">Done</button>
+        </div>`;
     }
 
     // Close dropdown when clicking outside
