@@ -433,6 +433,37 @@ MAX_NAME_LENGTH = 200
 _ALLOWED_META_KEYS = {"title", "favorite"}
 
 
+# Details a person may write by hand. They sit in "user_meta" beside the
+# analysis ("ai_meta") and win over it on display, so re-analysing a work never
+# throws away what someone typed.
+_USER_META_KEYS = {"title", "artist", "year", "medium", "description"}
+MAX_DESCRIPTION_LENGTH = 2000
+
+
+def _validate_user_meta(raw) -> dict:
+    if not isinstance(raw, dict):
+        raise HTTPException(400, "user_meta must be an object")
+    unknown = set(raw) - _USER_META_KEYS
+    if unknown:
+        raise HTTPException(400, f"Unknown user_meta keys: {', '.join(sorted(unknown))}")
+    cleaned: dict = {}
+    for key, value in raw.items():
+        if not isinstance(value, str):
+            raise HTTPException(400, f"user_meta.{key} must be a string")
+        value = value.replace("\r\n", "\n").strip()
+        if not value:
+            continue  # an empty field means "no override", so it is not stored
+        if key == "description":
+            if len(value) > MAX_DESCRIPTION_LENGTH:
+                raise HTTPException(400, f"description must be {MAX_DESCRIPTION_LENGTH} characters or fewer")
+            if _CONTROL_CHAR_RE.search(value.replace("\n", " ")):
+                raise HTTPException(400, "description contains invalid characters")
+            cleaned[key] = value
+        else:
+            cleaned[key] = _validate_name(value, key)
+    return cleaned
+
+
 def _validate_name(name: str, field: str = "name") -> str:
     name = name.strip()
     if not name:
@@ -1348,6 +1379,16 @@ async def update_artwork_meta(content_id: str, body: dict):
         if content_id not in data["artwork"]:
             data["artwork"][content_id] = {}
         entry = data["artwork"][content_id]
+        if "user_meta" in body:
+            user_meta = _validate_user_meta(body["user_meta"])
+            if user_meta:
+                entry["user_meta"] = user_meta
+                # Keep the plain title (sorting, Atmosphere, the Frame's own
+                # label) in step with a hand-written one.
+                if user_meta.get("title"):
+                    entry["title"] = user_meta["title"]
+            else:
+                entry.pop("user_meta", None)
         for key, value in body.items():
             if key not in _ALLOWED_META_KEYS:
                 continue
@@ -1848,7 +1889,9 @@ async def _analyze_artwork(content_id: str) -> dict:
         meta["artwork"][content_id].pop("ai_error", None)
 
         current_title = meta["artwork"][content_id].get("title", "")
-        if ai_title not in ("Untitled", "Unknown", ""):
+        if meta["artwork"][content_id].get("user_meta", {}).get("title"):
+            pass  # a hand-written title outranks whatever the analysis found
+        elif ai_title not in ("Untitled", "Unknown", ""):
             display = ai_title
             if artist and artist != "Unknown":
                 display = f"{ai_title} - {artist}"

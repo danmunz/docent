@@ -808,3 +808,58 @@ class TestPreview:
     async def test_rejects_bad_content_id(self, client):
         resp = await client.get("/api/preview/..%2Fsecrets")
         assert resp.status_code in (400, 404)
+
+
+# ---------------------------------------------------------------------------
+# Hand-edited details
+# ---------------------------------------------------------------------------
+
+class TestUserMeta:
+    async def test_saved_beside_the_analysis(self, client, tmp_data_dir):
+        meta = {"artwork": {"ID1": {"title": "Old - Someone", "ai_meta": {"artist": "Someone"}}}}
+        (tmp_data_dir / "artwork_meta.json").write_text(json.dumps(meta))
+        resp = await client.put("/api/artwork-meta/ID1", json={"user_meta": {
+            "title": "  Kitchen, Morning ", "artist": "Grandma", "year": "", "description": "Line one\r\nLine two",
+        }})
+        assert resp.status_code == 200
+        saved = server._load_artwork_meta()["artwork"]["ID1"]
+        assert saved["user_meta"] == {
+            "title": "Kitchen, Morning", "artist": "Grandma", "description": "Line one\nLine two",
+        }
+        assert saved["ai_meta"] == {"artist": "Someone"}
+        assert saved["title"] == "Kitchen, Morning"
+
+    async def test_empty_edit_clears_overrides(self, client, tmp_data_dir):
+        meta = {"artwork": {"ID1": {"title": "T", "user_meta": {"artist": "Grandma"}}}}
+        (tmp_data_dir / "artwork_meta.json").write_text(json.dumps(meta))
+        resp = await client.put("/api/artwork-meta/ID1", json={"user_meta": {"artist": " "}})
+        assert resp.status_code == 200
+        assert "user_meta" not in server._load_artwork_meta()["artwork"]["ID1"]
+
+    @pytest.mark.parametrize("bad", [
+        "not an object",
+        {"wikipedia_url": "https://example.org"},
+        {"artist": 7},
+        {"artist": "x" * 201},
+        {"description": "x" * 2001},
+        {"description": "bell\x07"},
+    ])
+    async def test_rejects_bad_input(self, client, bad):
+        resp = await client.put("/api/artwork-meta/ID1", json={"user_meta": bad})
+        assert resp.status_code == 400
+        assert "ID1" not in server._load_artwork_meta()["artwork"]
+
+    @respx.mock
+    async def test_reanalysis_keeps_a_hand_written_title(self, client, seed_ai_config, tmp_data_dir):
+        seed_ai_config(claude={"api_key": "sk-" + "ant-test-key-1234ZgAA"})
+        (tmp_data_dir / ".cache" / "thumbnails" / "ART9.jpg").write_bytes(b"\xff\xd8\xff\xe0fake-jpeg")
+        await client.put("/api/artwork-meta/ART9", json={"user_meta": {"title": "Mine"}})
+        respx.post("https://api.anthropic.com/v1/messages").mock(
+            return_value=httpx.Response(200, json=CLAUDE_RESPONSE)
+        )
+        resp = await client.post("/api/ai/analyze/ART9")
+        assert resp.status_code == 200
+        saved = server._load_artwork_meta()["artwork"]["ART9"]
+        assert saved["title"] == "Mine"
+        assert saved["user_meta"] == {"title": "Mine"}
+        assert saved["ai_meta"]["title"] == "The Starry Night"
