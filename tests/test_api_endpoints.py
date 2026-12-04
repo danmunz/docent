@@ -232,6 +232,28 @@ class TestArtworkMeta:
         assert "garbage" not in meta
         assert "garbage" not in server._load_artwork_meta()["artwork"]["NEW2"]
 
+    async def test_put_favorite_round_trip(self, client):
+        resp = await client.put("/api/artwork-meta/FAV1", json={"favorite": True})
+        assert resp.status_code == 200
+        assert resp.json()["meta"]["favorite"] is True
+        assert server._load_artwork_meta()["artwork"]["FAV1"]["favorite"] is True
+
+        resp = await client.put("/api/artwork-meta/FAV1", json={"favorite": False})
+        assert resp.status_code == 200
+        assert "favorite" not in resp.json()["meta"]
+        assert "favorite" not in server._load_artwork_meta()["artwork"]["FAV1"]
+
+    async def test_put_favorite_keeps_other_fields(self, client, tmp_data_dir):
+        meta = {"artwork": {"ID1": {"title": "Keep This", "ai_meta": {"artist": "A"}}}}
+        (tmp_data_dir / "artwork_meta.json").write_text(json.dumps(meta))
+        await client.put("/api/artwork-meta/ID1", json={"favorite": True})
+        loaded = server._load_artwork_meta()["artwork"]["ID1"]
+        assert loaded == {"title": "Keep This", "ai_meta": {"artist": "A"}, "favorite": True}
+
+    async def test_put_favorite_must_be_boolean(self, client):
+        resp = await client.put("/api/artwork-meta/FAV2", json={"favorite": "yes"})
+        assert resp.status_code == 400
+
 
 # ---------------------------------------------------------------------------
 # AI analysis (with respx)

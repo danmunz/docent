@@ -430,7 +430,7 @@ def _validate_content_ids(cids: list) -> list[str]:
 
 _CONTROL_CHAR_RE = re.compile(r"[\x00-\x1f\x7f]")
 MAX_NAME_LENGTH = 200
-_ALLOWED_META_KEYS = {"title"}
+_ALLOWED_META_KEYS = {"title", "favorite"}
 
 
 def _validate_name(name: str, field: str = "name") -> str:
@@ -1347,6 +1347,7 @@ async def update_artwork_meta(content_id: str, body: dict):
         data = _load_artwork_meta()
         if content_id not in data["artwork"]:
             data["artwork"][content_id] = {}
+        entry = data["artwork"][content_id]
         for key, value in body.items():
             if key not in _ALLOWED_META_KEYS:
                 continue
@@ -1356,9 +1357,19 @@ async def update_artwork_meta(content_id: str, body: dict):
                     if not value:
                         continue
                     value = _validate_name(value, "title")
-            data["artwork"][content_id][key] = value
+            if key == "favorite":
+                # Docent's own favourites. The Frame keeps no favourite flag in
+                # its art list, so this is the only place one can be read back.
+                if not isinstance(value, bool):
+                    raise HTTPException(400, "favorite must be true or false")
+                if value:
+                    entry["favorite"] = True
+                else:
+                    entry.pop("favorite", None)
+                continue
+            entry[key] = value
         _save_artwork_meta(data)
-    return {"ok": True, "content_id": content_id, "meta": data["artwork"][content_id]}
+    return {"ok": True, "content_id": content_id, "meta": entry}
 
 
 # --- AI config ---
