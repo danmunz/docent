@@ -757,3 +757,32 @@ class TestThumbnailDiag:
         data = resp.json()
         assert data["circuit_breaker_active"] is True
         assert data["circuit_breaker_seconds_remaining"] > 0
+
+
+# ---------------------------------------------------------------------------
+# Previews (larger images for the hero, details and full screen)
+# ---------------------------------------------------------------------------
+
+class TestPreview:
+    async def test_serves_cached_original(self, client, tmp_data_dir):
+        orig = tmp_data_dir / ".cache" / "originals" / "ART001.jpg"
+        orig.write_bytes(b"\xff\xd8\xff\xe0big-original")
+        thumb = tmp_data_dir / ".cache" / "thumbnails" / "ART001.jpg"
+        thumb.write_bytes(b"\xff\xd8\xff\xe0small-thumb")
+
+        resp = await client.get("/api/preview/ART001")
+        assert resp.status_code == 200
+        assert resp.headers["content-type"] == "image/jpeg"
+        assert resp.content == b"\xff\xd8\xff\xe0big-original"
+
+    async def test_falls_back_to_thumbnail(self, client, tmp_data_dir):
+        thumb = tmp_data_dir / ".cache" / "thumbnails" / "ART002.jpg"
+        thumb.write_bytes(b"\xff\xd8\xff\xe0small-thumb")
+
+        resp = await client.get("/api/preview/ART002")
+        assert resp.status_code == 200
+        assert resp.content == b"\xff\xd8\xff\xe0small-thumb"
+
+    async def test_rejects_bad_content_id(self, client):
+        resp = await client.get("/api/preview/..%2Fsecrets")
+        assert resp.status_code in (400, 404)

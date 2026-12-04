@@ -677,6 +677,27 @@ async def get_thumbnail(content_id: str):
     return Response(content=bytes(data), media_type="image/jpeg")
 
 
+@app.get("/api/preview/{content_id}")
+async def get_preview(content_id: str):
+    """A larger image for big placements: the hero, the details panel, full screen.
+
+    Works uploaded through Docent keep a 1280px copy on disk (the same file
+    AI analysis reads), and that is what this serves.  Works that only exist
+    on the TV have nothing sharper than its 320px thumbnail, so they fall
+    back to that; the page checks the image's natural width and lays a
+    small one out differently.
+    """
+    _validate_content_id(content_id)
+    orig_path = ORIGINALS_DIR / f"{content_id}.jpg"
+    if orig_path.exists():
+        return Response(
+            content=orig_path.read_bytes(),
+            media_type="image/jpeg",
+            headers={"Cache-Control": "private, max-age=86400"},
+        )
+    return await get_thumbnail(content_id)
+
+
 # Background thumbnail prefetch — tracks IDs already being fetched so
 # concurrent/retry requests don't spawn duplicate work.
 _thumb_prefetch_in_progress: set[str] = set()
