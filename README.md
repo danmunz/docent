@@ -15,7 +15,7 @@ Send any image to your Samsung Frame TV with one click.
 >
 > _"Brilliant, found my next weekend project."_ — [The Verge](https://www.theverge.com/tech/940510/docent-is-a-free-open-source-art-gallery-manager-for-your-frame-tv)
 
-Docent is a local web app that puts art on your TV. Drop an image in, press **"Display on Frame,"** and it appears on your screen — no Samsung app, no USB drive, no cloud upload. It also manages your full gallery with a museum-quality interface: browse, organize into collections, crop to 16:9, and swap what's showing anytime. Add AI art identification, weather-aware recommendations, and Google Drive import.
+Docent is a local web app that puts art on your TV. Drop an image in, press **Show on the Frame**, and it appears on your screen — no Samsung app, no USB drive, no cloud upload. It also manages your full gallery with a museum-quality interface: browse, organize into collections, crop to 16:9, and swap what's showing anytime. Add AI art identification, weather-aware recommendations, and Google Drive import.
 
 <p align="center">
   <img src="assets/images/docent_working.jpeg" alt="A laptop running Docent in front of a Samsung Frame TV displaying the selected artwork" width="700">
@@ -23,13 +23,14 @@ Docent is a local web app that puts art on your TV. Drop an image in, press **"D
 
 ## Features
 
-- **One-click display** — browse your gallery and press "Display on Frame" to instantly show any artwork on your TV. No Samsung app needed
-- Drag-and-drop upload with 16:9 compliance checking and built-in crop editor — images go straight to your TV's storage
-- Dense gallery grid with persistent artwork titles, lazy-loaded thumbnails, lightbox preview, and keyboard navigation
+- **One-click display** — browse your gallery and press **Show on the Frame** to put any artwork on your TV. No Samsung app needed
+- Drag-and-drop upload in three steps (review, crop, send) with a 16:9 crop editor that suggests a crop and warns when a picture is too small to look sharp — images go straight to your TV's storage
+- Collection mosaic with lazy-loaded thumbnails, a details drawer with a wall label for each work, a full screen view that shows the work bare or in its matte, and keyboard navigation
+- Favorites, and details you can edit by hand (title, artist, year, medium, note) that a later re-analysis never overwrites
 - Automatic year grouping with adaptive bucketing and a sticky group navigation bar
 - Matte selection (shadow box, modern, panoramic) and bulk operations
 - Collections for organizing artwork into named groups
-- Dynamic favicon that recolors to match the currently displayed artwork
+- A tab icon that takes the colour of the artwork on the Frame
 - AI art analysis — two-stage pipeline using Google Vision for identification and Claude or OpenAI for rich analysis (artist, title, year, medium, movement, mood)
 - Wikipedia integration — every metadata field (artist, school, medium, year, title) links to Wikipedia; group headers when sorted by artist or movement become entry points too
 - Atmosphere — weather-aware recommendations that present three curated picks matched to local conditions, with poetic curator's notes and a variety engine that avoids repeats
@@ -37,7 +38,7 @@ Docent is a local web app that puts art on your TV. Drop an image in, press **"D
 - Art Mode toggle, brightness/color temperature controls, and slideshow configuration
 - API usage tracking with per-model token counts and cost estimates
 - Health check endpoint (`/health`) for Docker and monitoring — returns data file integrity, directory writability, and uptime
-- Museum gallery design with light palette, serif typography, and curated motion
+- Silkscreen design: a paper ground, ink keylines, and pigment colour fields drawn from the artwork itself, with Archivo headlines and Newsreader wall labels
 - One-click `Docent.command` launcher with guided setup for non-technical users
 
 ## Quick Start
@@ -92,13 +93,13 @@ Docent's analysis pipeline has two stages:
 1. **Google Vision** (optional) — reverse-image searches museum databases and art sites to identify the painting. Free for 1,000 images/month. Results are passed as context to Stage 2.
 2. **Claude or OpenAI** — analyzes the artwork image (with Vision hints when available) and returns artist, title, year, medium, art movement, mood, and a description.
 
-Configure everything through the **Settings** modal (gear icon in the header):
+Configure everything in **Settings** (in the header):
 
-- **Identification** — toggle Google Vision on/off and enter your [Cloud Vision API key](https://console.cloud.google.com/apis/library/vision.googleapis.com)
-- **Analysis** — choose Claude or OpenAI, select a model, and enter your API key
-- **Automation** — enable auto-analysis on upload
+- **Recognition and cropping** — turn Google Vision on or off and enter your [Cloud Vision API key](https://console.cloud.google.com/apis/library/vision.googleapis.com)
+- **Descriptions and moods** — choose Claude or OpenAI, pick a model, enter your API key, and turn on analysis of new uploads
+- **Catch up** — analyze every work that has not been looked up yet, or re-analyze the whole collection, with a time and cost estimate first
 
-Artwork is analyzed on upload (if auto-analyze is enabled), or manually via the "Analyze" button in the detail panel. Batch analysis is available in Settings.
+Artwork is analyzed on upload (if analysis of new uploads is on), or by hand with **Look it up** in the details drawer. If you edit a work's details, your edits stay in place through any later re-analysis; empty a field to go back to Docent's version.
 
 ### Models and Costs
 
@@ -116,25 +117,25 @@ Rough monthly example with Sonnet 5: upload 20 images (~4c), daily Atmosphere fo
 
 ## Atmosphere
 
-Click the cloud icon in the header. Docent reads your local weather via browser geolocation and the National Weather Service API (with Open-Meteo as fallback), matches it against your gallery's mood metadata, and presents three curated picks — each with a short curator's note. The top recommendation is marked "Curator's pick." Artwork titles link to Wikipedia so you can keep reading.
+Click **Atmosphere** in the header. Docent reads your local weather via browser geolocation (or a city or zip code you type in, if the browser does not share a location) and the National Weather Service API (with Open-Meteo as fallback), matches it against your gallery's mood metadata, and presents three curated picks — each with a short curator's note. The top recommendation is marked "Curator's pick." Artwork titles link to Wikipedia so you can keep reading.
 
-Click "Display" on any card to send it to your Frame. Click "Try Again" to exclude all three and get fresh suggestions. Exclusions persist for 24 hours via localStorage, so reopening the modal continues where you left off. A variety engine tracks recommendation history and weights candidates to avoid repeating the same picks across sessions.
+Click **Show on the Frame** on any card to send it to your TV. Click **Three more** to set all three aside and get fresh suggestions. Exclusions persist for 24 hours via localStorage, so reopening the modal continues where you left off. A variety engine tracks recommendation history and weights candidates to avoid repeating the same picks across sessions.
 
 ## Learn More Links
 
-Once artwork is analyzed, every metadata field in the detail panel becomes a quiet Wikipedia link — hover to reveal the ↗ indicator, click to open in a new tab. Artist names link to biographies, art movements to their Wikipedia articles, years to "YYYY in art" pages, and titles to search results.
+Once artwork is analyzed, the artist's name in the details drawer links to their Wikipedia biography, and each title in Atmosphere links to a Wikipedia search.
 
-When you sort the gallery by Artist, School, or Medium, the group headers become links too. The links are invisible until you hover — they reward curiosity without adding visual noise. No API keys required; all URLs are constructed client-side from existing AI metadata.
+When you sort the collection by Artist, School, Medium, or Year, the group headers become quiet links too: artists and movements to their articles, mediums to search results, years to "YYYY in art" pages. They stay invisible until you hover, when a ↗ appears. No API keys required; all URLs are constructed client-side from existing AI metadata.
 
 ## Keyboard Shortcuts
 
 | Key | Action |
 |-----|--------|
-| `Escape` | Close lightbox / crop editor / settings / detail panel (innermost first) |
-| `Left` / `Right` | Navigate between artworks in the detail panel or lightbox |
+| `Escape` | Close the open dialog, full screen view, crop editor, or details drawer (innermost first) |
+| `Left` / `Right` | Move between artworks in the details drawer or full screen view |
 | `S` | Toggle selection mode |
 | `R` | Refresh artwork grid |
-| `Delete` / `Backspace` | Delete selected artwork (when in selection mode) |
+| `Delete` / `Backspace` | Remove the selected artwork from the Frame, after asking (in selection mode) |
 
 ## Configuration
 
@@ -224,6 +225,8 @@ Built on:
 
 - **[samsung-tv-ws-api](https://github.com/xchwarze/samsung-tv-ws-api)** by [xchwarze](https://github.com/xchwarze) (LGPL-3.0) — Samsung Smart TV WebSocket communication with Art Mode support. The core dependency.
 - **[FastAPI](https://github.com/fastapi/fastapi)** (MIT), **[Uvicorn](https://github.com/encode/uvicorn)** (BSD-3-Clause), **[Pillow](https://github.com/python-pillow/Pillow)** (HPND), **[httpx](https://github.com/encode/httpx)** (BSD-3-Clause), **[python-multipart](https://github.com/Kludex/python-multipart)** (Apache-2.0)
+
+Typefaces: [Afacad](https://github.com/Dicotype/Afacad), [Archivo](https://github.com/Omnibus-Type/Archivo), and [Newsreader](https://github.com/productiontype/Newsreader), all under the SIL Open Font License (licenses in `assets/fonts/`).
 
 AI identification uses the [Google Cloud Vision API](https://cloud.google.com/vision/docs/detecting-web). Analysis supports the [Claude Messages API](https://docs.anthropic.com/en/api/messages) and [OpenAI Chat Completions API](https://platform.openai.com/docs/api-reference/chat).
 
