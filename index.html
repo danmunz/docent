@@ -12,7 +12,6 @@
 <link rel="icon" type="image/png" sizes="512x512" href="/assets/favicon/android-chrome-512x512.png">
 <link rel="preload" href="/assets/fonts/Afacad-VariableFont_wght.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="preload" href="/assets/fonts/Afacad-Italic-VariableFont_wght.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="preload" href="/assets/fonts/CormorantGaramond-VariableFont_wght.ttf" as="font" type="font/ttf" crossorigin>
 <style>
   @font-face {
     font-family: 'Afacad';
@@ -47,233 +46,8 @@
     font-style: italic;
     font-display: swap;
   }
-  @font-face {
-    font-family: 'Cormorant Garamond';
-    src: url('/assets/fonts/CormorantGaramond-VariableFont_wght.ttf') format('truetype');
-    font-weight: 300 700;
-    font-display: swap;
-  }
-  @font-face {
-    font-family: 'Cormorant Garamond';
-    src: url('/assets/fonts/CormorantGaramond-Italic-VariableFont_wght.ttf') format('truetype');
-    font-weight: 300 700;
-    font-style: italic;
-    font-display: swap;
-  }
-  @font-face {
-    font-family: 'Spline Sans Mono';
-    src: url('/assets/fonts/SplineSansMono-VariableFont_wght.ttf') format('truetype');
-    font-weight: 300 700;
-    font-display: swap;
-  }
-  :root {
-    /* ==========================================================
-       Atelier design tokens
-       Warm gallery-white world lit by two pigments:
-       CLAY (signature / primary action) and JADE (live status).
-       ========================================================== */
-
-    /* Warm neutral scale (paper -> ink) */
-    --paper: #FDFCFA;
-    --paper-2: #F4F1EA;
-    --linen: #F3F0E8;
-    --parchment: #ECE8E1;
-    --canvas: #E6E1D8;
-    --stone: #C8C2B8;
-    --ash: #A49B90;
-    --taupe: #8A837A;
-    --graphite: #6B6560;
-    --umber: #4A463F;
-    --bark: #3D3931;
-    --ink: #231F1B;
-    --soot: #1A1613;
-
-    /* Clay — the signature pigment (primary) */
-    --clay-50: #F7ECE7;
-    --clay-100: #EFD8CE;
-    --clay-200: #E0B4A1;
-    --clay-300: #CE8E74;
-    --clay-400: #B75F43;
-    --clay-500: #A55236;
-    --clay-600: #98452E;
-    --clay-700: #7C3624;
-    --clay-800: #5E281A;
-    --clay-900: #3E1B12;
-
-    /* Jade — live / on-Frame status */
-    --jade-50: #E8F5F2;
-    --jade-100: #CDEAE3;
-    --jade-200: #9FD6CC;
-    --jade-300: #6BBFB0;
-    --jade-400: #43AC9A;
-    --jade-500: #2F9E8F;
-    --jade-600: #2F7D72;
-    --jade-700: #22625A;
-    --jade-800: #184A44;
-    --jade-900: #0F312D;
-
-    /* Vermillion — destructive only */
-    --vermillion-50: #F8EAE5;
-    --vermillion-400: #C2603F;
-    --vermillion-600: #A8432A;
-    --vermillion-800: #6B2A1A;
-
-    /* Brass — occasional editorial highlight */
-    --brass-300: #E6C588;
-    --brass-500: #C79A45;
-
-    /* Glass (frosted surfaces over imagery) */
-    --glass: rgba(255, 255, 255, 0.60);
-    --glass-strong: rgba(251, 249, 245, 0.76);
-    --glass-edge: rgba(255, 255, 255, 0.85);
-    --glass-hi: rgba(255, 255, 255, 0.90);
-    --scrim: rgba(40, 36, 32, 0.28);
-
-    /* Matte / frame palette (Frame TV mats) */
-    --matte-polar: #F5F0EB;
-    --matte-warm: #F5EDE0;
-    --matte-sand: #D4C5A9;
-    --matte-neutral: #898886;
-    --matte-black: #222221;
-    --matte-navy: #1A2744;
-
-    /* Semantic aliases */
-    --bg: var(--paper);
-    --bg-wash: linear-gradient(180deg, #FDFCFA 0%, #F4F1EA 100%);
-    --surface: var(--linen);
-    --surface-inset: var(--parchment);
-    --surface-card: #FBF9F5;
-
-    --border-hair: rgba(40, 36, 32, 0.08);
-    --border-soft: rgba(40, 36, 32, 0.12);
-    --border-strong: rgba(40, 36, 32, 0.20);
-
-    --text-strong: var(--ink);
-    --text-body: var(--umber);
-    --text-muted: var(--graphite);
-    --text-faint: var(--taupe);
-    --text-label: var(--ash);
-
-    --accent: var(--clay-600);
-    --accent-hover: var(--clay-400);
-    --accent-tint: rgba(152, 69, 46, 0.12);
-    --accent-grad: linear-gradient(180deg, #B75F43, #98452E);
-
-    --status: var(--jade-500);
-    --status-text: var(--jade-600);
-    --status-tint: rgba(47, 158, 143, 0.13);
-
-    --danger: var(--vermillion-600);
-    --danger-tint: var(--vermillion-50);
-
-    --on-accent: #FFFFFF;
-
-    /* Typography — three voices, never more */
-    --font-display: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
-    --font-ui: 'Afacad', system-ui, -apple-system, 'Segoe UI', sans-serif;
-    --font-mono: 'Spline Sans Mono', ui-monospace, 'SFMono-Regular', monospace;
-
-    --type-display-xl: 600 54px/1.0 var(--font-display);
-    --type-display-lg: 600 44px/1.04 var(--font-display);
-    --type-display-md: 600 34px/1.08 var(--font-display);
-    --type-display-sm: 600 26px/1.15 var(--font-display);
-    --type-card-title: 600 22px/1.15 var(--font-display);
-    --type-title-italic: italic 600 26px/1.1 var(--font-display);
-
-    --type-lg: 500 19px/1.5 var(--font-ui);
-    --type-base: 400 15.5px/1.6 var(--font-ui);
-    --type-sm: 400 14px/1.5 var(--font-ui);
-    --type-btn: 600 14px/1 var(--font-ui);
-    --type-xs: 400 13px/1.5 var(--font-ui);
-
-    --type-eyebrow: 500 12px/1 var(--font-mono);
-    --type-meta: 600 13px/1 var(--font-mono);
-    --type-micro: 500 11px/1 var(--font-mono);
-
-    --track-eyebrow: 0.26em;
-    --track-micro: 0.20em;
-    --track-meta: 0.10em;
-    --track-tight: -0.005em;
-
-    /* Spacing — 8-based rhythm with a fine 2/4px sub-grid */
-    --space-3xs: 2px;
-    --space-2xs: 4px;
-    --space-xs: 8px;
-    --space-sm: 12px;
-    --space-md: 16px;
-    --space-lg: 24px;
-    --space-xl: 32px;
-    --space-2xl: 48px;
-    --space-3xl: 64px;
-
-    /* Layout constants */
-    --gutter-grid: 26px;
-    --gutter-grid-4: 18px;
-    --pad-panel: 26px;
-    --inset-frame: 20px;
-    --drawer-w: 460px;
-
-    /* Radius — nested rounding scale */
-    --radius-xs: 6px;
-    --radius-sm: 8px;
-    --radius-md: 12px;
-    --radius-lg: 14px;
-    --radius-xl: 16px;
-    --radius-2xl: 20px;
-    --radius-3xl: 22px;
-    --radius-4xl: 28px;
-    --radius-pill: 999px;
-    --radius-round: 50%;
-
-    /* Elevation — long, soft, warm-tinted shadows */
-    --shadow-xs: 0 2px 8px -4px rgba(40, 36, 32, 0.25);
-    --shadow-sm: 0 10px 26px -14px rgba(40, 36, 32, 0.40);
-    --shadow-md: 0 20px 50px -20px rgba(40, 36, 32, 0.50);
-    --shadow-lg: 0 30px 60px -30px rgba(40, 36, 32, 0.50);
-    --shadow-xl: 0 50px 100px -40px rgba(40, 36, 32, 0.50);
-    --shadow-card-hover: 0 26px 44px -18px rgba(40, 36, 32, 0.50);
-    --shadow-drawer: -30px 0 70px -30px rgba(40, 36, 32, 0.50);
-    --glow-clay: 0 8px 18px -8px rgba(152, 69, 46, 0.65);
-    --glow-clay-lg: 0 12px 26px -10px rgba(152, 69, 46, 0.70);
-    --ring-accent: 0 0 0 2px rgba(169, 80, 58, 0.55);
-    --ring-hair: 0 0 0 1px rgba(40, 36, 32, 0.05);
-    --edge-top: inset 0 1px 0 rgba(255, 255, 255, 0.90);
-    --edge-inner: inset 0 0 0 1px rgba(255, 255, 255, 0.50);
-    --shadow-glass: 0 12px 34px -14px rgba(40, 36, 32, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.90);
-    --blur-glass: blur(26px) saturate(1.5);
-    --blur-panel: blur(34px) saturate(1.5);
-    --blur-scrim: blur(2px);
-
-    /* Motion — everything eases with expo-out */
-    --dur-feedback: 150ms;
-    --dur-hover: 500ms;
-    --dur-entrance: 600ms;
-    --dur-panel: 500ms;
-    --dur-fade: 400ms;
-    --dur-cinematic: 1000ms;
-    --dur-crossfade: 1600ms;
-    --ease-out-expo: cubic-bezier(0.16, 1, 0.30, 1);
-    --ease-in-expo: cubic-bezier(0.70, 0, 0.84, 0);
-    --ease-standard: ease-out;
-    --ease-hover: ease-out;
-
-    /* App constants (JS-driven zoom variable — do not rename) */
-    --thumb-size: 220px;
-  }
-
-  /* Atelier signature keyframes — import once, reuse everywhere */
-  @keyframes atelier-card-in {
-    from { opacity: 0; transform: translateY(16px); }
-    to   { opacity: 1; transform: none; }
-  }
-  @keyframes atelier-float-in {
-    from { opacity: 0; transform: translateY(26px); }
-    to   { opacity: 1; transform: none; }
-  }
-  @keyframes atelier-glow-pulse {
-    0%, 100% { opacity: 0.45; }
-    50%      { opacity: 0.85; }
-  }
+  /* Card size for the zoom slider (set from JS; do not rename) */
+  :root { --thumb-size: 220px; }
 
   /* ==========================================================
      Docent v2 — Silkscreen
@@ -353,7 +127,6 @@
     opacity: 0.2; mix-blend-mode: overlay;
   }
   .sg-field { transition: background-color .5s ease, color .35s ease; }
-  .sg-wrap { max-width: 1360px; margin: 0 auto; padding-left: clamp(16px, 3vw, 40px); padding-right: clamp(16px, 3vw, 40px); }
   .sg-clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
   .sg-a {
     color: inherit; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px;
@@ -373,18 +146,18 @@
   button:hover { background-color: rgba(28, 26, 23, .09); }
   button:active:not(:disabled) { transform: scale(.96); }
   button:disabled { opacity: .45; cursor: default; transform: none; }
-  button.primary, .sg-solid {
+  .sg-solid {
     background: var(--sg-ink); color: var(--sg-ground); border-color: var(--sg-ink);
     box-shadow: var(--sg-press); font-weight: 700;
   }
-  button.primary:hover, .sg-solid:hover { background: var(--sg-ink); filter: brightness(1.25); transform: translateY(-2px); }
-  button.primary:active, .sg-solid:active { transform: translateY(1px) scale(.97); transition-duration: .05s; }
+  .sg-solid:hover { background: var(--sg-ink); filter: brightness(1.25); transform: translateY(-2px); }
+  .sg-solid:active { transform: translateY(1px) scale(.97); transition-duration: .05s; }
   button.danger { color: var(--sg-verm); border-color: var(--sg-verm); }
   button.danger:hover { background: rgba(168, 67, 42, .1); }
   button.ghost, .sg-text { border-color: transparent; }
   .sg-icon { width: 44px; padding: 0; border-radius: 50%; }
 
-  select, .sg-select {
+  select {
     height: 44px; padding: 0 38px 0 16px;
     border: 2px solid var(--sg-ink); border-radius: 22px;
     background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%231C1A17' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center;
@@ -1040,13 +813,11 @@
   }
   .color-swatch:hover { transform: scale(1.1); }
   .color-swatch.active { box-shadow: 0 0 0 3px var(--sg-ground), 0 0 0 5px var(--sg-ultra); }
-  .color-swatch .swatch-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .ai-meta-section { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding-top: 22px; border-top: 2px solid var(--sg-ink); }
   .ai-meta-section:empty { display: none; }
   .ai-line { flex: 1 1 240px; font-size: 16px; color: var(--sg-muted); }
   .ai-line.warn { color: var(--sg-verm); }
   .ai-line a { color: var(--sg-ultra); }
-  .vibe-pill { display: inline-block; margin: 2px 4px 2px 0; padding: 1px 10px 2px; border: 1.5px solid var(--sg-ink); border-radius: 14px; font-size: 15px; }
   .danger-link { align-self: flex-start; color: var(--sg-verm); }
   .detail-edit label { display: flex; flex-direction: column; gap: 6px; font-weight: 600; font-size: 16px; }
   .detail-edit-row { display: flex; flex-wrap: wrap; gap: 16px; }
@@ -1253,14 +1024,6 @@
   .spinner { width: 24px; height: 24px; border-radius: 50%; border: 3px solid rgba(250, 250, 248, .25); border-top-color: var(--sg-ochre); animation: spin .8s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
 
-  .empty-state {
-    text-align: center;
-    padding: 60px 32px;
-    color: var(--text-muted);
-  }
-
-  .empty-state h3 { color: var(--text-strong); margin-bottom: 8px; font-family: var(--font-ui); font-weight: 500; font-size: 1.125rem; letter-spacing: -0.01em; }
-
   /* Wikipedia links — invisible until curious */
   a.wiki-link {
     color: inherit;
@@ -1269,8 +1032,8 @@
     transition: color 0.15s, border-color 0.15s;
   }
   a.wiki-link:hover {
-    color: var(--accent);
-    border-bottom-color: var(--accent);
+    color: var(--sg-ultra);
+    border-bottom-color: var(--sg-ultra);
   }
   a.wiki-link::after {
     content: ' \2197';
@@ -2533,8 +2296,6 @@
       };
     }
 
-    function heroDisplayTitle(id) { return artInfo(id).title; }
-
     function _rgb(hex) { return [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)); }
     function _hsl(r, g, b) {
       r /= 255; g /= 255; b /= 255;
@@ -2901,6 +2662,41 @@
 
     // Re-renders the hero; call wherever artItems/currentId change. Pins to the
     // on-Frame artwork; the rail previews on hover and never auto-rotates.
+    // The tab icon takes the colour field of the work on the Frame: the
+    // Docent mark in ink on that work's pigment.
+    const _favicon = { img: null, pop: null };
+    function paintFavicon(id) {
+      if (!id) return;
+      pigmentFor(id).then(p => {
+        if (id !== currentId || p.pop === _favicon.pop) return;
+        const draw = () => {
+          const size = 64;
+          const tint = document.createElement('canvas');
+          tint.width = tint.height = size;
+          const t = tint.getContext('2d');
+          t.drawImage(_favicon.img, 0, 0, size, size);
+          t.globalCompositeOperation = 'source-in';
+          t.fillStyle = p.ink;
+          t.fillRect(0, 0, size, size);
+          const c = document.createElement('canvas');
+          c.width = c.height = size;
+          const x = c.getContext('2d');
+          x.fillStyle = p.pop;
+          x.beginPath();
+          x.roundRect(0, 0, size, size, 14);
+          x.fill();
+          x.drawImage(tint, 8, 8, size - 16, size - 16);
+          const url = c.toDataURL('image/png');
+          document.querySelectorAll('link[rel="icon"]').forEach(l => { l.href = url; });
+          _favicon.pop = p.pop;
+        };
+        if (_favicon.img) return draw();
+        const img = new Image();
+        img.onload = () => { _favicon.img = img; draw(); };
+        img.src = '/assets/favicon/android-chrome-192x192.png';
+      });
+    }
+
     function renderHero() {
       const hero = document.getElementById('hero');
       if (!hero) return;
@@ -2908,6 +2704,7 @@
       if (!artItems.length) { parts.forEach(el => { el.style.display = 'none'; }); return; }
       parts.forEach(el => { el.style.display = ''; });
       heroPinnedId = artItems.some(a => a.content_id === currentId) ? currentId : artItems[0].content_id;
+      paintFavicon(currentId);
       if (heroHeldId && !artItems.some(a => a.content_id === heroHeldId)) heroHeldId = null;
       heroPreviewId = null;
       heroSuggestions = buildHeroSuggestions();
@@ -3332,10 +3129,6 @@
         _thumbFallbackSeen = true;
         loadThumbnailBatch(ids);
       }
-    }
-
-    async function loadThumbnails() {
-      setupThumbObserver();
     }
 
     function updateArtworkCount() {
