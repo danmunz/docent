@@ -905,7 +905,8 @@
   /* --- Dialogs: a sheet under a colour-field head --- */
   .sg-modal {
     position: fixed; inset: 0; z-index: 500; display: none; overflow-y: auto; overscroll-behavior: contain;
-    padding: clamp(12px, 4.5vw, 64px) clamp(8px, 3vw, 40px); justify-content: center; align-items: flex-start;
+    --modal-pad-y: clamp(12px, 4.5vw, 64px);
+    padding: var(--modal-pad-y) clamp(8px, 3vw, 40px); justify-content: center; align-items: flex-start;
     background: rgba(28, 26, 23, .5); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px);
   }
   .sg-modal.active { display: flex; animation: sg-scrim .25s ease both; }
@@ -1094,125 +1095,163 @@
   .lightbox-cap { font-size: 18px; color: #C9C3BC; text-align: center; }
   .lightbox-cap em { font-family: var(--sg-font-serif); font-size: 20px; color: var(--sg-ground); }
 
-  /* Toast */
+  /* --- Dialog parts: fields, segmented choices, switches --- */
+  .dlg-body { padding: 24px 22px 26px; display: flex; flex-direction: column; gap: 30px; }
+  .dlg-group { display: flex; flex-direction: column; gap: 10px; }
+  .dlg-ruled { padding-top: 24px; border-top: 2px solid var(--sg-ink); }
+  .dlg-sub { font-weight: 700; font-size: 20px; }
+  .dlg-sub-s { font-weight: 600; font-size: 16px; }
+  .dlg-row { display: flex; flex-wrap: wrap; gap: 10px 16px; }
+  .dlg-row > .sg-input { flex: 1 1 240px; width: auto; }
+  .dlg-row-end { align-items: flex-end; }
+  .dlg-field { min-width: 0; display: flex; flex-direction: column; gap: 6px; font-weight: 600; font-size: 16px; }
+  .dlg-grow { flex: 1 1 200px; }
+  .dlg-hint { font-weight: 400; font-size: 17px; color: var(--sg-muted); }
+  .dlg-big { height: 52px; padding: 0 26px; border-radius: 26px; font-weight: 700; font-size: 18px; }
+  .sg-input { min-height: 48px; }
+  .sg-seg { align-self: flex-start; display: flex; flex-wrap: wrap; gap: 2px; padding: 3px; border: 2px solid var(--sg-ink); border-radius: 26px; }
+  .sg-seg button { min-height: 38px; height: auto; padding: 4px 14px; border: 0; border-radius: 19px; font-weight: 700; font-size: 16px; }
+  .sg-seg button[aria-checked="true"], .sg-seg button[aria-selected="true"] { background: var(--sg-ink); color: var(--sg-ground); }
+  .sg-switch {
+    width: 100%; min-height: 48px; padding: 6px 0; justify-content: space-between; gap: 16px;
+    border: 0; border-radius: 8px; text-align: left; font-size: 18px;
+  }
+  .sg-switch:hover { background-color: transparent; }
+  .sg-switch:active:not(:disabled) { transform: none; }
+  .sw-track { position: relative; flex: none; width: 50px; height: 30px; border-radius: 15px; background-color: #6B6560; box-shadow: inset 0 2px 4px rgba(0, 0, 0, .35); transition: background-color .25s; }
+  .sw-knob { position: absolute; left: 3px; top: 3px; width: 24px; height: 24px; border-radius: 50%; background: var(--sg-white); box-shadow: 0 1px 3px rgba(0, 0, 0, .45); transition: transform .25s var(--sg-spring); }
+  .sg-switch[aria-checked="true"] .sw-track { background-color: var(--sg-verdi-mid); }
+  .sg-switch[aria-checked="true"] .sw-knob { transform: translateX(20px); }
+  .sg-switch:hover .sw-knob { box-shadow: 0 1px 3px rgba(0, 0, 0, .45), 0 0 0 4px rgba(28, 26, 23, .08); }
+  .st-note { display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; font-weight: 600; font-size: 17px; }
+  .st-note[hidden] { display: none; }
+  .st-note svg { flex: none; margin-top: 2px; }
+  .st-note.ok { background: var(--sg-verdi-pale); }
+  .st-note.bad { background: var(--sg-verm-pale); }
+
+  /* --- Drive sync --- */
+  .sync-sheet { width: min(820px, 100%); }
+  .sync-list { display: flex; flex-direction: column; gap: 2px; background: var(--sg-ink); }
+  .sync-list:has(.sync-empty) { background: none; }
+  .sync-empty { font-size: 21px; line-height: 1.4; }
+  .sync-item { padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; background: var(--sg-white); }
+  .sync-item-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
+  .sync-item-info { flex: 1 1 280px; min-width: 0; display: flex; align-items: center; gap: 12px; }
+  .sync-item-info svg { flex: none; color: var(--sg-verdi); }
+  .sync-item-name { font-weight: 700; font-size: 20px; line-height: 1.2; overflow-wrap: anywhere; }
+  .sync-item-meta { font-size: 17px; color: var(--sg-muted); }
+  .sync-item-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+  .sync-item-actions .danger-text { border-color: transparent; color: var(--sg-verm); }
+  .sync-run { display: flex; flex-direction: column; gap: 6px; font-weight: 600; font-size: 17px; }
+  .sg-busybar { position: relative; display: block; height: 10px; overflow: hidden; background: rgba(28, 26, 23, .14); }
+  .sg-busybar::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 30%; background: var(--bar, var(--sg-verdi)); animation: sg-slide 1.3s ease-in-out infinite; }
+
+  /* --- Settings --- */
+  .settings-sheet { width: min(1060px, 100%); }
+  .st-cols { padding: 26px 22px 8px; display: flex; flex-wrap: wrap; gap: 32px 48px; }
+  .st-main { flex: 1.7 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 34px; }
+  .st-sec, .st-sec-in { display: flex; flex-direction: column; gap: 12px; }
+  .st-sec-in { gap: 8px; }
+  .st-sec-in[hidden], .dlg-row[hidden] { display: none; }
+  .st-sec h3 { font-weight: 700; font-size: 26px; line-height: 1.15; }
+  .st-sec p { font-size: 20px; line-height: 1.4; }
+  .st-bar { display: block; width: 72px; height: 10px; }
+  .st-key { flex: 1.4 1 260px; }
+  .st-model { flex: 1 1 220px; }
+  .st-side { flex: 1 1 270px; min-width: 0; display: flex; flex-direction: column; gap: 28px; }
+  .st-stat { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+  .st-stat[hidden] { display: none; }
+  .st-stat .st-bar { margin-bottom: 10px; }
+  .st-stat-label { font-weight: 700; font-size: 20px; }
+  .st-num { font-family: var(--sg-font-head); font-stretch: 62%; font-weight: 900; letter-spacing: -.02em; font-size: 44px; line-height: 1; }
+  .st-catch { gap: 10px; }
+  .st-catch-line { font-size: 18px; }
+  .st-catch-line:empty, .st-catch button[hidden] { display: none; }
+  .st-batch { width: 100%; display: flex; flex-direction: column; gap: 8px; font-weight: 600; font-size: 18px; }
+  .st-batch:empty { display: none; }
+  .st-foot {
+    /* sticks to the bottom of the screen, over the modal's own padding */
+    position: sticky; bottom: calc(-1 * var(--modal-pad-y)); margin-top: 18px; padding: 14px 22px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px;
+    background: rgba(250, 250, 248, .9); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-top: 2px solid var(--sg-ink);
+  }
+  .st-saved { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 17px; color: #1A4D3A; }
+
+  /* --- Atmosphere --- */
+  .atmos-sheet { width: min(1080px, 100%); }
+  .atmos-body { padding: 22px; display: flex; flex-direction: column; gap: 20px; }
+  .atmos-body[hidden] { display: none; }
+  .atmos-narrow { max-width: 680px; align-items: flex-start; }
+  .atmos-say { font-size: 22px; line-height: 1.4; }
+  .at-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; padding: 2px; background: var(--sg-ink); box-shadow: 0 26px 36px -22px rgba(0, 0, 0, .5); }
+  @container (max-width: 760px) { .at-grid { grid-template-columns: minmax(0, 1fr); } }
+  .at-wait { min-width: 0; display: flex; flex-direction: column; gap: 10px; padding-bottom: 18px; background: var(--sg-ground); }
+  .at-wait span { aspect-ratio: 16 / 9; margin-bottom: 6px; animation: sg-wait 1.8s ease-in-out infinite; }
+  .at-wait i { display: block; height: 12px; margin: 0 16px; background: var(--sg-ink); opacity: .1; }
+  .at-wait i:first-of-type { width: 60%; height: 18px; opacity: .16; }
+  .at-card { min-width: 0; display: flex; flex-direction: column; background: var(--sg-ground); animation: sg-rise .5s cubic-bezier(.2, .9, .3, 1) backwards; }
+  .at-pic { position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: var(--sg-soot); }
+  .at-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .9s cubic-bezier(.2, .8, .2, 1); }
+  .at-card:hover .at-pic img { transform: scale(1.04); }
+  .at-lead { position: absolute; left: 0; top: 0; padding: 4px 12px 5px; background: var(--at-pop, var(--sg-ochre-pale)); color: var(--at-ink, var(--sg-ink)); font-weight: 700; font-size: 16px; }
+  .at-on { position: absolute; left: 12px; bottom: 12px; display: flex; align-items: center; gap: 8px; padding: 4px 12px 5px 10px; background: var(--sg-ink); color: var(--sg-ground); font-weight: 600; font-size: 16px; }
+  .at-on::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--sg-verdi-mid); }
+  .at-text { flex: 1 1 auto; padding: 14px 16px 18px; display: flex; flex-direction: column; gap: 4px; }
+  .at-title { font-weight: 700; font-size: 21px; line-height: 1.15; }
+  .at-by { font-size: 17px; color: var(--sg-muted); }
+  .at-note { margin: 8px 0 4px; font-size: 20px; line-height: 1.4; }
+  .at-suits { font-size: 16px; font-weight: 600; }
+  .at-text button { align-self: flex-start; margin-top: auto; height: 48px; padding: 0 22px; border-radius: 24px; font-size: 17px; font-weight: 700; }
+  .at-text .at-gap { flex: 1 1 auto; min-height: 10px; }
+  .at-text button.on { background: transparent; color: var(--sg-ink); box-shadow: none; filter: none; transform: none; cursor: default; }
+  .atmos-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; }
+
+  /* --- Ask: confirmations and small prompts --- */
+  .ask-modal { z-index: 600; }
+  .ask-sheet { margin-top: clamp(0px, 6vw, 90px); width: min(540px, 100%); }
+  .ask-sheet .sg-dhead { padding: 18px 20px 20px; }
+  .ask-title { position: relative; z-index: 1; font-size: clamp(34px, 9cqw, 50px); line-height: .94; text-wrap: balance; overflow-wrap: anywhere; }
+  .ask-body { padding: 20px; gap: 18px; }
+  .ask-thumbs { align-self: flex-start; display: flex; gap: 2px; padding: 2px; background: var(--sg-ink); }
+  .ask-thumbs:empty { display: none; }
+  .ask-thumbs img { width: 112px; aspect-ratio: 16 / 9; object-fit: cover; display: block; }
+  .ask-say { font-size: 21px; line-height: 1.4; }
+  .ask-btns { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
+  .ask-btns .sg-solid.danger { background: var(--sg-verm); border-color: var(--sg-verm); color: var(--sg-white); }
+
+  /* --- Messages, progress, waiting --- */
   .toast {
-    position: fixed;
-    bottom: 24px;
-    left: 50%;
-    transform: translateX(-50%) translateY(80px);
-    background: var(--surface-card);
-    border: 1px solid var(--border-hair);
-    padding: 10px 20px;
-    border-radius: var(--radius-md);
-    font-size: 13px;
-    z-index: 2600;
-    opacity: 0;
-    transition: transform var(--dur-panel) var(--ease-out-expo), opacity var(--dur-panel) var(--ease-out-expo);
-    pointer-events: none;
-    border-left: 4px solid var(--border-soft);
-    box-shadow: var(--shadow-md);
+    position: fixed; left: 50%; bottom: 24px; z-index: 700; max-width: min(640px, calc(100% - 24px));
+    display: flex; align-items: center; gap: 12px; padding: 10px 20px 10px 10px;
+    background: rgba(28, 26, 23, .9); color: var(--sg-ground); border-radius: 28px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2), 0 20px 36px -14px rgba(0, 0, 0, .6);
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    font-weight: 600; font-size: 18px; line-height: 1.25;
+    transform: translate(-50%, 140%); opacity: 0; pointer-events: none;
+    transition: transform .4s cubic-bezier(.2, .9, .3, 1.2), opacity .25s;
   }
-
-  .toast.show {
-    opacity: 1;
-    transform: translateX(-50%) translateY(0);
-  }
-
-  .toast.toast-success { border-left-color: var(--status); }
-  .toast.toast-error { border-left-color: var(--danger); }
-  .toast.toast-info { border-left-color: var(--accent); }
-
-  /* Thumbnail loading progress bar */
-  .thumb-progress {
-    position: fixed;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    background: var(--glass-strong);
-    backdrop-filter: var(--blur-glass);
-    border-top: 1px solid var(--border-hair);
-    padding: 8px 16px;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    font-size: 13px;
-    color: var(--text-muted);
-    z-index: 2500;
-    transform: translateY(100%);
-    transition: transform var(--dur-panel) var(--ease-out-expo);
-    box-shadow: 0 -10px 26px -14px rgba(40, 36, 32, 0.35);
-  }
-  .thumb-progress.visible { transform: translateY(0); }
-  .thumb-progress-bar {
-    flex: 1;
-    height: 4px;
-    background: var(--border-soft);
-    border-radius: var(--radius-pill);
-    overflow: hidden;
-  }
-  .thumb-progress-fill {
-    height: 100%;
-    background: var(--accent-grad);
-    border-radius: var(--radius-pill);
-    transition: width var(--dur-feedback) var(--ease-out-expo);
-    width: 0%;
-  }
-  .thumb-progress-text {
-    white-space: nowrap;
-    min-width: 140px;
-  }
-  .thumb-progress-hint {
-    font-size: 11px;
-    color: var(--text-faint);
-    opacity: 0.7;
-    white-space: nowrap;
-  }
-  .thumb-retry-all {
-    font-size: 12px;
-    padding: 4px 12px;
-    border: 1px solid var(--border-soft);
-    background: var(--glass);
-    color: var(--text-body);
-    border-radius: var(--radius-sm);
-    cursor: pointer;
-    white-space: nowrap;
-    transition: background var(--dur-feedback) var(--ease-out-expo), color var(--dur-feedback) var(--ease-out-expo), border-color var(--dur-feedback) var(--ease-out-expo);
-  }
-  .thumb-retry-all:hover {
-    background: var(--surface-inset);
-    border-color: var(--accent);
-    color: var(--accent);
-  }
-
-  /* Loading spinner */
-  .spinner {
-    display: inline-block;
-    width: 16px;
-    height: 16px;
-    border: 2px solid var(--border-soft);
-    border-top-color: var(--accent);
-    border-radius: var(--radius-round);
-    animation: spin 0.6s linear infinite;
-  }
-
-  @keyframes spin { to { transform: rotate(360deg); } }
-
+  .toast.show { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; }
+  .toast-icon { flex: none; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--sg-ultra-pale); color: var(--sg-ink); font-weight: 800; font-size: 18px; }
+  .toast-success .toast-icon { background: var(--sg-verdi-mid); }
+  .toast-error .toast-icon { background: var(--sg-verm-mid); }
+  .thumb-progress { display: none; flex-direction: column; gap: 8px; padding: 14px 16px; background: var(--sg-white); border: 2px solid var(--sg-ink); }
+  .thumb-progress.visible { display: flex; }
+  .thumb-progress-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; }
+  .thumb-progress-text { font-weight: 700; font-size: 19px; }
+  .thumb-progress-hint { font-size: 17px; color: var(--sg-muted); }
+  .thumb-progress-bar { position: relative; height: 10px; overflow: hidden; background: rgba(28, 26, 23, .14); }
+  .thumb-progress-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--sg-ultra); transition: width .4s ease; }
+  .thumb-progress.failed { background: var(--sg-ochre-pale); }
+  .thumb-progress.failed .thumb-progress-bar { display: none; }
+  .thumb-progress.failed .thumb-progress-text { font-weight: 600; font-size: 18px; }
   .loading-overlay {
-    position: fixed;
-    inset: 0;
-    background: var(--scrim);
-    backdrop-filter: var(--blur-scrim);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    z-index: 300;
-    flex-direction: column;
-    gap: 12px;
-    color: var(--text-muted);
-    font-size: 14px;
+    position: fixed; left: 50%; bottom: 24px; z-index: 650; transform: translateX(-50%);
+    display: flex; align-items: center; gap: 12px; padding: 10px 20px 10px 12px;
+    background: rgba(28, 26, 23, .9); color: var(--sg-ground); border-radius: 28px;
+    box-shadow: 0 20px 36px -14px rgba(0, 0, 0, .6); font-weight: 600; font-size: 18px;
+    animation: sg-bar-up .3s cubic-bezier(.2, .9, .3, 1) both;
   }
-
-  .loading-overlay .spinner { width: 32px; height: 32px; border-width: 3px; }
+  .spinner { width: 24px; height: 24px; border-radius: 50%; border: 3px solid rgba(250, 250, 248, .25); border-top-color: var(--sg-ochre); animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
 
   .empty-state {
     text-align: center;
@@ -1247,497 +1286,6 @@
   }
   .group-header a.wiki-link:hover::after {
     opacity: 0.7;
-  }
-
-  /* Settings modal */
-  .settings-modal {
-    position: fixed;
-    inset: 0;
-    background: var(--scrim);
-    backdrop-filter: var(--blur-scrim);
-    z-index: 2000;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    opacity: 0;
-    visibility: hidden;
-    transition: opacity var(--dur-fade) var(--ease-out-expo), visibility var(--dur-fade);
-  }
-
-  .settings-modal.active { opacity: 1; visibility: visible; }
-
-  .settings-content {
-    background: var(--surface-card);
-    border: 1px solid var(--border-hair);
-    border-radius: var(--radius-2xl);
-    box-shadow: var(--shadow-lg);
-    padding: 24px;
-    max-width: 480px;
-    width: 90vw;
-    max-height: 85vh;
-    overflow-y: auto;
-  }
-
-  .settings-content h3 {
-    font-family: var(--font-display);
-    font-size: 1.5rem;
-    font-weight: 600;
-    letter-spacing: -0.015em;
-    margin-bottom: 16px;
-  }
-
-  .settings-group {
-    margin-bottom: 16px;
-  }
-
-  .settings-group label {
-    display: block;
-    font-size: 13px;
-    color: var(--text-muted);
-    margin-bottom: 6px;
-  }
-
-  .settings-group input[type="text"],
-  .settings-group input[type="password"] {
-    width: 100%;
-    background: var(--surface-inset);
-    color: var(--text-body);
-    border: 1px solid var(--border-soft);
-    padding: 8px 12px;
-    border-radius: var(--radius-md);
-    font-size: 13px;
-    outline: none;
-  }
-
-  .settings-group input:focus {
-    border-color: var(--accent);
-  }
-
-  .settings-toggle {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    cursor: pointer;
-    font-size: 13px;
-    color: var(--text-body);
-  }
-
-  .settings-toggle input[type="checkbox"] {
-    accent-color: var(--accent);
-    width: 16px;
-    height: 16px;
-  }
-
-  .settings-actions {
-    display: flex;
-    gap: 8px;
-    margin-top: 16px;
-    flex-wrap: wrap;
-  }
-
-  .batch-progress {
-    margin-top: 12px;
-    font-size: 12px;
-    color: var(--text-muted);
-  }
-
-  .header-settings-btn {
-    width: 38px;
-    height: 38px;
-    padding: 0;
-    font-size: 18px;
-    color: var(--text-body);
-  }
-
-  .header-settings-btn:hover { color: var(--text-strong); }
-
-  .settings-section {
-    border-bottom: 1px solid var(--border-hair);
-    padding-bottom: 12px;
-    margin-bottom: 12px;
-  }
-
-  .settings-section-title {
-    font: var(--type-eyebrow);
-    text-transform: uppercase;
-    letter-spacing: var(--track-eyebrow);
-    color: var(--text-label);
-    margin-bottom: 10px;
-  }
-
-  .settings-hint {
-    font-size: 11px;
-    color: var(--text-muted);
-    margin-top: 4px;
-    line-height: 1.4;
-  }
-  .settings-hint a {
-    color: var(--accent);
-    text-decoration: none;
-  }
-  .settings-hint a:hover {
-    text-decoration: underline;
-  }
-  .settings-test-btn {
-    padding: 6px 14px;
-    font-size: 12px;
-    border: 1px solid var(--border-soft);
-    border-radius: var(--radius-sm);
-    background: var(--surface-card);
-    color: var(--text-body);
-    cursor: pointer;
-    white-space: nowrap;
-    transition: background var(--dur-feedback) var(--ease-out-expo), border-color var(--dur-feedback) var(--ease-out-expo);
-  }
-  .settings-test-btn:hover { background: var(--surface-inset); border-color: var(--accent); }
-  .settings-test-btn:disabled { opacity: 0.5; cursor: default; }
-  .settings-test-result {
-    font-size: 12px;
-    margin-top: 6px;
-    padding: 6px 10px;
-    border-radius: var(--radius-sm);
-    line-height: 1.4;
-  }
-  .settings-test-result.ok { background: var(--status-tint); color: var(--status-text); }
-  .settings-test-result.error { background: var(--danger-tint); color: var(--danger); }
-  .gv-steps {
-    display: inline;
-  }
-  .gv-steps a {
-    color: var(--accent);
-    text-decoration: none;
-    font-weight: 500;
-  }
-  .gv-steps a:hover { text-decoration: underline; }
-  .provider-fields {
-    transition: opacity var(--dur-fade) var(--ease-out-expo);
-  }
-
-  .ai-provenance {
-    font-size: 11px;
-    color: var(--text-faint);
-    margin-top: 8px;
-    padding-top: 8px;
-    border-top: 1px solid var(--border-hair);
-  }
-
-  /* Drive sync modal */
-  .sync-modal {
-    position: fixed;
-    inset: 0;
-    background: var(--scrim);
-    backdrop-filter: var(--blur-scrim);
-    z-index: 2000;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    opacity: 0;
-    visibility: hidden;
-    transition: opacity var(--dur-fade) var(--ease-out-expo), visibility var(--dur-fade);
-  }
-
-  .sync-modal.active { opacity: 1; visibility: visible; }
-
-  .sync-content {
-    background: var(--surface-card);
-    border: 1px solid var(--border-hair);
-    border-radius: var(--radius-2xl);
-    box-shadow: var(--shadow-lg);
-    padding: 24px;
-    max-width: 560px;
-    width: 90vw;
-    max-height: 80vh;
-    overflow-y: auto;
-  }
-
-  .sync-content h3 {
-    font-family: var(--font-display);
-    font-size: 1.5rem;
-    font-weight: 600;
-    letter-spacing: -0.015em;
-    margin-bottom: 16px;
-  }
-
-  .sync-list {
-    margin: 16px 0;
-  }
-
-  .sync-item {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 10px 12px;
-    background: var(--surface-inset);
-    border: 1px solid var(--border-hair);
-    border-radius: var(--radius-md);
-    margin-bottom: 8px;
-    gap: 12px;
-  }
-
-  .sync-item-info {
-    flex: 1;
-    min-width: 0;
-  }
-
-  .sync-item-name {
-    font-size: 13px;
-    color: var(--text-body);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .sync-item-meta {
-    font-size: 11px;
-    color: var(--text-faint);
-    margin-top: 2px;
-  }
-
-  .sync-item-actions {
-    display: flex;
-    gap: 6px;
-    flex-shrink: 0;
-  }
-
-  .sync-item-actions button {
-    font-size: 12px;
-    padding: 4px 10px;
-  }
-
-  .sync-add-form {
-    border-top: 1px solid var(--border-hair);
-    padding-top: 16px;
-    margin-top: 16px;
-  }
-
-  .sync-add-form h4 {
-    font-size: 13px;
-    color: var(--text-muted);
-    margin-bottom: 10px;
-  }
-
-  .sync-form-row {
-    display: flex;
-    gap: 8px;
-    margin-bottom: 8px;
-    align-items: center;
-  }
-
-  .sync-form-row input,
-  .sync-form-row select {
-    flex: 1;
-  }
-
-  .sync-form-row input[type="text"] {
-    background: var(--surface-inset);
-    color: var(--text-body);
-    border: 1px solid var(--border-soft);
-    padding: 8px 12px;
-    border-radius: var(--radius-md);
-    font-size: 13px;
-    outline: none;
-  }
-
-  .sync-form-row input:focus { border-color: var(--accent); }
-
-  .drive-badge {
-    display: inline-block;
-    background: var(--accent-tint);
-    color: var(--accent);
-    font-size: 11px;
-    padding: 2px 8px;
-    border-radius: var(--radius-pill);
-    margin-top: 4px;
-  }
-
-  /* Atmosphere modal */
-  .header-atmosphere-btn {
-    width: 38px;
-    height: 38px;
-    padding: 0;
-    font-size: 18px;
-    color: var(--text-body);
-  }
-  .header-atmosphere-btn:hover { color: var(--text-strong); }
-
-  .atmosphere-modal {
-    position: fixed;
-    inset: 0;
-    /* Kept deliberately dark so the reveal of the lit pick cards reads as a
-       spotlit moment; tone aligned to the soot palette. */
-    background: rgba(26, 22, 19, 0.82);
-    backdrop-filter: var(--blur-scrim);
-    z-index: 2000;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    opacity: 0;
-    visibility: hidden;
-    transition: opacity var(--dur-fade) var(--ease-out-expo), visibility var(--dur-fade);
-  }
-  .atmosphere-modal.active { opacity: 1; visibility: visible; }
-
-  .atmosphere-content {
-    background: var(--surface-card);
-    border: 1px solid var(--border-hair);
-    border-radius: var(--radius-2xl);
-    box-shadow: var(--shadow-lg);
-    padding: 32px;
-    max-width: 820px;
-    width: 90vw;
-    text-align: center;
-  }
-
-  .atmosphere-weather {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 12px;
-    margin-bottom: 20px;
-    font-size: 14px;
-    color: var(--text-muted);
-  }
-  .atmosphere-weather .temp {
-    font-size: 24px;
-    color: var(--text-strong);
-    font-family: var(--font-display);
-    font-weight: 600;
-  }
-  .atmosphere-weather .desc { font-style: italic; }
-
-  .atmosphere-picks {
-    display: flex;
-    gap: 16px;
-    justify-content: center;
-  }
-
-  .atmosphere-pick-card {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    background: var(--surface-card);
-    border: 1px solid var(--border-hair);
-    border-radius: var(--radius-md);
-    box-shadow: var(--shadow-sm);
-    padding: 16px;
-    text-align: center;
-    transition: transform var(--dur-panel) var(--ease-out-expo), box-shadow var(--dur-panel) var(--ease-out-expo), opacity var(--dur-panel) var(--ease-out-expo);
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  .atmosphere-pick-card.revealed {
-    opacity: 1;
-    transform: translateY(0);
-  }
-  .atmosphere-pick-card:hover {
-    transform: translateY(-4px);
-    box-shadow: var(--shadow-card-hover);
-  }
-  .atmosphere-pick-card.top-pick {
-    border-top: 3px solid var(--accent);
-  }
-
-  .atmosphere-pick-card .pick-label {
-    font: var(--type-micro);
-    text-transform: uppercase;
-    letter-spacing: var(--track-micro);
-    color: var(--accent);
-    margin-bottom: 8px;
-  }
-
-  .atmosphere-pick-card .pick-img {
-    width: 100%;
-    max-height: 200px;
-    object-fit: contain;
-    border-radius: var(--radius-sm);
-    margin-bottom: 12px;
-    background: var(--parchment);
-  }
-
-  .atmosphere-pick-card .pick-title {
-    font-family: var(--font-display);
-    font-size: 16px;
-    font-weight: 600;
-    color: var(--text-strong);
-    margin-bottom: 8px;
-  }
-
-  .atmosphere-pick-card .pick-note {
-    font-family: var(--font-display);
-    font-style: italic;
-    font-weight: 600;
-    font-size: 13px;
-    color: var(--text-muted);
-    line-height: 1.5;
-    margin-bottom: 10px;
-    flex: 1;
-  }
-
-  .atmosphere-pick-card .pick-vibes {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-    justify-content: center;
-    margin-bottom: 12px;
-  }
-
-  .atmosphere-pick-card .pick-display-btn {
-    margin-top: auto;
-  }
-
-  .atmosphere-actions {
-    display: flex;
-    gap: 8px;
-    justify-content: center;
-    margin-top: 20px;
-    opacity: 0;
-    transition: opacity 0.4s ease 0.8s;
-  }
-  .atmosphere-actions.revealed { opacity: 1; }
-
-  .atmosphere-explored {
-    font-size: 12px;
-    color: var(--text-faint);
-    text-align: center;
-    margin-top: 12px;
-    opacity: 0;
-    transition: opacity 0.4s ease 0.8s;
-  }
-  .atmosphere-explored.revealed { opacity: 1; }
-
-  .atmosphere-loading-text {
-    color: var(--text-muted);
-    font-size: 14px;
-    margin-top: 12px;
-    animation: atmospherePulse 2s ease-in-out infinite;
-  }
-  @keyframes atmospherePulse {
-    0%, 100% { opacity: 0.5; }
-    50% { opacity: 1; }
-  }
-
-  .atmosphere-location-input {
-    display: flex;
-    gap: 8px;
-    margin-top: 12px;
-  }
-  .atmosphere-location-input input {
-    flex: 1;
-    background: var(--surface-inset);
-    color: var(--text-body);
-    border: 1px solid var(--border-soft);
-    padding: 8px 12px;
-    border-radius: var(--radius-md);
-    font-size: 13px;
-    outline: none;
-  }
-  .atmosphere-location-input input:focus { border-color: var(--accent); }
-
-  @media (max-width: 600px) {
-    .atmosphere-content { padding: 20px; }
-    .atmosphere-picks { flex-direction: column; }
-    .atmosphere-pick-card .pick-img { max-height: 160px; }
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -1915,6 +1463,10 @@
       </div>
     </div>
 
+    <div class="thumb-progress" id="thumbProgress" role="status">
+      <span class="thumb-progress-row"><span class="thumb-progress-text" id="thumbProgressText">Loading thumbnails</span><span class="thumb-progress-hint" id="thumbProgressHint">They come from the TV. Large collections take a minute.</span><button id="thumbRetryAll" hidden onclick="retryAllThumbnails()">Retry all</button></span>
+      <span class="thumb-progress-bar" aria-hidden="true"><span class="thumb-progress-fill" id="thumbProgressFill"></span></span>
+    </div>
     <div class="group-nav" id="groupNav"></div>
     <div class="grid" id="artGrid"></div>
 
@@ -2005,13 +1557,7 @@
     </div>
   </aside>
 
-  <div class="thumb-progress" id="thumbProgress">
-    <span class="thumb-progress-text" id="thumbProgressText">Loading thumbnails…</span>
-    <div class="thumb-progress-bar"><div class="thumb-progress-fill" id="thumbProgressFill"></div></div>
-    <span class="thumb-progress-hint" id="thumbProgressHint">Loading from TV — may take a minute for large collections</span>
-    <button class="thumb-retry-all" id="thumbRetryAll" style="display:none" onclick="retryAllThumbnails()">Retry All</button>
-  </div>
-  <div class="toast" id="toast"></div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <div class="crop-modal sg-modal" id="cropModal">
     <section class="sg-sheet crop-sheet" role="dialog" aria-modal="true" aria-labelledby="cropTitle">
@@ -2071,180 +1617,225 @@
     </section>
   </div>
 
-  <div class="sync-modal" id="syncModal">
-    <div class="sync-content">
-      <h3>Google Drive Sync</h3>
-      <div class="settings-group">
-        <label>Drive API Key</label>
-        <input type="password" id="driveApiKey" placeholder="AIza...">
-        <div style="margin-top:6px">
-          <button onclick="saveDriveSettings()" style="font-size:12px;padding:4px 10px" title="Save Google Drive API key">Save Key</button>
+  <div class="sg-modal" id="syncModal" onclick="if (event.target === this) closeSyncModal()">
+    <section class="sg-sheet sync-sheet" role="dialog" aria-modal="true" aria-labelledby="syncTitle">
+      <div class="sg-dhead sg-field" style="--pop: var(--sg-verdi); --ink: var(--sg-white)">
+        <span class="sg-grain" aria-hidden="true"></span>
+        <div class="sg-dhead-row">
+          <span class="sg-dhead-eyebrow">Keep a Google Drive folder and your Frame in step</span>
+          <button class="sg-dhead-x" onclick="closeSyncModal()" aria-label="Close sync"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
         </div>
+        <h2 class="sg-head sg-dhead-title" id="syncTitle">drive sync</h2>
       </div>
-      <div class="sync-list" id="syncList"></div>
-      <div class="sync-add-form">
-        <h4>Add Sync</h4>
-        <div class="sync-form-row">
-          <input type="text" id="syncFolderUrl" placeholder="Google Drive folder URL">
+      <div class="dlg-body">
+        <div class="dlg-group">
+          <label class="dlg-sub" for="driveApiKey">Google Drive API key</label>
+          <span class="dlg-row">
+            <input class="sg-input" id="driveApiKey" type="password" autocomplete="off" placeholder="AIza...">
+            <button onclick="saveDriveSettings()">Save key</button>
+          </span>
+          <span class="dlg-hint" id="driveKeyHint">Docent reads the folder with this key, so the folder has to be a shared one.</span>
         </div>
-        <div class="sync-form-row">
-          <select id="syncDirection">
-            <option value="import">Import from Drive</option>
-            <option value="export">Export to Drive</option>
-            <option value="both">Both</option>
-          </select>
-          <select id="syncTarget">
-            <option value="all">All Artwork</option>
-          </select>
+        <div class="dlg-group">
+          <span class="dlg-sub">Folders</span>
+          <div class="sync-list" id="syncList"></div>
         </div>
-        <div class="sync-form-row">
-          <button class="primary" onclick="addSync()" title="Add a new Drive sync configuration">Add Sync</button>
-          <button onclick="closeSyncModal()" title="Close sync settings">Close</button>
-        </div>
-      </div>
-      <div class="batch-progress" id="syncProgress"></div>
-    </div>
-  </div>
-
-  <div class="atmosphere-modal" id="atmosphereModal">
-    <div class="atmosphere-content">
-      <div id="atmosphereLoading" style="display:none">
-        <div class="spinner"></div>
-        <div class="atmosphere-loading-text" id="atmosphereLoadingText">Reading the atmosphere...</div>
-      </div>
-      <div id="atmosphereReveal" style="display:none">
-        <div class="atmosphere-weather" id="atmosphereWeather"></div>
-        <div class="atmosphere-picks" id="atmospherePicks"></div>
-        <div class="atmosphere-explored" id="atmosphereExplored"></div>
-        <div class="atmosphere-actions" id="atmosphereActions">
-          <button onclick="atmosphereRetry()" title="Get different recommendations">Try Again</button>
-          <button onclick="closeAtmosphere()" title="Close Atmosphere">Close</button>
-        </div>
-      </div>
-      <div id="atmosphereError" style="display:none">
-        <div style="color:var(--danger);margin-bottom:12px" id="atmosphereErrorMsg"></div>
-        <div class="atmosphere-location-input" id="atmosphereLocationFallback" style="display:none">
-          <input type="text" id="atmosphereLocationQuery" placeholder="Enter city or zip code">
-          <button onclick="atmosphereGeocode()" title="Search for location">Search</button>
-        </div>
-        <div style="margin-top:12px">
-          <button onclick="closeAtmosphere()" title="Close Atmosphere">Close</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <div class="settings-modal" id="settingsModal">
-    <div class="settings-content">
-      <h3>AI Settings</h3>
-
-      <div class="settings-section">
-        <div class="settings-section-title">Enhanced Mode (Google Vision)</div>
-        <div class="settings-hint" style="margin-bottom:8px">One Google Vision key makes Docent smarter two ways: it <strong>identifies</strong> artworks (titles, artists, dates) by reverse image search, and it suggests <strong>better crops</strong> that frame the subject. Without a key, Docent still smart-crops locally and you enter metadata manually.</div>
-        <div class="settings-group">
-          <label class="settings-toggle">
-            <input type="checkbox" id="useGoogleVision">
-            Use Google Vision for identification &amp; smarter cropping
+        <div class="dlg-group dlg-ruled">
+          <span class="dlg-sub">Add a folder</span>
+          <label class="dlg-field">Google Drive folder link
+            <input class="sg-input" id="syncFolderUrl" type="text" placeholder="https://drive.google.com/drive/folders/…">
           </label>
-        </div>
-        <div class="settings-group" id="gvKeyGroup">
-          <label>Google Cloud Vision API Key</label>
-          <div class="settings-hint" style="margin-bottom:6px">
-            <strong>Setup:</strong>
-            <span class="gv-steps">
-              ① <a href="https://console.cloud.google.com/flows/enableapi?apiid=vision.googleapis.com" target="_blank" rel="noopener">Enable the Vision API</a>
-              → ② <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">Create an API key</a>
-              → ③ Paste below
-            </span>
-          </div>
-          <div style="display:flex;gap:8px;align-items:flex-start">
-            <input type="password" id="gvApiKey" placeholder="AIza..." style="flex:1">
-            <button type="button" class="settings-test-btn" id="gvTestBtn" onclick="testVisionKey()" title="Test API key">Test</button>
-          </div>
-          <div id="gvTestResult" class="settings-test-result" style="display:none"></div>
-          <div class="settings-hint">Free up to 1,000 images/month.</div>
-        </div>
-      </div>
-
-      <div class="settings-section">
-        <div class="settings-section-title">Analysis</div>
-        <div class="settings-hint" style="margin-bottom:8px">Required for AI-generated descriptions, style analysis, and Atmosphere recommendations. Without it, artwork cards will only show basic file info.</div>
-        <div class="settings-group">
-          <label>Provider</label>
-          <select id="aiProvider" onchange="toggleProviderFields()">
-            <option value="claude">Claude (Anthropic)</option>
-            <option value="openai">GPT (OpenAI)</option>
-          </select>
-          <div class="settings-hint">Pick whichever you already have a key for.</div>
-        </div>
-        <div id="claudeFields" class="provider-fields">
-          <div class="settings-group">
-            <label>Claude API Key</label>
-            <input type="password" id="aiApiKey" placeholder="sk-ant-...">
-            <div class="settings-hint"><a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">Get a key →</a></div>
-          </div>
-          <div class="settings-group">
-            <label>Model</label>
-            <select id="aiModel">
-              <option value="claude-sonnet-5">Sonnet 5 ($2/$10 per MTok)</option>
-              <option value="claude-haiku-4-5-20251001">Haiku 4.5 ($1/$5 per MTok)</option>
-              <option value="claude-opus-5">Opus 5 ($5/$25 per MTok)</option>
-            </select>
-            <div class="settings-hint">Sonnet is best for most users. Haiku is cheapest.</div>
-          </div>
-          <div class="settings-group">
-            <label class="settings-toggle">
-              <input type="checkbox" id="aiOpusFallback">
-              Re-try with Opus when confidence is low
+          <div class="dlg-row dlg-row-end">
+            <div class="dlg-field">
+              <span id="syncDirLabel">Direction</span>
+              <input type="hidden" id="syncDirection" value="import">
+              <div class="sg-seg" role="radiogroup" aria-labelledby="syncDirLabel" id="syncDirSeg">
+                <button role="radio" aria-checked="true" data-v="import" onclick="pickSyncDirection('import')">Import from Drive</button>
+                <button role="radio" aria-checked="false" data-v="export" onclick="pickSyncDirection('export')">Export to Drive</button>
+                <button role="radio" aria-checked="false" data-v="both" onclick="pickSyncDirection('both')">Both ways</button>
+              </div>
+            </div>
+            <label class="dlg-field dlg-grow"><span id="syncTargetLabel">Put it in</span>
+              <select id="syncTarget"><option value="all">All artwork</option></select>
             </label>
           </div>
-        </div>
-        <div id="openaiFields" class="provider-fields" style="display:none">
-          <div class="settings-group">
-            <label>OpenAI API Key</label>
-            <input type="password" id="openaiApiKey" placeholder="sk-proj-...">
-            <div class="settings-hint"><a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener">Get a key →</a></div>
-          </div>
-          <div class="settings-group">
-            <label>Model</label>
-            <select id="openaiModel">
-              <option value="gpt-4.1">GPT-4.1 ($2/$8 per MTok)</option>
-              <option value="gpt-4.1-mini">GPT-4.1 Mini ($0.40/$1.60 per MTok)</option>
-              <option value="gpt-4.1-nano">GPT-4.1 Nano ($0.10/$0.40 per MTok)</option>
-              <option value="gpt-4o">GPT-4o ($2.50/$10 per MTok)</option>
-            </select>
+          <div class="dlg-row">
+            <button class="sg-solid dlg-big" onclick="addSync()">Add folder</button>
+            <button class="dlg-big" onclick="closeSyncModal()">Close</button>
           </div>
         </div>
       </div>
+    </section>
+  </div>
 
-      <div class="settings-section">
-        <div class="settings-group">
-          <label class="settings-toggle">
-            <input type="checkbox" id="aiAutoAnalyze">
-            Auto-analyze new uploads
-          </label>
+  <div class="sg-modal" id="settingsModal" onclick="if (event.target === this) closeSettings()">
+    <section class="sg-sheet settings-sheet" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+      <div class="sg-dhead sg-field" style="--pop: var(--sg-ultra); --ink: var(--sg-white)">
+        <span class="sg-grain" aria-hidden="true"></span>
+        <div class="sg-dhead-row">
+          <span class="sg-dhead-eyebrow">How Docent recognizes and describes your art</span>
+          <button class="sg-dhead-x" onclick="closeSettings()" aria-label="Close settings"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+        </div>
+        <h2 class="sg-head sg-dhead-title" id="settingsTitle">settings</h2>
+      </div>
+      <div class="st-cols">
+        <div class="st-main">
+          <div class="st-sec">
+            <span class="st-bar" style="background: var(--sg-ultra)" aria-hidden="true"></span>
+            <h3>Recognition and cropping</h3>
+            <p class="sg-serif">One Google Vision key does two jobs. It identifies artwork by reverse image search (title, artist, date), and it suggests crops that keep the subject in the frame. Without it, Docent still crops sensibly on its own and you type in the details.</p>
+            <button class="sg-switch" role="switch" aria-checked="true" id="useGoogleVision" onclick="flipSwitch(this)"><span>Use Google Vision</span><span class="sw-track" aria-hidden="true"><span class="sw-knob"></span></span></button>
+            <div class="st-sec-in" id="gvKeyGroup">
+              <label class="dlg-sub-s" for="gvApiKey">Google Cloud Vision API key</label>
+              <span class="dlg-hint">1. <a class="sg-a" href="https://console.cloud.google.com/flows/enableapi?apiid=vision.googleapis.com" target="_blank" rel="noopener">Enable the Vision API</a>. 2. <a class="sg-a" href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">Create an API key</a>. 3. Paste it here.</span>
+              <span class="dlg-row">
+                <input class="sg-input" id="gvApiKey" type="password" autocomplete="off" placeholder="AIza...">
+                <button id="gvTestBtn" onclick="testVisionKey()">Test</button>
+              </span>
+              <span class="st-note" id="gvTestResult" hidden></span>
+              <span class="dlg-hint">Free up to 1,000 images a month.</span>
+            </div>
+          </div>
+
+          <div class="st-sec">
+            <span class="st-bar" style="background: var(--sg-verm)" aria-hidden="true"></span>
+            <h3>Descriptions and moods</h3>
+            <p class="sg-serif">Needed for the wall-label notes, the moods, and Atmosphere. Without it, a work shows only its file name. Pick whichever service you already have a key for.</p>
+            <input type="hidden" id="aiProvider" value="claude">
+            <div class="sg-seg" role="tablist" aria-label="Service">
+              <button role="tab" id="provClaude" aria-selected="true" onclick="pickProvider('claude')">Claude</button>
+              <button role="tab" id="provOpenai" aria-selected="false" onclick="pickProvider('openai')">GPT</button>
+            </div>
+            <div class="dlg-row" id="claudeFields">
+              <label class="dlg-field st-key">Claude API key
+                <input class="sg-input" id="aiApiKey" type="password" autocomplete="off" placeholder="Paste your Claude API key">
+                <span class="dlg-hint"><a class="sg-a" href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">Get a key</a></span>
+              </label>
+              <label class="dlg-field st-model">Model
+                <select id="aiModel">
+                  <option value="claude-sonnet-5">Sonnet 5 ($2/$10 per MTok)</option>
+                  <option value="claude-haiku-4-5-20251001">Haiku 4.5 ($1/$5 per MTok)</option>
+                  <option value="claude-opus-5">Opus 5 ($5/$25 per MTok)</option>
+                </select>
+                <span class="dlg-hint">Sonnet suits most collections. Haiku is cheapest.</span>
+              </label>
+            </div>
+            <div class="dlg-row" id="openaiFields" hidden>
+              <label class="dlg-field st-key">OpenAI API key
+                <input class="sg-input" id="openaiApiKey" type="password" autocomplete="off" placeholder="Paste your OpenAI API key">
+                <span class="dlg-hint"><a class="sg-a" href="https://platform.openai.com/api-keys" target="_blank" rel="noopener">Get a key</a></span>
+              </label>
+              <label class="dlg-field st-model">Model
+                <select id="openaiModel">
+                  <option value="gpt-4.1">GPT-4.1 ($2/$8 per MTok)</option>
+                  <option value="gpt-4.1-mini">GPT-4.1 Mini ($0.40/$1.60 per MTok)</option>
+                  <option value="gpt-4.1-nano">GPT-4.1 Nano ($0.10/$0.40 per MTok)</option>
+                  <option value="gpt-4o">GPT-4o ($2.50/$10 per MTok)</option>
+                </select>
+                <span class="dlg-hint">GPT-4.1 suits most collections. Nano is cheapest.</span>
+              </label>
+            </div>
+            <button class="sg-switch" role="switch" aria-checked="false" id="aiOpusFallback" onclick="flipSwitch(this)"><span>Try again with Opus when the first answer is unsure</span><span class="sw-track" aria-hidden="true"><span class="sw-knob"></span></span></button>
+            <button class="sg-switch" role="switch" aria-checked="false" id="aiAutoAnalyze" onclick="flipSwitch(this)"><span>Analyze new uploads automatically</span><span class="sw-track" aria-hidden="true"><span class="sw-knob"></span></span></button>
+          </div>
+        </div>
+
+        <div class="st-side">
+          <div class="st-stat" id="usageSection" hidden>
+            <span class="st-bar" style="background: var(--sg-ochre)" aria-hidden="true"></span>
+            <span class="st-stat-label">This month</span>
+            <span class="st-num" id="usageCost"></span>
+            <span class="dlg-hint" id="usageDisplay"></span>
+          </div>
+          <div class="st-stat" id="storageSection" hidden>
+            <span class="st-bar" style="background: var(--sg-verdi)" aria-hidden="true"></span>
+            <span class="st-stat-label">Your Frame</span>
+            <span class="st-num" id="storageWorks"></span>
+            <span class="dlg-hint" id="storageDisplay"></span>
+          </div>
+          <div class="st-stat st-catch">
+            <span class="st-bar" style="background: var(--sg-ink)" aria-hidden="true"></span>
+            <span class="st-stat-label">Catch up</span>
+            <span class="st-catch-line" id="catchUnanalyzed"></span>
+            <button id="catchUnanalyzedBtn" onclick="analyzeAllUnanalyzed()">Analyze those</button>
+            <span class="st-catch-line" id="catchAll"></span>
+            <button id="catchAllBtn" onclick="reanalyzeAll()">Re-analyze all</button>
+            <div class="st-batch" id="batchProgress" role="status"></div>
+          </div>
         </div>
       </div>
-
-      <div class="settings-group" id="usageSection" style="display:none">
-        <label>API Usage <span style="font-weight:normal;color:var(--text-muted)" id="usageMonth"></span></label>
-        <div id="usageDisplay" style="font-size:13px;color:var(--text-muted);line-height:1.8"></div>
+      <div class="st-foot">
+        <button class="sg-solid dlg-big" onclick="saveAiSettings()">Save</button>
+        <button class="dlg-big" onclick="closeSettings()">Close</button>
+        <span class="st-saved" id="settingsSaved" role="status"></span>
       </div>
+    </section>
+  </div>
 
-      <div class="settings-section" id="storageSection" style="display:none">
-        <div class="settings-section-title">TV Storage</div>
-        <div id="storageDisplay" style="font-size:13px;color:var(--text-muted);line-height:1.8"></div>
+  <div class="sg-modal" id="atmosphereModal" onclick="if (event.target === this) closeAtmosphere()">
+    <section class="sg-sheet atmos-sheet" role="dialog" aria-modal="true" aria-labelledby="atmosTitle">
+      <div class="sg-dhead sg-field" id="atmosHead">
+        <span class="sg-grain" aria-hidden="true"></span>
+        <div class="sg-dhead-row">
+          <span class="sg-dhead-eyebrow" id="atmosEyebrow">Atmosphere</span>
+          <button class="sg-dhead-x" onclick="closeAtmosphere()" aria-label="Close Atmosphere"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+        </div>
+        <h2 class="sg-head sg-dhead-title" id="atmosTitle">atmosphere</h2>
       </div>
+      <div class="atmos-body" id="atmosphereLoading" hidden>
+        <div class="at-grid at-waits" aria-hidden="true">
+          <div class="at-wait"><span style="background: var(--sg-ultra-pale)"></span><i></i><i></i><i></i></div>
+          <div class="at-wait"><span style="background: var(--sg-ochre-pale); animation-delay: .25s"></span><i></i><i></i><i></i></div>
+          <div class="at-wait"><span style="background: var(--sg-verdi-pale); animation-delay: .5s"></span><i></i><i></i><i></i></div>
+        </div>
+        <span class="dlg-hint" role="status">Checking the weather where you are, then asking the curator for three works that suit it. This takes a few seconds.</span>
+      </div>
+      <div class="atmos-body" id="atmosphereReveal" hidden>
+        <div class="at-grid" id="atmospherePicks"></div>
+        <div class="atmos-foot">
+          <span class="dlg-hint" id="atmosphereExplored"></span>
+          <div class="dlg-row">
+            <button onclick="atmosphereRetry()">Three more</button>
+            <button class="ghost" onclick="closeAtmosphere()">Close</button>
+          </div>
+        </div>
+      </div>
+      <div class="atmos-body atmos-narrow" id="atmosphereError" hidden>
+        <p class="sg-serif atmos-say" id="atmosphereErrorMsg" role="alert"></p>
+        <div class="dlg-field" id="atmosphereLocationFallback" hidden>
+          <label for="atmosphereLocationQuery">City or zip code</label>
+          <span class="dlg-row">
+            <input class="sg-input" id="atmosphereLocationQuery" type="text" placeholder="Brooklyn, or 11215" onkeydown="if (event.key === 'Enter') atmosphereGeocode()">
+            <button class="sg-solid" onclick="atmosphereGeocode()">Check the weather</button>
+          </span>
+          <span class="dlg-hint">It is only used to look up the weather.</span>
+        </div>
+        <div class="dlg-row" id="atmosphereErrorBtns">
+          <button class="sg-solid" id="atmosphereErrorAct" onclick="openAtmosphere(atmosphereExcluded)">Try again</button>
+          <button onclick="closeAtmosphere()">Close</button>
+        </div>
+      </div>
+    </section>
+  </div>
 
-      <div class="settings-actions">
-        <button class="primary" onclick="saveAiSettings()" title="Save AI configuration">Save</button>
-        <button onclick="analyzeAllUnanalyzed()" title="Run AI analysis on all unanalyzed artwork">Analyze Unanalyzed</button>
-        <button onclick="reanalyzeAll()" title="Re-run AI analysis on all artwork">Re-analyze All</button>
-        <button onclick="closeSettings()" title="Close settings">Close</button>
+  <div class="sg-modal ask-modal" id="askModal" onclick="if (event.target === this) closeAsk(false)">
+    <section class="sg-sheet ask-sheet" role="alertdialog" aria-modal="true" aria-labelledby="askHead" aria-describedby="askBody">
+      <div class="sg-dhead sg-field" id="askHeadWrap">
+        <span class="sg-grain" aria-hidden="true"></span>
+        <h2 class="sg-head ask-title" id="askHead"></h2>
       </div>
-      <div id="reanalyzeWarning" style="display:none;font-size:12px;color:var(--text-muted);margin-top:8px;padding:8px;background:var(--surface-inset);border-radius:6px"></div>
-      <div class="batch-progress" id="batchProgress"></div>
-    </div>
+      <div class="dlg-body ask-body">
+        <div class="ask-thumbs" id="askThumbs" aria-hidden="true"></div>
+        <p class="sg-serif ask-say" id="askBody"></p>
+        <label class="dlg-field" id="askInputWrap" hidden><span id="askInputLabel"></span>
+          <input class="sg-input" id="askInput" type="text" maxlength="200" autocomplete="off" onkeydown="if (event.key === 'Enter') { event.preventDefault(); askOk(); } else if (event.key === 'Escape') { event.preventDefault(); closeAsk(false); }">
+        </label>
+        <div class="ask-btns">
+          <button class="dlg-big" id="askCancel" onclick="closeAsk(false)">Cancel</button>
+          <button class="sg-solid dlg-big" id="askOkBtn" onclick="askOk()">OK</button>
+        </div>
+      </div>
+    </section>
   </div>
 
   <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Full screen" onclick="if (event.target === this) closeLightbox()">
@@ -2364,22 +1955,89 @@
       }
     }
 
-    function esc(s) { const d = document.createElement('div'); d.textContent = String(s); return d.innerHTML; }
+    // Safe in text and in quoted attributes: AI-written titles can contain quotes.
+    const ESC_MAP = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+    function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ESC_MAP[c]); }
 
-    const TOAST_ICONS = { success: '\u2713 ', error: '\u2717 ', info: '\u2139 ' };
+    const TOAST_ICONS = {
+      success: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+      error: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+      info: 'i',
+    };
+    let _toastTimer = null;
     function toast(msg, type = 'info', duration = 3000) {
       const el = document.getElementById('toast');
-      el.className = 'toast' + (type ? ' toast-' + type : '');
-      el.textContent = (TOAST_ICONS[type] || '') + msg;
-      el.classList.add('show');
-      setTimeout(() => el.classList.remove('show'), duration);
+      el.className = 'toast toast-' + (TOAST_ICONS[type] ? type : 'info');
+      el.innerHTML = `<span class="toast-icon" aria-hidden="true">${TOAST_ICONS[type] || TOAST_ICONS.info}</span><span></span>`;
+      el.lastChild.textContent = msg;
+      requestAnimationFrame(() => el.classList.add('show'));
+      clearTimeout(_toastTimer);
+      // Longer messages stay up long enough to read.
+      _toastTimer = setTimeout(() => el.classList.remove('show'), Math.max(duration, 2000 + String(msg).length * 40));
+    }
+
+    // --- Ask: the in-app confirm and prompt ---
+    // ask({ headline, body, act, tone: 'danger', cancel, pop, ink, thumbs: [src], input: { label, placeholder, value } })
+    // resolves true or false; with an input, the trimmed text or false.
+    let _askResolve = null;
+    let _askReturn = null;
+    let _askHasInput = false;
+    function ask(o) {
+      return new Promise(resolve => {
+        if (_askResolve) _askResolve(false);
+        _askResolve = resolve;
+        _askReturn = document.activeElement;
+        const head = document.getElementById('askHeadWrap');
+        head.style.setProperty('--pop', o.pop || 'var(--sg-ochre-pale)');
+        head.style.setProperty('--ink', o.ink || 'var(--sg-ink)');
+        document.querySelector('#askModal .ask-sheet').setAttribute('aria-label', o.label || o.headline);
+        document.getElementById('askHead').textContent = o.headline;
+        document.getElementById('askBody').textContent = o.body || '';
+        document.getElementById('askThumbs').innerHTML = (o.thumbs || []).slice(0, 3).map(src => `<img src="${esc(src)}" alt="">`).join('');
+        _askHasInput = !!o.input;
+        document.getElementById('askInputWrap').hidden = !o.input;
+        const input = document.getElementById('askInput');
+        if (o.input) {
+          document.getElementById('askInputLabel').textContent = o.input.label || '';
+          input.placeholder = o.input.placeholder || '';
+          input.value = o.input.value || '';
+        }
+        const ok = document.getElementById('askOkBtn');
+        ok.textContent = o.act || 'OK';
+        ok.classList.toggle('danger', o.tone === 'danger');
+        document.getElementById('askCancel').textContent = o.cancel || 'Cancel';
+        document.getElementById('askModal').classList.add('active');
+        // A destructive question starts on Cancel; a prompt starts in its field.
+        (o.input ? input : o.tone === 'danger' ? document.getElementById('askCancel') : ok).focus({ preventScroll: true });
+      });
+    }
+
+    function askOk() {
+      if (_askHasInput) {
+        const input = document.getElementById('askInput');
+        const v = input.value.trim();
+        if (!v) { input.focus(); return; }
+        closeAsk(v);
+      } else {
+        closeAsk(true);
+      }
+    }
+
+    function closeAsk(result) {
+      document.getElementById('askModal').classList.remove('active');
+      const r = _askResolve;
+      _askResolve = null;
+      if (_askReturn && document.contains(_askReturn)) _askReturn.focus({ preventScroll: true });
+      _askReturn = null;
+      if (r) r(result);
     }
 
     function showLoading(msg) {
       const el = document.createElement('div');
       el.className = 'loading-overlay';
       el.id = 'loadingOverlay';
-      el.innerHTML = `<div class="spinner"></div><span>${msg}</span>`;
+      el.setAttribute('role', 'status');
+      el.innerHTML = `<div class="spinner" aria-hidden="true"></div><span>${esc(msg)}</span>`;
       document.body.appendChild(el);
     }
 
@@ -3463,17 +3121,19 @@
       bar.classList.add('visible');
       const pct = Math.min(100, Math.round((loaded / total) * 100));
       fill.style.width = pct + '%';
-      text.textContent = `Loading thumbnails: ${loaded} / ${total}`;
+      text.textContent = `Loading thumbnails, ${loaded} of ${total}`;
+      bar.classList.remove('failed');
       if (loaded >= total) {
         // Count how many ended up as errors
         const errorCount = document.querySelectorAll('.thumb.load-error').length;
         if (errorCount > 0) {
-          text.textContent = `${errorCount} thumbnail${errorCount !== 1 ? 's' : ''} failed`;
-          hint.style.display = 'none';
-          retryBtn.style.display = '';
+          text.textContent = `${errorCount} thumbnail${errorCount !== 1 ? 's' : ''} did not arrive.`;
+          bar.classList.add('failed');
+          hint.hidden = true;
+          retryBtn.hidden = false;
         } else {
-          retryBtn.style.display = 'none';
-          hint.style.display = '';
+          retryBtn.hidden = true;
+          hint.hidden = false;
           setTimeout(() => bar.classList.remove('visible'), 2000);
         }
       }
@@ -3654,10 +3314,8 @@
         }
       });
       if (ids.length) {
-        const btn = document.getElementById('thumbRetryAll');
-        btn.style.display = 'none';
-        const hint = document.getElementById('thumbProgressHint');
-        hint.style.display = '';
+        document.getElementById('thumbRetryAll').hidden = true;
+        document.getElementById('thumbProgressHint').hidden = false;
         _updateThumbProgress();
         // Reset circuit breaker and kick server-side prefetch FIRST,
         // then poll for cached results.  Awaiting prevents the race
@@ -4076,14 +3734,21 @@
 
     async function deleteCurrent() {
       if (!detailItem) return;
-      if (!confirm('Delete this artwork from your Frame?')) return;
+      const id = detailItem.content_id;
+      const title = artInfo(id).title;
+      const ok = await ask({
+        label: 'Remove artwork', headline: 'take it down?', pop: 'var(--sg-verm)', ink: 'var(--sg-white)',
+        body: `${title} comes off the Frame and out of Docent. This cannot be undone.`,
+        act: 'Remove from the Frame', tone: 'danger', thumbs: [thumbSrc(id)],
+      });
+      if (!ok || detailItem?.content_id !== id) return;
       try {
-        showLoading('Deleting...');
+        showLoading('Taking it down…');
         await api('/delete', { method: 'POST', body: { content_ids: [detailItem.content_id] } });
         delete thumbCache[detailItem.content_id];
         delete artworkMeta[detailItem.content_id];
         closeDetail();
-        toast('Deleted', 'success');
+        toast('Removed: ' + title, 'success');
         loadArt();
       } catch (e) {
         toast('Failed: ' + e.message, 'error');
@@ -4094,15 +3759,21 @@
 
     async function deleteSelected() {
       if (!selectedIds.size) return;
-      if (!confirm(`Delete ${selectedIds.size} artwork(s)?`)) return;
+      const n = selectedIds.size;
+      const ok = await ask({
+        label: 'Remove artwork', headline: `take ${n} down?`, pop: 'var(--sg-verm)', ink: 'var(--sg-white)',
+        body: `${n === 1 ? 'This one comes' : `These ${n} come`} off the Frame and out of Docent. This cannot be undone.`,
+        act: `Remove ${n}`, tone: 'danger', thumbs: [...selectedIds].slice(0, 3).map(thumbSrc),
+      });
+      if (!ok) return;
       try {
-        showLoading('Deleting...');
+        showLoading('Taking them down…');
         await api('/delete', { method: 'POST', body: { content_ids: [...selectedIds] } });
         for (const id of selectedIds) delete thumbCache[id];
         for (const id of selectedIds) delete artworkMeta[id];
         selectedIds.clear();
         toggleSelectMode();
-        toast('Deleted', 'success');
+        toast(`Removed ${n}`, 'success');
         loadArt();
       } catch (e) {
         toast('Failed: ' + e.message, 'error');
@@ -4168,13 +3839,16 @@
     }
 
     async function createCollection() {
-      const name = prompt('Collection name:');
-      if (!name?.trim()) return;
-      if (name.trim().length > 200) { toast('Name must be 200 characters or fewer', 'error'); return; }
+      const name = await ask({
+        label: 'New collection', headline: 'new collection', pop: 'var(--sg-ochre)',
+        body: 'A collection is a set of works you can filter by, or keep in step with a Drive folder.',
+        act: 'Create', input: { label: 'Collection name', placeholder: 'Winter rotation' },
+      });
+      if (!name) return;
       try {
-        await api('/collections', { method: 'POST', body: { name: name.trim() } });
+        await api('/collections', { method: 'POST', body: { name } });
         await loadCollections();
-        toast('Collection created', 'success');
+        toast('Made ' + name, 'success');
       } catch (e) {
         toast('Failed: ' + e.message, 'error');
       }
@@ -4254,10 +3928,21 @@
     }
     // Closing discards any pending (un-uploaded) review batch — same semantics
     // as the old Cancel button. cancelUpload() itself calls hideUploadDrawer().
+    async function askDiscardBatch() {
+      const n = pendingFiles.length;
+      const cropped = pendingAnalysis.filter(a => a && a.crop_box).length;
+      const ok = await ask({
+        label: 'Discard batch', headline: 'leave these behind?',
+        body: `${n === 1 ? 'One picture is' : `${n} pictures are`} waiting to be sent${cropped ? `, ${cropped === n ? (n === 1 ? 'with a crop' : 'all with crops') : `${cropped} of them with crops`} you adjusted` : ''}. Closing now discards ${n === 1 ? 'it' : 'them'}.`,
+        act: 'Discard', tone: 'danger', cancel: 'Keep reviewing', thumbs: pendingFiles.slice(0, 3).map(pendingUrl),
+      });
+      if (ok && uploadStage !== 'upload') cancelUpload();
+    }
+
     function closeUploadDrawer() {
       if (uploadStage === 'upload') hideUploadDrawer();   // keeps sending; the stripe shows progress
-      else if (pendingFiles.length) cancelUpload();
-      else hideUploadDrawer();
+      else if (uploadStage === 'done' || !pendingFiles.length) cancelUpload();
+      else askDiscardBatch();
     }
 
     // The whole window stays a valid drop target. A depth counter absorbs the
@@ -5286,76 +4971,122 @@
       }
     });
 
-    // --- AI Settings ---
+    // --- Settings ---
 
+    const ICON_CHECK = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+    const ICON_WARN = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4l9 16H3L12 4zM12 10v5M12 17.6v.4"/></svg>';
+
+    // The server sends saved keys masked, like "...9f3Q".
+    // A model saved earlier may no longer be in the list. Keep it as a choice
+    // rather than showing a blank menu and saving an empty model.
+    function setModelSelect(id, value) {
+      const sel = document.getElementById(id);
+      sel.querySelectorAll('option[data-saved]').forEach(o => o.remove());
+      if (![...sel.options].some(o => o.value === value)) {
+        const o = new Option(modelName(value) + ' (saved)', value);
+        o.dataset.saved = '1';
+        sel.add(o);
+      }
+      sel.value = value;
+    }
+
+    function savedKeyHint(masked, fallback) {
+      if (!masked) return fallback;
+      const tail = String(masked).replace(/^\.+/, '');
+      return /^\*+$/.test(tail) ? 'Saved key' : 'Saved key ending ' + tail;
+    }
+
+    function swOn(id) { return document.getElementById(id).getAttribute('aria-checked') === 'true'; }
+    function setSw(id, on) {
+      document.getElementById(id).setAttribute('aria-checked', on ? 'true' : 'false');
+      if (id === 'useGoogleVision') document.getElementById('gvKeyGroup').hidden = !on;
+    }
+    function flipSwitch(btn) { setSw(btn.id, !swOn(btn.id)); }
+
+    function pickProvider(p) {
+      document.getElementById('aiProvider').value = p;
+      document.getElementById('provClaude').setAttribute('aria-selected', p === 'claude' ? 'true' : 'false');
+      document.getElementById('provOpenai').setAttribute('aria-selected', p === 'openai' ? 'true' : 'false');
+      toggleProviderFields();
+    }
     function toggleProviderFields() {
-      const provider = document.getElementById('aiProvider').value;
-      const claude = document.getElementById('claudeFields');
-      const openai = document.getElementById('openaiFields');
-      const showing = provider === 'claude' ? claude : openai;
-      const hiding = provider === 'claude' ? openai : claude;
-      hiding.style.opacity = '0';
-      setTimeout(() => {
-        hiding.style.display = 'none';
-        showing.style.display = '';
-        requestAnimationFrame(() => { showing.style.opacity = '1'; });
-      }, 200);
+      const claude = document.getElementById('aiProvider').value === 'claude';
+      document.getElementById('claudeFields').hidden = !claude;
+      document.getElementById('openaiFields').hidden = claude;
+      document.getElementById('aiOpusFallback').hidden = !claude;
+    }
+
+    function analyzedCount() {
+      const ids = new Set(artItems.map(a => a.content_id));
+      let n = 0;
+      ids.forEach(id => { if (artworkMeta[id]?.ai_meta) n++; });
+      return { total: ids.size, analyzed: n, missing: ids.size - n };
+    }
+
+    // The Catch up column: how many works have no details yet, and what a
+    // full re-read would take, as the server estimates it.
+    async function paintCatchUp() {
+      const c = analyzedCount();
+      const line = document.getElementById('catchUnanalyzed');
+      const btn = document.getElementById('catchUnanalyzedBtn');
+      line.textContent = c.missing ? `${c.missing} ${c.missing === 1 ? 'work has' : 'works have'} no details yet.` : 'Every work has its details.';
+      btn.hidden = !c.missing;
+      btn.textContent = c.missing === 1 ? 'Analyze that one' : `Analyze those ${c.missing}`;
+      const all = document.getElementById('catchAll');
+      all.textContent = c.total ? `Docent can read all ${c.total} again.` : '';
+      document.getElementById('catchAllBtn').hidden = !c.total;
+      if (!c.total) return;
+      try {
+        const est = await api(`/ai/estimate?count=${c.total}`);
+        all.textContent = `Re-analyzing all ${est.count} takes about ${est.estimated_minutes} minutes and costs about $${est.estimated_cost_usd.toFixed(2)} with ${modelName(est.model)}.`;
+      } catch (err) { console.debug('AI estimate failed:', err); }
     }
 
     async function openSettings() {
+      document.getElementById('settingsSaved').innerHTML = '';
+      document.getElementById('gvTestResult').hidden = true;
+      if (!_batchRunning) document.getElementById('batchProgress').innerHTML = '';
       try {
         const config = await api('/ai/config');
-        document.getElementById('useGoogleVision').checked = config.use_google_vision ?? true;
+        setSw('useGoogleVision', config.use_google_vision ?? true);
         document.getElementById('gvApiKey').value = '';
-        document.getElementById('gvApiKey').placeholder = config.google_vision?.api_key || 'AIza...';
-        document.getElementById('aiProvider').value = config.provider || 'claude';
+        document.getElementById('gvApiKey').placeholder = savedKeyHint(config.google_vision?.api_key, 'AIza...');
+        pickProvider(config.provider === 'openai' ? 'openai' : 'claude');
         document.getElementById('aiApiKey').value = '';
-        document.getElementById('aiApiKey').placeholder = config.claude?.api_key || 'sk-ant-...';
-        document.getElementById('aiModel').value = config.claude?.model || 'claude-sonnet-5';
-        document.getElementById('aiAutoAnalyze').checked = config.auto_analyze || false;
-        document.getElementById('aiOpusFallback').checked = config.opus_fallback || false;
+        document.getElementById('aiApiKey').placeholder = savedKeyHint(config.claude?.api_key, 'Paste your Claude API key');
+        setModelSelect('aiModel', config.claude?.model || 'claude-sonnet-5');
+        setSw('aiAutoAnalyze', !!config.auto_analyze);
+        setSw('aiOpusFallback', !!config.opus_fallback);
         document.getElementById('openaiApiKey').value = '';
-        document.getElementById('openaiApiKey').placeholder = config.openai?.api_key || 'sk-proj-...';
-        document.getElementById('openaiModel').value = config.openai?.model || 'gpt-4.1';
-        toggleProviderFields();
+        document.getElementById('openaiApiKey').placeholder = savedKeyHint(config.openai?.api_key, 'Paste your OpenAI API key');
+        setModelSelect('openaiModel', config.openai?.model || 'gpt-4.1');
       } catch (err) { console.debug('Settings config load failed:', err); }
+      document.getElementById('settingsModal').classList.add('active');
+      document.querySelector('#settingsModal .sg-dhead-x').focus({ preventScroll: true });
+
       try {
         const usage = await api('/ai/usage');
         const section = document.getElementById('usageSection');
         if (usage.calls > 0) {
-          const tokens = (usage.input_tokens + usage.output_tokens).toLocaleString();
           const cost = usage.estimated_cost_usd;
-          const monthLabel = new Date(usage.month + '-15').toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-          document.getElementById('usageMonth').textContent = `(${monthLabel})`;
-          document.getElementById('usageDisplay').innerHTML =
-            `${usage.calls} API call${usage.calls !== 1 ? 's' : ''} &middot; ${tokens} tokens<br>` +
-            `Estimated cost: <strong>$${cost < 0.01 ? cost.toFixed(4) : cost.toFixed(2)}</strong>`;
-          section.style.display = '';
+          const month = new Date(usage.month + '-15').toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+          document.getElementById('usageCost').textContent = '$' + (cost < 0.01 ? cost.toFixed(4) : cost.toFixed(2));
+          document.getElementById('usageDisplay').textContent =
+            `Estimated, ${month}. ${usage.calls.toLocaleString()} call${usage.calls !== 1 ? 's' : ''}, ${(usage.input_tokens + usage.output_tokens).toLocaleString()} tokens.`;
+          section.hidden = false;
         } else {
-          section.style.display = 'none';
+          section.hidden = true;
         }
-      } catch (err) { console.debug('Usage load failed:', err); document.getElementById('usageSection').style.display = 'none'; }
-      document.getElementById('batchProgress').textContent = '';
-      const warn = document.getElementById('reanalyzeWarning');
-      warn.style.display = 'none';
-      // TV storage info
+      } catch (err) { console.debug('Usage load failed:', err); document.getElementById('usageSection').hidden = true; }
       try {
         const devInfo = await api('/device-info');
-        const info = devInfo.device_info;
-        const flashGB = parseInt(info.tv_flash_size, 10);
-        const itemCount = artItems.length;
-        const storageEl = document.getElementById('storageDisplay');
-        storageEl.innerHTML = `${flashGB} GB internal storage &middot; ${itemCount} artwork${itemCount !== 1 ? 's' : ''} on device`;
-        document.getElementById('storageSection').style.display = '';
-      } catch (err) { console.debug('Storage info load failed:', err); document.getElementById('storageSection').style.display = 'none'; }
-      if (artItems.length > 0) {
-        try {
-          const est = await api(`/ai/estimate?count=${artItems.length}`);
-          warn.style.display = 'block';
-          warn.textContent = `Re-analyzing all ${est.count} images will take ~${est.estimated_minutes} min and cost ~$${est.estimated_cost_usd.toFixed(2)} (${est.model})`;
-        } catch (err) { console.debug('AI estimate failed:', err); }
-      }
-      document.getElementById('settingsModal').classList.add('active');
+        const flashGB = parseInt(devInfo.device_info.tv_flash_size, 10);
+        const n = new Set(artItems.map(a => a.content_id)).size;
+        document.getElementById('storageWorks').textContent = `${n} work${n !== 1 ? 's' : ''}`;
+        document.getElementById('storageDisplay').textContent = flashGB ? `${flashGB} GB internal storage.` : '';
+        document.getElementById('storageSection').hidden = false;
+      } catch (err) { console.debug('Storage info load failed:', err); document.getElementById('storageSection').hidden = true; }
+      paintCatchUp();
     }
 
     function closeSettings() {
@@ -5364,45 +5095,37 @@
 
     async function saveAiSettings() {
       const apiKey = document.getElementById('aiApiKey').value.trim();
-      const model = document.getElementById('aiModel').value;
-      const autoAnalyze = document.getElementById('aiAutoAnalyze').checked;
-      const opusFallback = document.getElementById('aiOpusFallback').checked;
-      const provider = document.getElementById('aiProvider').value;
-      const useGoogleVision = document.getElementById('useGoogleVision').checked;
-      const gvKey = document.getElementById('gvApiKey').value.trim();
       const openaiKey = document.getElementById('openaiApiKey').value.trim();
-      const openaiModel = document.getElementById('openaiModel').value;
+      const gvKey = document.getElementById('gvApiKey').value.trim();
+      const useGoogleVision = swOn('useGoogleVision');
+      const body = {
+        provider: document.getElementById('aiProvider').value,
+        auto_analyze: swOn('aiAutoAnalyze'),
+        opus_fallback: swOn('aiOpusFallback'),
+        use_google_vision: useGoogleVision,
+        claude: { model: document.getElementById('aiModel').value },
+        openai: { model: document.getElementById('openaiModel').value },
+        google_vision: {},
+      };
+      if (apiKey) body.claude.api_key = apiKey;
+      if (openaiKey) body.openai.api_key = openaiKey;
+      if (gvKey) body.google_vision.api_key = gvKey;
+      const saved = document.getElementById('settingsSaved');
       try {
-        const body = {
-          provider,
-          auto_analyze: autoAnalyze,
-          opus_fallback: opusFallback,
-          use_google_vision: useGoogleVision,
-          claude: { model },
-          openai: { model: openaiModel },
-          google_vision: {},
-        };
-        if (apiKey) body.claude.api_key = apiKey;
-        if (openaiKey) body.openai.api_key = openaiKey;
-        if (gvKey) body.google_vision.api_key = gvKey;
         await api('/ai/config', { method: 'PUT', body });
         enhancedModeAvailable = null;  // re-check on next crop (mid-session key change)
-        toast('AI settings saved', 'success');
-        if (apiKey) {
-          document.getElementById('aiApiKey').placeholder = '...' + apiKey.slice(-4);
-          document.getElementById('aiApiKey').value = '';
-        }
-        if (openaiKey) {
-          document.getElementById('openaiApiKey').placeholder = '...' + openaiKey.slice(-4);
-          document.getElementById('openaiApiKey').value = '';
-        }
-        if (gvKey) {
-          document.getElementById('gvApiKey').placeholder = '...' + gvKey.slice(-4);
-          document.getElementById('gvApiKey').value = '';
+        saved.innerHTML = ICON_CHECK + 'Saved.';
+        for (const [id, key] of [['aiApiKey', apiKey], ['openaiApiKey', openaiKey], ['gvApiKey', gvKey]]) {
+          if (!key) continue;
+          const el = document.getElementById(id);
+          el.placeholder = 'Saved key ending ' + key.slice(-4);
+          el.value = '';
         }
         if (gvKey && useGoogleVision) testVisionKey();
+        paintCatchUp();
       } catch (e) {
-        toast('Failed: ' + e.message, 'error');
+        saved.textContent = '';
+        toast('Could not save settings. ' + _extractError(e), 'error');
       }
     }
 
@@ -5410,70 +5133,73 @@
       const btn = document.getElementById('gvTestBtn');
       const result = document.getElementById('gvTestResult');
       const unsavedKey = document.getElementById('gvApiKey').value.trim();
+      const show = (ok, html) => {
+        result.hidden = false;
+        result.className = 'st-note ' + (ok ? 'ok' : 'bad');
+        result.setAttribute('role', ok ? 'status' : 'alert');
+        result.innerHTML = (ok ? ICON_CHECK : ICON_WARN) + '<span>' + html + '</span>';
+      };
       btn.disabled = true;
       btn.textContent = 'Testing…';
-      result.style.display = 'none';
-      result.className = 'settings-test-result';
+      result.hidden = true;
       try {
-        const body = unsavedKey ? { api_key: unsavedKey } : {};
-        const data = await api('/ai/test-vision', { method: 'POST', body });
-        result.style.display = 'block';
-        if (data.status === 'ok') {
-          result.classList.add('ok');
-          result.innerHTML = '✓ Connected — Vision API is working.';
-        } else if (data.status === 'api_disabled') {
-          result.classList.add('error');
-          const link = data.enable_url
-            ? `<a href="${data.enable_url}" target="_blank" rel="noopener">Enable it here</a>`
-            : `<a href="https://console.cloud.google.com/flows/enableapi?apiid=vision.googleapis.com" target="_blank" rel="noopener">Enable the Vision API</a>`;
-          result.innerHTML = `✗ The Vision API is not enabled on your Google Cloud project. ${link}, then test again.`;
-        } else if (data.status === 'no_key') {
-          result.classList.add('error');
-          result.innerHTML = '✗ No API key saved. Paste your key above and save first.';
-        } else if (data.status === 'invalid_key') {
-          result.classList.add('error');
-          result.innerHTML = '✗ Invalid API key. Check that you copied it correctly.';
-        } else {
-          result.classList.add('error');
-          result.innerHTML = `✗ ${data.message || 'Unknown error'}`;
-        }
+        const data = await api('/ai/test-vision', { method: 'POST', body: unsavedKey ? { api_key: unsavedKey } : {} });
+        const enable = `<a class="sg-a" href="${esc(data.enable_url || 'https://console.cloud.google.com/flows/enableapi?apiid=vision.googleapis.com')}" target="_blank" rel="noopener">Enable it here</a>`;
+        if (data.status === 'ok') show(true, 'Connected. The Vision API is working.');
+        else if (data.status === 'api_disabled') show(false, `The Vision API is not turned on for this Google Cloud project. ${enable}, then test again.`);
+        else if (data.status === 'no_key') show(false, 'No key saved yet. Paste one above, then save or test.');
+        else if (data.status === 'invalid_key') show(false, 'Google did not accept that key. Check that it was copied whole.');
+        else show(false, esc(data.message || 'Google did not say what went wrong.'));
       } catch (e) {
-        result.style.display = 'block';
-        result.classList.add('error');
-        result.innerHTML = `✗ Test failed: ${e.message}`;
+        show(false, 'The test did not finish: ' + esc(_extractError(e)));
       } finally {
         btn.disabled = false;
         btn.textContent = 'Test';
       }
     }
 
-    async function analyzeAllUnanalyzed() {
-      const progress = document.getElementById('batchProgress');
-      progress.textContent = 'Starting batch analysis...';
+    // One request does the whole batch, so the bar shows that it is working,
+    // not how far along it is.
+    let _batchRunning = false;
+    async function runAnalyzeBatch(force) {
+      if (_batchRunning) return;
+      const box = document.getElementById('batchProgress');
+      const c = analyzedCount();
+      const n = force ? c.total : c.missing;
+      _batchRunning = true;
+      document.getElementById('catchUnanalyzedBtn').disabled = true;
+      document.getElementById('catchAllBtn').disabled = true;
+      box.innerHTML = `<span>${force ? 'Re-analyzing' : 'Analyzing'} ${n} work${n === 1 ? '' : 's'}…</span>
+        <span class="sg-busybar" style="--bar: var(--sg-ultra)" aria-hidden="true"></span>
+        <span class="dlg-hint">You can close this. It keeps going while this tab is open.</span>`;
       try {
-        const result = await api('/ai/analyze-batch', { method: 'POST', body: {}, timeout: 120000 });
-        progress.textContent = `Done: ${result.analyzed} analyzed, ${result.skipped} skipped, ${result.failed} failed`;
+        const r = await api('/ai/analyze-batch', { method: 'POST', body: force ? { force: true } : {}, timeout: 1800000 });
+        box.innerHTML = `<span class="st-note ok">${ICON_CHECK}<span>${r.analyzed} analyzed${r.skipped != null ? `, ${r.skipped} skipped` : ''}, ${r.failed} failed.</span></span>`;
         await loadArtworkMeta();
-        if (detailItem) renderAiMeta(detailItem.content_id);
+        renderGrid();
+        if (detailItem) renderDetail();
       } catch (e) {
-        progress.textContent = 'Failed: ' + e.message;
+        box.innerHTML = `<span class="st-note bad">${ICON_WARN}<span>The batch stopped: ${esc(_extractError(e))}</span></span>`;
+      } finally {
+        _batchRunning = false;
+        document.getElementById('catchUnanalyzedBtn').disabled = false;
+        document.getElementById('catchAllBtn').disabled = false;
+        paintCatchUp();
       }
     }
 
+    function analyzeAllUnanalyzed() { runAnalyzeBatch(false); }
+
     async function reanalyzeAll() {
-      const count = artItems.length;
-      if (!confirm(`Re-analyze all ${count} artworks? This will update titles and metadata for every image.`)) return;
-      const progress = document.getElementById('batchProgress');
-      progress.textContent = 'Re-analyzing all artwork...';
-      try {
-        const result = await api('/ai/analyze-batch', { method: 'POST', body: { force: true }, timeout: 120000 });
-        progress.textContent = `Done: ${result.analyzed} re-analyzed, ${result.failed} failed`;
-        await loadArtworkMeta();
-        renderGrid();
-        if (detailItem) renderAiMeta(detailItem.content_id);
-      } catch (e) {
-        progress.textContent = 'Failed: ' + e.message;
-      }
+      const { total } = analyzedCount();
+      const ok = await ask({
+        label: 'Re-analyze everything',
+        headline: `read all ${total} again?`,
+        pop: 'var(--sg-ultra)', ink: 'var(--sg-white)',
+        body: 'Docent looks up every work again. Titles and notes are rewritten for each one, except what you edited by hand.',
+        act: 'Re-analyze all',
+      });
+      if (ok) runAnalyzeBatch(true);
     }
 
     // --- What Docent looked up ---
@@ -5546,98 +5272,143 @@
 
     // --- Drive Sync ---
 
+    const FOLDER_SVG = '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M3 6h6l2 2.5h10V19H3V6z"/></svg>';
+    const SYNC_DIRECTIONS = { import: 'Import from Drive', export: 'Export to Drive', both: 'Both ways' };
+    let _syncs = [];
+    let _syncRunning = null;
+    let _syncResult = {};   // sync id -> result line from its last run here
+
     async function openSyncModal() {
       try {
         const data = await api('/drive/syncs');
         document.getElementById('driveApiKey').value = '';
-        document.getElementById('driveApiKey').placeholder = data.api_key || 'AIza...';
-        renderSyncList(data.syncs || []);
+        document.getElementById('driveApiKey').placeholder = savedKeyHint(data.api_key, 'AIza...');
+        document.getElementById('driveKeyHint').hidden = !!data.api_key;
+        _syncs = data.syncs || [];
       } catch {
-        renderSyncList([]);
+        _syncs = [];
       }
+      renderSyncList();
       const targetSel = document.getElementById('syncTarget');
-      targetSel.innerHTML = '<option value="all">All Artwork</option>' +
+      const keep = targetSel.value;
+      targetSel.innerHTML = '<option value="all">All artwork</option>' +
         collections.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
-      document.getElementById('syncProgress').textContent = '';
-      document.getElementById('syncModal').classList.add('active');
+      if ([...targetSel.options].some(o => o.value === keep)) targetSel.value = keep;
+      const m = document.getElementById('syncModal');
+      if (!m.classList.contains('active')) {
+        m.classList.add('active');
+        document.querySelector('#syncModal .sg-dhead-x').focus({ preventScroll: true });
+      }
     }
 
     function closeSyncModal() {
       document.getElementById('syncModal').classList.remove('active');
     }
 
-    function renderSyncList(syncs) {
+    function pickSyncDirection(v) {
+      document.getElementById('syncDirection').value = v;
+      document.querySelectorAll('#syncDirSeg button').forEach(b => b.setAttribute('aria-checked', b.dataset.v === v ? 'true' : 'false'));
+      document.getElementById('syncTargetLabel').textContent = v === 'export' ? 'Send from' : 'Put it in';
+    }
+
+    function syncTargetName(t) {
+      if (!t || t === 'all') return 'All artwork';
+      return collections.find(c => c.id === t)?.name || 'A collection';
+    }
+
+    function renderSyncList() {
       const list = document.getElementById('syncList');
-      if (!syncs.length) {
-        list.innerHTML = '<div style="font-size:13px;color:var(--text-muted);padding:8px 0">No syncs configured</div>';
+      if (!_syncs.length) {
+        list.innerHTML = '<p class="sg-serif sync-empty">No folders yet. Add one below and everything in it lands on the Frame.</p>';
         return;
       }
-      list.innerHTML = syncs.map(s => `
+      list.innerHTML = _syncs.map(s => {
+        const running = _syncRunning === s.id;
+        const last = s.last_sync_at ? 'Last synced ' + new Date(s.last_sync_at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'Never synced';
+        const meta = [SYNC_DIRECTIONS[s.direction] || s.direction, syncTargetName(s.target), last].join(' · ');
+        const result = _syncResult[s.id];
+        return `
         <div class="sync-item">
-          <div class="sync-item-info">
-            <div class="sync-item-name">${s.folder_name || 'Unknown'}</div>
-            <div class="sync-item-meta">${s.direction} \u2022 ${s.last_sync_at ? 'Last: ' + new Date(s.last_sync_at).toLocaleString() : 'Never synced'}</div>
+          <div class="sync-item-row">
+            <div class="sync-item-info">${FOLDER_SVG}<span><span class="sync-item-name">${esc(s.folder_name || 'Unnamed folder')}</span><br><span class="sync-item-meta">${esc(meta)}</span></span></div>
+            <div class="sync-item-actions">
+              <button class="sg-solid" onclick="runSync('${esc(s.id)}')" ${running ? 'disabled' : ''}>${running ? 'Syncing…' : 'Sync now'}</button>
+              <button class="danger-text" onclick="deleteSync('${esc(s.id)}')">Remove</button>
+            </div>
           </div>
-          <div class="sync-item-actions">
-            <button class="primary" onclick="runSync('${s.id}')" title="Run this sync now">Sync Now</button>
-            <button class="danger" onclick="deleteSync('${s.id}')" title="Remove this sync configuration">Remove</button>
-          </div>
-        </div>
-      `).join('');
+          ${running ? '<span class="sync-run" role="status">Checking the folder and sending anything new to the Frame…<span class="sg-busybar" aria-hidden="true"></span></span>' : ''}
+          ${!running && result ? `<span class="st-note ${result.ok ? 'ok' : 'bad'}" role="status">${result.ok ? ICON_CHECK : ICON_WARN}<span>${esc(result.text)}</span></span>` : ''}
+        </div>`;
+      }).join('');
     }
 
     async function saveDriveSettings() {
       const apiKey = document.getElementById('driveApiKey').value.trim();
-      if (!apiKey) return;
+      if (!apiKey) { document.getElementById('driveApiKey').focus(); return; }
       try {
         await api('/drive/settings', { method: 'POST', body: { api_key: apiKey } });
-        toast('Drive API key saved', 'success');
-        document.getElementById('driveApiKey').placeholder = '...' + apiKey.slice(-4);
+        toast('Drive key saved', 'success');
+        document.getElementById('driveApiKey').placeholder = 'Saved key ending ' + apiKey.slice(-4);
         document.getElementById('driveApiKey').value = '';
+        document.getElementById('driveKeyHint').hidden = true;
       } catch (e) {
-        toast('Failed: ' + e.message, 'error');
+        toast('Could not save the key. ' + _extractError(e), 'error');
       }
     }
 
     async function addSync() {
-      const url = document.getElementById('syncFolderUrl').value.trim();
-      const direction = document.getElementById('syncDirection').value;
-      const target = document.getElementById('syncTarget').value;
-      if (!url) { toast('Enter a Drive folder URL', 'error'); return; }
+      const input = document.getElementById('syncFolderUrl');
+      const url = input.value.trim();
+      if (!url) { input.focus(); toast('Paste a Google Drive folder link first', 'info'); return; }
       try {
-        const sync = await api('/drive/syncs', { method: 'POST', body: { folder_url: url, direction, target } });
-        document.getElementById('syncFolderUrl').value = '';
-        toast('Sync added: ' + sync.folder_name, 'success');
+        const sync = await api('/drive/syncs', {
+          method: 'POST',
+          body: { folder_url: url, direction: document.getElementById('syncDirection').value, target: document.getElementById('syncTarget').value },
+        });
+        input.value = '';
+        toast('Added ' + (sync.folder_name || 'the folder'), 'success');
         openSyncModal();
       } catch (e) {
-        toast('Failed: ' + e.message, 'error');
+        toast('Could not add that folder. ' + _extractError(e), 'error');
       }
     }
 
     async function deleteSync(syncId) {
-      if (!confirm('Remove this sync configuration?')) return;
+      const s = _syncs.find(x => x.id === syncId);
+      const ok = await ask({
+        label: 'Remove folder',
+        headline: 'stop syncing?',
+        body: `Docent stops checking ${s?.folder_name || 'this folder'}. Artwork that already came from it stays on the Frame.`,
+        act: 'Stop syncing',
+      });
+      if (!ok) return;
       try {
-        await api(`/drive/syncs/${syncId}`, { method: 'DELETE' });
-        toast('Sync removed', 'success');
+        await api(`/drive/syncs/${encodeURIComponent(syncId)}`, { method: 'DELETE' });
+        delete _syncResult[syncId];
+        toast('Folder removed', 'success');
         openSyncModal();
       } catch (e) {
-        toast('Failed: ' + e.message, 'error');
+        toast('Could not remove it. ' + _extractError(e), 'error');
       }
     }
 
     async function runSync(syncId) {
-      const progress = document.getElementById('syncProgress');
-      progress.textContent = 'Syncing...';
+      if (_syncRunning) return;
+      _syncRunning = syncId;
+      delete _syncResult[syncId];
+      renderSyncList();
       try {
-        const result = await api(`/drive/syncs/${syncId}/run`, { method: 'POST' });
-        progress.textContent = `Done: ${result.imported} imported, ${result.skipped} skipped, ${result.failed} failed`;
-        if (result.imported > 0) {
+        const r = await api(`/drive/syncs/${encodeURIComponent(syncId)}/run`, { method: 'POST', timeout: 600000 });
+        _syncResult[syncId] = { ok: !r.failed, text: `${r.imported} added, ${r.skipped} already there, ${r.failed} failed.` };
+        if (r.imported > 0) {
           await loadArtworkMeta();
           loadArt();
         }
-        openSyncModal();
       } catch (e) {
-        progress.textContent = 'Sync failed: ' + e.message;
+        _syncResult[syncId] = { ok: false, text: 'The sync stopped: ' + _extractError(e) };
+      } finally {
+        _syncRunning = null;
+        if (document.getElementById('syncModal').classList.contains('active')) openSyncModal();
       }
     }
 
@@ -5664,36 +5435,34 @@
       }
 
       const modal = document.getElementById('atmosphereModal');
-      const loading = document.getElementById('atmosphereLoading');
-      const reveal = document.getElementById('atmosphereReveal');
-      const error = document.getElementById('atmosphereError');
+      if (!modal.classList.contains('active')) {
+        modal.classList.add('active');
+        document.querySelector('#atmosphereModal .sg-dhead-x').focus({ preventScroll: true });
+      }
+      clearInterval(_atmosTimer);
 
-      modal.classList.add('active');
-      loading.style.display = 'block';
-      reveal.style.display = 'none';
-      error.style.display = 'none';
-      const _atmMsgs = [
-        'Reading the room...',
-        'Judging the light...',
-        'Matching vibes to skies...',
-        'Consulting the weather gods...',
-        'Asking the curator...',
-      ];
-      let _atmIdx = 0;
-      document.getElementById('atmosphereLoadingText').textContent = _atmMsgs[0];
+      // Atmosphere chooses by mood; with nothing analyzed it has nothing to go on.
+      const moodful = Object.values(artworkMeta).filter(m => m.ai_meta?.vibes?.length).length;
+      if (!moodful) {
+        atmosphereProblem('nothing to go on.', 'var(--sg-ochre-pale)',
+          'Atmosphere chooses by mood, and none of your artwork has been analyzed yet. Add a key in Settings and Docent will read each work once.',
+          'Open Settings', () => { closeAtmosphere(); openSettings(); });
+        return;
+      }
 
-      const textTimer = setInterval(() => {
-        _atmIdx = (_atmIdx + 1) % _atmMsgs.length;
-        document.getElementById('atmosphereLoadingText').textContent = _atmMsgs[_atmIdx];
+      atmosphereShow('atmosphereLoading');
+      const lines = ['reading the room…', 'judging the light…', 'matching moods to skies…', 'consulting the weather gods…', 'asking the curator…'];
+      let i = 0;
+      atmosphereHead('Atmosphere', lines[0], 'var(--sg-ochre-pale)', 'var(--sg-ink)');
+      _atmosTimer = setInterval(() => {
+        i = (i + 1) % lines.length;
+        document.getElementById('atmosTitle').textContent = lines[i];
       }, 2500);
 
       try {
         if (!atmosphereLatLng) {
           atmosphereLatLng = await new Promise((resolve, reject) => {
-            if (!navigator.geolocation) {
-              reject(new Error('no_geo'));
-              return;
-            }
+            if (!navigator.geolocation) { reject(new Error('no_geo')); return; }
             navigator.geolocation.getCurrentPosition(
               pos => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
               () => reject(new Error('no_geo')),
@@ -5701,109 +5470,144 @@
             );
           });
         }
-
         const result = await api('/atmosphere', {
           method: 'POST',
           body: { lat: atmosphereLatLng.lat, lng: atmosphereLatLng.lng, exclude_ids: atmosphereExcluded },
         });
-
-        clearInterval(textTimer);
+        clearInterval(_atmosTimer);
         atmosphereResult = result;
-        loading.style.display = 'none';
+        atmosphereShownIdx = -1;
         renderAtmosphereReveal(result);
       } catch (e) {
-        clearInterval(textTimer);
-        loading.style.display = 'none';
+        clearInterval(_atmosTimer);
         if (e.message === 'no_geo') {
-          error.style.display = 'block';
-          document.getElementById('atmosphereErrorMsg').textContent = 'Location access needed. Enter a city or zip code instead:';
-          document.getElementById('atmosphereLocationFallback').style.display = 'flex';
+          atmosphereHead('Atmosphere', 'where are you?', 'var(--sg-ochre-pale)', 'var(--sg-ink)');
+          atmosphereShow('atmosphereError');
+          document.getElementById('atmosphereErrorMsg').textContent =
+            'Docent picks by the weather outside, and your browser did not share a location. A city or zip code will do.';
+          document.getElementById('atmosphereLocationFallback').hidden = false;
+          document.getElementById('atmosphereErrorBtns').hidden = true;
+          document.getElementById('atmosphereLocationQuery').focus();
         } else {
-          error.style.display = 'block';
-          document.getElementById('atmosphereErrorMsg').textContent = _extractError(e);
-          document.getElementById('atmosphereLocationFallback').style.display = 'none';
+          atmosphereProblem('no forecast.', 'var(--sg-verm-pale)', _extractError(e), 'Try again', () => openAtmosphere(atmosphereExcluded));
         }
       }
     }
 
+    let _atmosTimer = null;
+    let atmosphereShownIdx = -1;
+    let _atmosAct = null;
+
+    function atmosphereShow(id) {
+      ['atmosphereLoading', 'atmosphereReveal', 'atmosphereError'].forEach(x => { document.getElementById(x).hidden = x !== id; });
+    }
+
+    function atmosphereHead(eyebrow, title, pop, ink) {
+      document.getElementById('atmosEyebrow').textContent = eyebrow;
+      document.getElementById('atmosTitle').textContent = title;
+      const h = document.getElementById('atmosHead');
+      h.style.setProperty('--pop', pop);
+      h.style.setProperty('--ink', ink);
+    }
+
+    function atmosphereProblem(title, pop, msg, act, fn) {
+      atmosphereHead('Atmosphere', title, pop, 'var(--sg-ink)');
+      atmosphereShow('atmosphereError');
+      document.getElementById('atmosphereErrorMsg').textContent = msg;
+      document.getElementById('atmosphereLocationFallback').hidden = true;
+      document.getElementById('atmosphereErrorBtns').hidden = false;
+      const b = document.getElementById('atmosphereErrorAct');
+      b.textContent = act;
+      _atmosAct = fn;
+      b.onclick = () => _atmosAct && _atmosAct();
+    }
+
+    // The head takes the colour of the sky: pale gold for sun, pale blue for
+    // cloud, ultramarine for rain, deep blue after dark.
+    function atmosphereColours(w) {
+      const d = String(w.description || '').toLowerCase();
+      if (!w.is_day) return ['var(--sg-ultra-deep)', 'var(--sg-white)'];
+      if (/thunder|storm/.test(d)) return ['var(--sg-verm)', 'var(--sg-white)'];
+      if (/rain|drizzle|shower/.test(d)) return ['var(--sg-ultra)', 'var(--sg-white)'];
+      if (/snow|sleet|ice|freez/.test(d)) return ['var(--sg-white)', 'var(--sg-ink)'];
+      if (/fog|mist|haze/.test(d)) return ['#D9D4CC', 'var(--sg-ink)'];
+      if (/overcast|cloud/.test(d)) return ['var(--sg-ultra-pale)', 'var(--sg-ink)'];
+      return ['var(--sg-ochre-pale)', 'var(--sg-ink)'];
+    }
+
     function renderAtmosphereReveal(data) {
-      const reveal = document.getElementById('atmosphereReveal');
-      reveal.style.display = 'block';
-
-      // Shared weather header
-      const w = data.weather;
-      const timeIcon = w.is_day ? '\u2600' : '\u263E';
-      document.getElementById('atmosphereWeather').innerHTML =
-        `<span class="temp">${Math.round(w.temp)}${esc(w.temp_unit)}</span><span class="desc">${timeIcon} ${esc(w.description)}</span>`;
-
-      // Build 3 pick cards
-      const picks = document.getElementById('atmospherePicks');
-      picks.innerHTML = '';
+      const w = data.weather || {};
+      const [pop, ink] = atmosphereColours(w);
+      const now = new Date();
+      const when = now.toLocaleDateString('en-US', { weekday: 'long' }) + ', ' +
+        now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).toLowerCase();
+      atmosphereHead('Atmosphere. ' + when, `${String(w.description || 'outside').toLowerCase()} and ${Math.round(w.temp)}°`, pop, ink);
+      document.getElementById('atmospherePicks').style.setProperty('--at-pop', pop);
+      document.getElementById('atmospherePicks').style.setProperty('--at-ink', ink);
+      atmosphereShow('atmosphereReveal');
 
       const recs = data.recommendations || [];
+      document.getElementById('atmospherePicks').innerHTML = recs.map((rec, i) => {
+        const info = artInfo(rec.content_id);
+        const title = rec.artwork_title || info.title;
+        const search = info.artist ? `${title} ${info.artist}` : title;
+        const wiki = 'https://en.wikipedia.org/w/index.php?search=' + encodeURIComponent(search);
+        const by = [info.artist, info.year].filter(Boolean).join(', ');
+        const moods = (rec.vibes_matched || []).join(', ');
+        return `
+          <article class="at-card" style="animation-delay:${i * 120}ms">
+            <div class="at-pic">
+              <img src="/api/preview/${encodeURIComponent(rec.content_id)}" alt="${esc(title)}${info.artist ? ' by ' + esc(info.artist) : ''}" onerror="this.onerror=null; this.src=thumbSrc('${esc(rec.content_id)}')">
+              ${i === 0 ? '<span class="at-lead">Curator’s pick</span>' : ''}
+              <span class="at-on" id="atOn${i}" ${rec.content_id === currentId ? '' : 'hidden'}>On the Frame</span>
+            </div>
+            <div class="at-text">
+              <span class="at-title"><a class="sg-a" href="${wiki}" target="_blank" rel="noopener noreferrer">${esc(title)}</a></span>
+              ${by ? `<span class="at-by">${esc(by)}</span>` : ''}
+              ${rec.curator_note ? `<p class="sg-serif at-note">${esc(rec.curator_note)}</p>` : ''}
+              ${moods ? `<span class="at-suits">Suits today: ${esc(moods)}</span>` : ''}
+              <span class="at-gap"></span>
+              <button class="${i === 0 ? 'sg-solid' : ''}" id="atBtn${i}" onclick="atmosphereDisplay(${i})">Show on the Frame</button>
+            </div>
+          </article>`;
+      }).join('');
+      paintAtmosphereButtons();
+
+      const analyzed = Object.values(artworkMeta).filter(m => m.ai_meta && m.ai_meta.vibes && m.ai_meta.vibes.length).length;
+      const shown = Math.min(analyzed, atmosphereExcluded.length + recs.length);
+      document.getElementById('atmosphereExplored').textContent = `${shown} of ${analyzed} analyzed works shown today`;
+    }
+
+    function paintAtmosphereButtons() {
+      const recs = atmosphereResult?.recommendations || [];
       recs.forEach((rec, i) => {
-        const card = document.createElement('div');
-        card.className = 'atmosphere-pick-card' + (i === 0 ? ' top-pick' : '');
-
-        const atmArtist = artworkMeta[rec.content_id]?.ai_meta?.artist;
-        const atmSearch = atmArtist ? `${rec.artwork_title} ${atmArtist}` : rec.artwork_title;
-        const atmUrl = 'https://en.wikipedia.org/w/index.php?search=' + encodeURIComponent(atmSearch);
-        const safeTitle = (rec.artwork_title || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-
-        const imgSrc = thumbCache[rec.content_id] || `/api/thumbnail/${rec.content_id}`;
-        const vibesHtml = (rec.vibes_matched || []).map(v => `<span class="vibe-pill">${esc(v)}</span>`).join('');
-        const titleHtml = safeTitle
-          ? `<a class="wiki-link" href="${atmUrl}" target="_blank" rel="noopener noreferrer" title="Look up ${safeTitle} on Wikipedia">${safeTitle}</a>`
-          : '';
-
-        card.innerHTML =
-          (i === 0 ? '<div class="pick-label">Curator\'s pick</div>' : '') +
-          `<img class="pick-img" src="${imgSrc}" alt="${safeTitle}" loading="lazy">` +
-          `<div class="pick-title">${titleHtml}</div>` +
-          `<div class="pick-note">${esc(rec.curator_note || '')}</div>` +
-          `<div class="pick-vibes">${vibesHtml}</div>` +
-          `<div class="pick-display-btn"><button class="primary" onclick="atmosphereDisplay(${i})" title="Show on Frame TV">Display</button></div>`;
-
-        picks.appendChild(card);
+        const on = rec.content_id === currentId;
+        const b = document.getElementById('atBtn' + i);
+        if (!b) return;
+        b.textContent = on ? 'On the Frame' : 'Show on the Frame';
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-disabled', on ? 'true' : 'false');
+        document.getElementById('atOn' + i).hidden = !on;
       });
-
-      // Explored counter
-      const analyzed = Object.values(artworkMeta).filter(m => m.ai_meta && m.ai_meta.vibes && m.ai_meta.vibes.length);
-      const explored = document.getElementById('atmosphereExplored');
-      explored.textContent = `Explored ${atmosphereExcluded.length} of ${analyzed.length} artworks`;
-      explored.classList.remove('revealed');
-
-      document.getElementById('atmosphereActions').classList.remove('revealed');
-
-      // Staggered reveal
-      recs.forEach((_, i) => {
-        const card = picks.children[i];
-        if (!card) return;
-        setTimeout(() => {
-          requestAnimationFrame(() => card.classList.add('revealed'));
-        }, i * 150);
-      });
-      setTimeout(() => {
-        requestAnimationFrame(() => {
-          document.getElementById('atmosphereActions').classList.add('revealed');
-          explored.classList.add('revealed');
-        });
-      }, recs.length * 150 + 200);
     }
 
     async function atmosphereDisplay(index) {
-      if (!atmosphereResult || !atmosphereResult.recommendations) return;
-      const rec = atmosphereResult.recommendations[index];
-      if (!rec) return;
+      const rec = atmosphereResult?.recommendations?.[index];
+      if (!rec || rec.content_id === currentId) return;
+      const b = document.getElementById('atBtn' + index);
+      b.disabled = true;
+      b.textContent = 'Sending…';
       try {
         await api('/select', { method: 'POST', body: { content_id: rec.content_id } });
         currentId = rec.content_id;
         renderGrid();
         renderHero();
-        toast(`Now displaying: ${rec.artwork_title}`, 'success');
-        closeAtmosphere();
+        toast('Now showing: ' + (rec.artwork_title || artInfo(rec.content_id).title), 'success');
       } catch (e) {
-        toast('Failed to display: ' + e.message, 'error');
+        toast('The Frame did not take it. ' + _extractError(e), 'error');
+      } finally {
+        b.disabled = false;
+        paintAtmosphereButtons();
       }
     }
 
@@ -5819,28 +5623,26 @@
     function atmosphereRetry() {
       if (atmosphereResult && atmosphereResult.recommendations) {
         atmosphereResult.recommendations.forEach(r => {
-          if (!atmosphereExcluded.includes(r.content_id)) {
-            atmosphereExcluded.push(r.content_id);
-          }
+          if (!atmosphereExcluded.includes(r.content_id)) atmosphereExcluded.push(r.content_id);
         });
       }
       const analyzed = Object.values(artworkMeta).filter(m => m.ai_meta && m.ai_meta.vibes && m.ai_meta.vibes.length);
       if (atmosphereExcluded.length >= analyzed.length) {
         atmosphereExcluded = [];
         localStorage.removeItem('docent_atmosphere_excluded');
-        toast('Starting fresh \u2014 all artwork considered again', 'info');
+        toast('Starting fresh. Every work is in play again.', 'info');
       }
       _saveAtmosphereExcluded();
       openAtmosphere(atmosphereExcluded);
     }
 
     async function atmosphereGeocode() {
-      const query = document.getElementById('atmosphereLocationQuery').value.trim();
-      if (!query) return;
+      const input = document.getElementById('atmosphereLocationQuery');
+      const query = input.value.trim();
+      if (!query) { input.focus(); return; }
       try {
         const result = await api('/atmosphere/geocode', { method: 'POST', body: { query } });
         atmosphereLatLng = { lat: result.lat, lng: result.lng };
-        document.getElementById('atmosphereError').style.display = 'none';
         openAtmosphere(atmosphereExcluded);
       } catch (e) {
         document.getElementById('atmosphereErrorMsg').textContent = _extractError(e);
@@ -5848,6 +5650,7 @@
     }
 
     function closeAtmosphere() {
+      clearInterval(_atmosTimer);
       document.getElementById('atmosphereModal').classList.remove('active');
       atmosphereLatLng = null;
     }
@@ -5940,6 +5743,10 @@
     document.addEventListener('keydown', e => {
       if (e.target.matches('input, select, textarea')) return;
 
+      if (document.getElementById('askModal').classList.contains('active')) {
+        if (e.key === 'Escape') closeAsk(false);
+        return;
+      }
       const lightboxOpen = document.getElementById('lightbox').classList.contains('active');
       const cropOpen = document.getElementById('cropModal').classList.contains('active');
       const atmosphereOpen = document.getElementById('atmosphereModal').classList.contains('active');

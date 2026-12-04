@@ -56,23 +56,24 @@ class TestAbortControllerSignals:
 class TestXssPrevention:
     """User-controlled strings should be escaped before injection into HTML."""
 
-    def test_atmosphere_title_escapes_quotes(self, js_source):
-        # The title used in href/title attributes must escape quotes
-        # Look for the atmosphere title construction (safeTitle in pick cards)
-        assert re.search(r'safeTitle.*replace\(', js_source) or re.search(r'atmTitle.*replace\(', js_source), (
-            "Cannot find atmosphere title escape logic"
-        )
-        # At minimum, double quotes must be escaped (which we verified exists)
-        assert re.search(r'replace\(.*/.*&quot;', js_source), (
-            "Atmosphere title must escape double quotes for attribute safety"
-        )
+    def test_esc_escapes_quotes(self, js_source):
+        # esc() feeds alt, aria-label and href attributes with AI-written
+        # titles, so it must escape quotes as well as markup.
+        fn = re.search(r"function esc\(s\)\s*\{(.*?)\}\n", js_source, re.DOTALL)
+        assert fn, "Cannot find esc()"
+        assert "&quot;" in js_source and "&#39;" in js_source, "esc() must escape double and single quotes"
+        assert re.search(r'replace\(/\[&<>"\'\]/g', js_source), "esc() must cover & < > \" '"
 
-    def test_weather_description_escaped(self, js_source):
-        # Weather descriptions come from external API — check they're escaped
-        weather_section = re.search(
-            r"atmosphereWeather.*?innerHTML\s*=", js_source
-        )
-        assert weather_section, "Cannot find atmosphereWeather innerHTML"
+    def test_atmosphere_text_is_escaped(self, js_source):
+        # Titles and curator notes come from the AI, the weather from an
+        # external API: picks go through esc(), the head through textContent.
+        fn = re.search(r"function renderAtmosphereReveal\(data\)\s*\{(.*?)\n    \}\n", js_source, re.DOTALL)
+        assert fn, "Cannot find renderAtmosphereReveal()"
+        body = fn.group(1)
+        for expr in ("esc(title)", "esc(rec.curator_note)", "esc(by)"):
+            assert expr in body, f"{expr} missing from Atmosphere picks"
+        head = re.search(r"function atmosphereHead\(.*?\)\s*\{(.*?)\n    \}", js_source, re.DOTALL)
+        assert head and "innerHTML" not in head.group(1), "Atmosphere head must use textContent"
 
 
 class TestObserverCleanup:
