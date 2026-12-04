@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 import server
 
 
@@ -53,6 +55,21 @@ class TestLoadAiConfig:
         assert config["provider"] == "openai"
         assert config["openai"]["api_key"] == "sk-o"
         assert config["use_google_vision"] is False
+
+    @pytest.mark.parametrize("old,new", [
+        ("claude-sonnet-4-20250514", "claude-sonnet-5"),
+        ("claude-opus-4-20250514", "claude-opus-5"),
+    ])
+    def test_retired_claude_model_is_replaced(self, tmp_data_dir, old, new):
+        """Configs saved by older Docent versions name retired models."""
+        saved = {"claude": {"api_key": "sk-test", "model": old}}
+        (tmp_data_dir / "ai_config.json").write_text(json.dumps(saved))
+        assert server._load_ai_config()["claude"]["model"] == new
+
+    def test_current_claude_model_is_kept(self, tmp_data_dir):
+        saved = {"claude": {"api_key": "sk-test", "model": "claude-sonnet-4-6"}}
+        (tmp_data_dir / "ai_config.json").write_text(json.dumps(saved))
+        assert server._load_ai_config()["claude"]["model"] == "claude-sonnet-4-6"
 
 
 # ---------------------------------------------------------------------------
@@ -151,7 +168,7 @@ class TestCostCalculation:
             if pricing:
                 cost += stats["input_tokens"] / 1_000_000 * pricing["input_per_mtok"]
                 cost += stats["output_tokens"] / 1_000_000 * pricing["output_per_mtok"]
-        assert cost == 18.0  # 1M * $3 input + 1M * $15 output
+        assert cost == 12.0  # 1M * $2 input + 1M * $10 output
 
 
 # ---------------------------------------------------------------------------

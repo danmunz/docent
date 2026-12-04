@@ -1320,6 +1320,25 @@ async def update_artwork_meta(content_id: str, body: dict):
 
 # --- AI config ---
 
+# Claude model IDs Anthropic has retired, mapped to their closest current
+# replacement. Older Docent versions (Settings dropdown and Docent.command)
+# saved some of these, and every API call with them now fails, so they are
+# rewritten on load. Keep entries here even after the UI stops offering them.
+_RETIRED_CLAUDE_MODELS = {
+    "claude-sonnet-4-20250514": "claude-sonnet-5",
+    "claude-sonnet-4-0": "claude-sonnet-5",
+    "claude-sonnet-4-5": "claude-sonnet-5",
+    "claude-sonnet-4-5-20250929": "claude-sonnet-5",
+    "claude-3-7-sonnet-20250219": "claude-sonnet-5",
+    "claude-3-5-sonnet-20241022": "claude-sonnet-5",
+    "claude-opus-4-20250514": "claude-opus-5",
+    "claude-opus-4-0": "claude-opus-5",
+    "claude-opus-4-1": "claude-opus-5",
+    "claude-opus-4-1-20250805": "claude-opus-5",
+    "claude-3-5-haiku-20241022": "claude-haiku-4-5-20251001",
+}
+
+
 def _load_ai_config() -> dict:
     defaults = {"provider": "claude", "auto_analyze": False, "opus_fallback": False, "use_google_vision": True, "claude": {"api_key": "", "model": "claude-sonnet-5"}, "openai": {"api_key": "", "model": "gpt-4.1"}, "google_vision": {"api_key": ""}}
     saved = _safe_load_json(AI_CONFIG_FILE, lambda: None)
@@ -1331,6 +1350,9 @@ def _load_ai_config() -> dict:
         elif isinstance(v, dict):
             for dk, dv in v.items():
                 saved[k].setdefault(dk, dv)
+    claude_model = saved["claude"].get("model")
+    if claude_model in _RETIRED_CLAUDE_MODELS:
+        saved["claude"]["model"] = _RETIRED_CLAUDE_MODELS[claude_model]
     return saved
 
 
@@ -1373,13 +1395,15 @@ async def update_ai_config(body: dict):
             claude = body["claude"]
             if "api_key" in claude and claude["api_key"] and not claude["api_key"].startswith("..."):
                 config.setdefault("claude", {})["api_key"] = claude["api_key"]
-            if "model" in claude:
+            # An empty model comes from a Settings dropdown that doesn't list
+            # the saved model; keep the saved one rather than blanking it.
+            if claude.get("model"):
                 config.setdefault("claude", {})["model"] = claude["model"]
         if "openai" in body:
             openai_conf = body["openai"]
             if "api_key" in openai_conf and openai_conf["api_key"] and not openai_conf["api_key"].startswith("..."):
                 config.setdefault("openai", {})["api_key"] = openai_conf["api_key"]
-            if "model" in openai_conf:
+            if openai_conf.get("model"):
                 config.setdefault("openai", {})["model"] = openai_conf["model"]
         if "google_vision" in body:
             gv = body["google_vision"]
@@ -1476,9 +1500,12 @@ async def crop_hint(file: UploadFile = File(...)):
 # --- API usage tracking ---
 
 MODEL_PRICING = {
-    "claude-sonnet-5": {"input_per_mtok": 3.0, "output_per_mtok": 15.0},
+    "claude-sonnet-5": {"input_per_mtok": 2.0, "output_per_mtok": 10.0},
     "claude-haiku-4-5-20251001": {"input_per_mtok": 1.0, "output_per_mtok": 5.0},
     "claude-opus-5": {"input_per_mtok": 5.0, "output_per_mtok": 25.0},
+    # Still active; kept so usage already recorded under them is still costed.
+    "claude-sonnet-4-6": {"input_per_mtok": 3.0, "output_per_mtok": 15.0},
+    "claude-opus-4-8": {"input_per_mtok": 5.0, "output_per_mtok": 25.0},
     "gpt-4.1": {"input_per_mtok": 2.0, "output_per_mtok": 8.0},
     "gpt-4.1-mini": {"input_per_mtok": 0.40, "output_per_mtok": 1.60},
     "gpt-4.1-nano": {"input_per_mtok": 0.10, "output_per_mtok": 0.40},

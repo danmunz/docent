@@ -104,15 +104,15 @@ Artwork is analyzed on upload (if auto-analyze is enabled), or manually via the 
 
 | Provider | Model | Input / Output per MTok | Est. per image |
 |----------|-------|------------------------|----------------|
-| Claude | Sonnet 4 (default) | $3 / $15 | ~0.2c |
-| Claude | Haiku 4.5 | $0.80 / $4 | ~0.06c |
-| Claude | Opus 4 | $15 / $75 | ~1c |
+| Claude | Sonnet 5 (default) | $2 / $10 | ~0.13c |
+| Claude | Haiku 4.5 | $1 / $5 | ~0.08c |
+| Claude | Opus 5 | $5 / $25 | ~0.33c |
 | OpenAI | GPT-4.1 | $2 / $8 | ~0.1c |
 | OpenAI | GPT-4.1 Mini | $0.40 / $1.60 | ~0.02c |
 | OpenAI | GPT-4.1 Nano | $0.10 / $0.40 | ~0.005c |
 | OpenAI | GPT-4o | $2.50 / $10 | ~0.13c |
 
-Rough monthly example with Sonnet 4: upload 20 images (~4c), daily Atmosphere for a month (~6-18c), batch-analyze 100 images (~20c). The weather APIs (NWS and Open-Meteo) are free with no key required.
+Rough monthly example with Sonnet 5: upload 20 images (~4c), daily Atmosphere for a month (~6-18c), batch-analyze 100 images (~20c). The weather APIs (NWS and Open-Meteo) are free with no key required.
 
 ## Atmosphere
 
