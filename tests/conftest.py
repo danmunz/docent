@@ -21,6 +21,7 @@ def tmp_data_dir(tmp_path, monkeypatch):
 
     monkeypatch.setattr(server, "CACHE_DIR", cache_dir)
     monkeypatch.setattr(server, "THUMB_DIR", thumb_dir)
+    monkeypatch.setattr(server, "_thumb_list_unsupported", False)
     monkeypatch.setattr(server, "ORIGINALS_DIR", originals_dir)
     monkeypatch.setattr(server, "COLLECTIONS_FILE", tmp_path / "collections.json")
     monkeypatch.setattr(server, "ARTWORK_META_FILE", tmp_path / "artwork_meta.json")

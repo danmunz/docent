@@ -376,21 +376,43 @@ def _get_cached_thumbnail(content_id: str) -> bytes | None:
     return None
 
 
+# Set once a TV rejects ``get_thumbnail_list`` so later single fetches go
+# straight to ``get_thumbnail`` instead of paying a failed round trip each.
+_thumb_list_unsupported = False
+
+
 def _fetch_thumbnail(art, content_id: str) -> bytearray | None:
     """Fetch one thumbnail from the TV.  Called inside ``_tv_op``.
 
-    Uses the list request even for a single ID: some Frames (e.g. 2025
-    models) never answer the single-item ``get_thumbnail`` request.  The TV
-    closes the data socket for items it has no thumbnail for, which is
+    Tries the list request first, even for a single ID: some Frames (e.g.
+    2025 models, art API 5.x) never answer the single-item ``get_thumbnail``
+    request.  Older Frames (e.g. art API 2.03) reject the list request
+    outright with error -1, so on a ``ResponseError`` it falls back to
+    ``get_thumbnail`` and uses only that from then on.
+
+    The TV closes the data socket for items it has no thumbnail for, which is
     returned as ``None`` so it isn't treated as a connection failure.
     """
+    global _thumb_list_unsupported
     try:
-        result = art.get_thumbnail_list([content_id])
+        if _thumb_list_unsupported:
+            return art.get_thumbnail(content_id)
+        try:
+            result = art.get_thumbnail_list([content_id])
+            return next(iter(result.values()), None)
+        except ResponseError:
+            data = art.get_thumbnail(content_id)
+            # Only remember the switch once the single request has actually
+            # worked, so a one-off list error on a 2025 Frame can't strand it
+            # on a request that model never answers.
+            if data:
+                log.info("TV rejected get_thumbnail_list; using get_thumbnail for single thumbnails")
+                _thumb_list_unsupported = True
+            return data
     except ConnectionFailure as e:
         if "socket closed" not in str(e):
             raise
         return None
-    return next(iter(result.values()), None)
 
 
 _CONTENT_ID_RE = re.compile(r"^[A-Za-z0-9_\-]{1,128}$")

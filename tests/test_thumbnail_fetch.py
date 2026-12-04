@@ -5,7 +5,11 @@ request, but answers ``get_thumbnail_list``.  See issue #95.
 """
 from __future__ import annotations
 
-from samsungtvws.exceptions import ConnectionFailure
+from unittest.mock import MagicMock
+
+import pytest
+
+from samsungtvws.exceptions import ConnectionFailure, ResponseError
 
 import server
 
@@ -68,3 +72,43 @@ async def test_endpoint_404_when_tv_has_no_thumbnail(client, mock_tv):
     resp = await client.get("/api/thumbnail/SAM001")
 
     assert resp.status_code == 404
+
+
+def _older_frame(mock_tv):
+    """Art API 2.03 Frames reject the list request but answer get_thumbnail."""
+    mock_tv.get_thumbnail_list.side_effect = ResponseError(
+        "`get_thumbnail_list` request failed with error number -1"
+    )
+    mock_tv.get_thumbnail.return_value = bytearray(JPEG)
+
+
+async def test_older_frame_falls_back_to_single_request(client, mock_tv):
+    _older_frame(mock_tv)
+
+    resp = await client.get("/api/thumbnail/MY_F0134")
+
+    assert resp.status_code == 200
+    assert resp.content == JPEG
+    mock_tv.get_thumbnail.assert_called_once_with("MY_F0134")
+
+
+async def test_older_frame_skips_list_request_after_first_rejection(client, mock_tv):
+    _older_frame(mock_tv)
+
+    await client.get("/api/thumbnail/MY_F0134")
+    await client.get("/api/thumbnail/MY_F0127")
+
+    assert mock_tv.get_thumbnail_list.call_count == 1
+    assert mock_tv.get_thumbnail.call_count == 2
+
+
+def test_list_error_without_working_single_does_not_switch():
+    """A 2025 Frame never answers get_thumbnail; one list error mustn't strand it there."""
+    art = MagicMock()
+    art.get_thumbnail_list.side_effect = ResponseError("transient")
+    art.get_thumbnail.side_effect = ConnectionFailure("Websocket Time out")
+
+    with pytest.raises(ConnectionFailure):
+        server._fetch_thumbnail(art, "ART001")
+
+    assert server._thumb_list_unsupported is False
