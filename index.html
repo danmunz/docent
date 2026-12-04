@@ -1078,270 +1078,130 @@
   .progress-stages .stage.done { color: var(--text-muted); }
   .progress-stages .stage .mark { display: inline-block; width: 14px; }
 
-  /* Detail panel title */
-  .detail-title-wrap {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 16px;
-  }
-
-  .detail-title-wrap h3 {
-    margin-bottom: 0;
-    cursor: pointer;
-    border-bottom: 1px dashed transparent;
-    transition: border-color 0.15s;
-    overflow-wrap: break-word;
-    word-break: break-word;
-    min-width: 0;
-  }
-
-  .detail-title-wrap h3:hover {
-    border-bottom-color: var(--text-muted);
-  }
-
-  .detail-title-wrap .edit-icon {
-    font-size: 14px;
-    color: var(--text-muted);
-    cursor: pointer;
-    opacity: 0.5;
-    transition: opacity 0.15s;
-  }
-
-  .detail-title-wrap:hover .edit-icon {
-    opacity: 1;
-  }
-
-  .detail-title-edit {
-    display: none;
-    gap: 6px;
-    align-items: center;
-    margin-bottom: 16px;
-  }
-
-  .detail-title-edit input {
-    flex: 1;
-    background: var(--surface-inset);
-    color: var(--text-body);
-    border: 1px solid var(--accent);
-    padding: 6px 10px;
-    border-radius: var(--radius-sm);
-    font-size: 16px;
-    font-weight: 600;
-    outline: none;
-  }
-
-  /* Detail panel (matte chooser) */
-  .detail-panel {
-    position: fixed;
-    top: 0; right: 0;
-    width: var(--drawer-w);
-    height: 100vh;
-    background: var(--glass-strong);
-    backdrop-filter: var(--blur-panel);
-    -webkit-backdrop-filter: var(--blur-panel);
-    border-left: 1px solid var(--glass-edge);
-    box-shadow: var(--shadow-drawer);
-    padding: var(--space-lg);
-    z-index: 300;
-    overflow-y: auto;
-    transform: translateX(100%);
-    transition: transform var(--dur-panel) var(--ease-out-expo);
-    visibility: hidden;
-  }
-
-  .detail-panel.active { transform: translateX(0); visibility: visible; }
-
-  .detail-panel h3 { margin-bottom: 16px; font: var(--type-display-md); letter-spacing: -0.015em; }
-
-  .detail-panel .detail-info {
-    font-size: 13px;
-    color: var(--text-muted);
-    margin-bottom: 16px;
-  }
-
-  .detail-collections {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-bottom: 16px;
-  }
-
-  .collection-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    padding: 3px 10px;
-    background: var(--clay-50);
-    color: var(--accent);
-    border-radius: 12px;
-    font-size: 11px;
-  }
-
-  .collection-badge .remove-badge {
-    cursor: pointer;
-    opacity: 0.6;
-    font-size: 13px;
-    line-height: 1;
-  }
-
-  .collection-badge .remove-badge:hover { opacity: 1; }
-
-  .matte-section h4 {
-    font-size: 0.6875rem;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    margin-bottom: 8px;
-    color: var(--text-muted);
-  }
-
-  .matte-type-row {
-    display: flex;
-    gap: 8px;
-    margin-bottom: 12px;
-    flex-wrap: wrap;
-  }
-
-  .matte-type-btn {
-    padding: 7px 14px;
-    border: 1px solid var(--border-soft);
-    border-radius: var(--radius-pill);
-    font: var(--type-sm);
-    cursor: pointer;
-    background: var(--glass);
-    color: var(--text-muted);
-    transition: background var(--dur-feedback) var(--ease-out-expo),
-                border-color var(--dur-feedback) var(--ease-out-expo),
-                color var(--dur-feedback) var(--ease-out-expo);
-  }
-
-  .matte-type-btn:hover { background: var(--glass-hi); color: var(--text-body); }
-  .matte-type-btn.active { background: var(--accent-tint); color: var(--accent); border-color: rgba(152, 69, 46, 0.28); }
-
-  .matte-color-row {
-    display: flex;
-    gap: 10px;
-    margin-bottom: 16px;
-    flex-wrap: wrap;
-  }
-
-  .color-swatch {
-    width: 34px;
-    height: 34px;
-    border-radius: var(--radius-round);
-    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.1);
-    cursor: pointer;
-    transition: transform var(--dur-feedback) var(--ease-out-expo);
-    position: relative;
-  }
-
-  .color-swatch:hover { transform: scale(1.12); }
-  .color-swatch.active { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.1), var(--ring-accent); }
-
-  .color-swatch .swatch-label {
-    position: absolute;
-    bottom: -16px;
-    left: 50%;
-    transform: translateX(-50%);
-    font-size: 9px;
-    color: var(--text-muted);
-    white-space: nowrap;
-  }
-
-  .matte-preview-box {
-    margin-bottom: 16px;
-    border-radius: var(--radius-md);
-    overflow: hidden;
-    transition: all 0.25s var(--ease-out-expo);
-    aspect-ratio: 16/9;
-    background: #000;
-    box-shadow: var(--shadow-sm);
-  }
-
-  .matte-preview-box img {
-    width: 100%;
-    height: 100%;
-    display: block;
-    object-fit: contain;
-  }
-
-  .detail-actions {
-    display: flex;
-    gap: 8px;
-    margin-top: 16px;
-  }
-
-  .detail-close {
-    position: absolute;
-    top: 16px;
-    right: 16px;
-    background: none;
-    border: none;
-    color: var(--text-muted);
-    font-size: 20px;
-    cursor: pointer;
-    padding: 4px;
-  }
-
+  /* --- Details drawer: a colour-field head, the work in its matte, a wall label --- */
   .overlay {
-    position: fixed;
-    inset: 0;
-    background: var(--scrim);
-    backdrop-filter: var(--blur-scrim);
-    -webkit-backdrop-filter: var(--blur-scrim);
-    z-index: 99;
-    opacity: 0;
-    visibility: hidden;
-    transition: opacity var(--dur-fade), visibility var(--dur-fade);
+    position: fixed; inset: 0; z-index: 300;
+    background: rgba(28, 26, 23, .42); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+    opacity: 0; visibility: hidden; transition: opacity .3s ease, visibility 0s .3s;
+  }
+  .overlay.active { opacity: 1; visibility: visible; transition-delay: 0s; }
+  .detail-panel {
+    position: fixed; top: 0; right: 0; bottom: 0; z-index: 310; width: min(540px, 100%);
+    display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain;
+    background: var(--sg-ground); color: var(--sg-ink);
+    border-left: 2px solid var(--sg-ink); box-shadow: -40px 0 80px -30px rgba(0, 0, 0, .55);
+    transform: translateX(40px); opacity: 0; visibility: hidden;
+    transition: transform .4s cubic-bezier(.2, .9, .3, 1), opacity .3s ease, visibility 0s .4s;
+    --detail-pop: var(--sg-ochre-pale); --detail-ink: var(--sg-ink);
+  }
+  .detail-panel.active { transform: none; opacity: 1; visibility: visible; transition-delay: 0s; }
+  .detail-head {
+    position: relative; flex: none; padding: 18px 22px 22px; display: flex; flex-direction: column; gap: 8px;
+    background-color: var(--detail-pop); color: var(--detail-ink);
+  }
+  .detail-head-row { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .detail-label { font-weight: 700; font-size: 19px; }
+  .detail-nav { display: flex; gap: 6px; }
+  .detail-round { width: 44px; padding: 0; border-radius: 50%; border-color: currentColor; color: inherit; }
+  .detail-round:hover { background-color: rgba(255, 255, 255, .16); transform: translateY(-2px) scale(1.04); }
+  .detail-title { position: relative; line-height: .92; overflow-wrap: anywhere; text-wrap: balance; }
+  .detail-title.d1 { font-size: 68px; }
+  .detail-title.d2 { font-size: 50px; }
+  .detail-title.d3 { font-size: 36px; }
+  .detail-title.d4 { font-size: 26px; }
+  .detail-body { padding: 22px; display: flex; flex-direction: column; gap: 26px; }
+  .detail-matte {
+    display: block; width: 100%; min-height: 0; padding: var(--matte-pad, 0); border: 0; border-radius: 0;
+    background-color: var(--matte-bg, transparent); cursor: zoom-in;
+    box-shadow: 0 0 0 2px var(--sg-ink), 0 24px 34px -18px rgba(0, 0, 0, .5);
+    transition: padding .35s cubic-bezier(.3, 1.2, .5, 1), background-color .35s, transform .16s var(--sg-spring);
+  }
+  .detail-matte:hover { background-color: var(--matte-bg, transparent); transform: translateY(-2px); }
+  .detail-matte img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: var(--sg-soot); box-shadow: var(--matte-inner, none); }
+  .detail-view, .detail-edit { display: flex; flex-direction: column; gap: 26px; }
+  .detail-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+  .detail-show { flex: 1 1 200px; height: 52px; border-radius: 26px; font-size: 18px; }
+  .detail-show.on { background: transparent; color: var(--sg-ink); box-shadow: none; filter: none; transform: none; cursor: default; }
+  .detail-fav { height: 52px; padding: 0 18px; border-radius: 26px; font-weight: 700; font-size: 18px; }
+  .detail-fav svg { color: var(--sg-verm); }
+  .detail-fav[aria-pressed="true"] svg { fill: currentColor; }
+  .detail-info { display: flex; flex-direction: column; gap: 3px; }
+  .d-artist { font-weight: 700; font-size: 24px; line-height: 1.15; }
+  .d-work { margin-top: 8px; font-size: 24px; line-height: 1.2; overflow-wrap: anywhere; }
+  .d-muted { font-size: 18px; color: var(--sg-muted); }
+  .d-note { margin-top: 12px; font-size: 20px; line-height: 1.42; white-space: pre-line; }
+  .detail-info .sg-linkbtn { align-self: flex-start; margin-top: 6px; }
+  .detail-sub { font-weight: 700; font-size: 20px; }
+  .detail-collections:empty { display: none; }
+  .detail-collections { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .detail-collections .detail-sub { flex-basis: 100%; font-size: 17px; }
+  .collection-badge { display: inline-flex; align-items: center; gap: 4px; height: 36px; padding: 0 4px 0 14px; border: 2px solid var(--sg-ink); border-radius: 18px; font-weight: 600; font-size: 16px; }
+  .collection-badge .remove-badge { width: 28px; min-height: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; font-size: 18px; }
+  .matte-section { display: flex; flex-direction: column; gap: 12px; padding-top: 22px; border-top: 2px solid var(--sg-ink); }
+  .matte-type-row, .matte-color-row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .matte-color-row:empty { display: none; }
+  .matte-type-btn { min-height: 40px; height: 40px; padding: 0 14px; font-size: 16px; }
+  .matte-type-btn.active { background: var(--sg-ink); color: var(--sg-ground); }
+  .color-swatch {
+    width: 34px; height: 34px; min-height: 0; padding: 0; border-radius: 50%; border: 1.5px solid var(--sg-ink); cursor: pointer;
+    transition: transform .16s var(--sg-spring), box-shadow .16s;
+  }
+  .color-swatch:hover { transform: scale(1.1); }
+  .color-swatch.active { box-shadow: 0 0 0 3px var(--sg-ground), 0 0 0 5px var(--sg-ultra); }
+  .color-swatch .swatch-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .ai-meta-section { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding-top: 22px; border-top: 2px solid var(--sg-ink); }
+  .ai-meta-section:empty { display: none; }
+  .ai-line { flex: 1 1 240px; font-size: 16px; color: var(--sg-muted); }
+  .ai-line.warn { color: var(--sg-verm); }
+  .ai-line a { color: var(--sg-ultra); }
+  .vibe-pill { display: inline-block; margin: 2px 4px 2px 0; padding: 1px 10px 2px; border: 1.5px solid var(--sg-ink); border-radius: 14px; font-size: 15px; }
+  .danger-link { align-self: flex-start; color: var(--sg-verm); }
+  .detail-edit label { display: flex; flex-direction: column; gap: 6px; font-weight: 600; font-size: 16px; }
+  .detail-edit-row { display: flex; flex-wrap: wrap; gap: 16px; }
+  .detail-edit-year { flex: 1 1 170px; min-width: 0; }
+  .detail-edit-medium { flex: 1.5 1 220px; min-width: 0; }
+  .sg-input {
+    width: 100%; padding: 10px 12px; background: var(--sg-white); border: 1.5px solid var(--sg-ink); border-radius: 0;
+    font-weight: 400; font-size: 19px; transition: box-shadow .15s;
+  }
+  .sg-input:hover { box-shadow: inset 0 -3px 0 var(--sg-ultra); }
+  textarea.sg-input { resize: vertical; line-height: 1.4; }
+  .detail-edit-title { font-style: italic; font-size: 20px; }
+  .detail-hint { font-size: 16px; color: var(--sg-muted); }
+  .detail-edit-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+  .detail-edit-actions button { height: 52px; padding: 0 26px; border-radius: 26px; font-size: 18px; }
+  @media (max-width: 480px) {
+    .detail-title.d1 { font-size: 54px; }
+    .detail-title.d2 { font-size: 42px; }
   }
 
-  .overlay.active { opacity: 1; visibility: visible; }
-
-  /* Below this width the 460px drawer would eat the viewport — go full-width.
-     Deliberate ladder: 600px (existing modals) < 960px (drawer sheet). */
-  @media (max-width: 960px) {
-    .detail-panel { width: 100%; }
+  /* --- Full screen: the picture alone, or in its matte --- */
+  .lightbox {
+    position: fixed; inset: 0; z-index: 400; display: none;
+    flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+    padding: clamp(64px, 7vw, 96px) clamp(12px, 4vw, 64px) clamp(20px, 4vw, 56px);
+    background: var(--sg-soot); color: var(--sg-ground);
   }
-
-  /* Collection add dropdown */
-  .collection-dropdown {
-    position: relative;
-    display: inline-block;
+  .lightbox.active { display: flex; animation: sg-scrim .25s ease both; }
+  .lightbox-bar {
+    position: absolute; left: clamp(12px, 4vw, 64px); right: clamp(12px, 4vw, 64px); top: 14px;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px;
   }
-
-  .collection-dropdown-menu {
-    display: none;
-    position: absolute;
-    top: 100%;
-    left: 0;
-    background: var(--surface);
-    border: 1px solid var(--border-soft);
-    border-radius: var(--radius-md);
-    min-width: 180px;
-    z-index: 50;
-    padding: 4px 0;
-    margin-top: 4px;
-    box-shadow: 0 4px 16px rgba(28,26,23,0.12);
+  .lightbox-toggle { display: flex; gap: 2px; padding: 3px; border: 2px solid var(--sg-ground); border-radius: 24px; }
+  .lightbox-toggle button { min-height: 36px; height: 36px; padding: 0 14px; border: 0; border-radius: 18px; color: var(--sg-ground); font-weight: 700; font-size: 16px; }
+  .lightbox-toggle button:hover { background-color: rgba(250, 250, 248, .16); }
+  .lightbox-toggle button[aria-pressed="true"] { background: var(--sg-ground); color: var(--sg-ink); }
+  .lightbox-nav { display: flex; gap: 6px; }
+  .lightbox-nav button { width: 44px; padding: 0; border-radius: 50%; border-color: var(--sg-ground); color: var(--sg-ground); }
+  .lightbox-nav button:hover { background-color: rgba(250, 250, 248, .16); }
+  .lightbox-matte {
+    width: min(100%, calc((100vh - 220px) * 16 / 9)); padding: 0; background-color: var(--sg-soot);
+    box-shadow: 0 60px 90px -30px rgba(0, 0, 0, .9);
+    transition: padding .35s cubic-bezier(.3, 1.2, .5, 1), background-color .35s;
   }
-
-  .collection-dropdown-menu.open { display: block; }
-
-  .collection-dropdown-item {
-    padding: 8px 14px;
-    font-size: 13px;
-    cursor: pointer;
-    color: var(--text-body);
-    transition: background 0.1s;
-  }
-
-  .collection-dropdown-item:hover { background: var(--surface-inset); }
-
-  .collection-dropdown-item.empty {
-    color: var(--text-muted);
-    font-style: italic;
-    cursor: default;
-  }
+  .lightbox-matte img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: contain; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .3); }
+  .lightbox-cap { font-size: 18px; color: #C9C3BC; text-align: center; }
+  .lightbox-cap em { font-family: var(--sg-font-serif); font-size: 20px; color: var(--sg-ground); }
 
   /* Toast */
   .toast {
@@ -1618,74 +1478,6 @@
     flex-wrap: wrap;
   }
 
-  /* Lightbox */
-  .lightbox {
-    position: fixed;
-    inset: 0;
-    /* Art on near-black is correct — kept dark, tone aligned to the soot palette. */
-    background: rgba(26, 22, 19, 0.94);
-    z-index: 2500;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    opacity: 0;
-    visibility: hidden;
-    transition: opacity var(--dur-panel) var(--ease-out-expo), visibility var(--dur-panel);
-    cursor: zoom-out;
-  }
-
-  .lightbox.active { opacity: 1; visibility: visible; }
-
-  .lightbox img {
-    max-width: 95vw;
-    max-height: 95vh;
-    object-fit: contain;
-    border-radius: 0;
-  }
-
-  .lightbox-close {
-    position: absolute;
-    top: 20px;
-    right: 24px;
-    background: none;
-    border: none;
-    color: rgba(255,255,255,0.7);
-    font-size: 32px;
-    cursor: pointer;
-    padding: 4px;
-    z-index: 2501;
-    transition: color var(--dur-feedback) var(--ease-out-expo);
-  }
-
-  .lightbox-close:hover { color: #fff; background: none; border: none; }
-
-  /* AI metadata in detail panel */
-  .ai-meta-section {
-    margin-top: 16px;
-    padding-top: 16px;
-    border-top: 1px solid var(--border-hair);
-  }
-
-  .ai-meta-section h4 {
-    font-size: 0.6875rem;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--text-muted);
-    margin-bottom: 10px;
-  }
-
-  .ai-meta-row {
-    display: flex;
-    justify-content: space-between;
-    font-size: 13px;
-    padding: 4px 0;
-    gap: 8px;
-  }
-
-  .ai-meta-row .label { color: var(--text-faint); flex-shrink: 0; }
-  .ai-meta-row .value { color: var(--text-body); text-align: right; }
-
   /* Wikipedia links — invisible until curious */
   a.wiki-link {
     color: inherit;
@@ -1711,59 +1503,6 @@
   }
   .group-header a.wiki-link:hover::after {
     opacity: 0.7;
-  }
-
-  .ai-vibes {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin: 8px 0;
-  }
-
-  .vibe-pill {
-    padding: 3px 10px;
-    border-radius: var(--radius-pill);
-    font: var(--type-micro);
-    letter-spacing: 0.02em;
-    background: rgba(199, 154, 69, 0.10);
-    color: var(--brass-500);
-    border: 1px solid var(--brass-300);
-  }
-
-  /* Vibe tags shown on cards while in Vibes sort — grouping vibe highlighted. */
-  .card-vibes {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-    margin-top: 6px;
-  }
-  .card-vibe-tag {
-    font-family: var(--font-mono);
-    font-size: 10px;
-    padding: 3px 8px;
-    border-radius: var(--radius-pill);
-    color: var(--text-faint);
-    background: var(--surface);
-    border: 1px solid var(--border-hair);
-  }
-  .card-vibe-tag.primary {
-    color: var(--status-text);
-    background: var(--status-tint);
-    border-color: var(--jade-300);
-  }
-
-  .ai-description {
-    font-size: 13px;
-    color: var(--text-muted);
-    font-style: italic;
-    margin: 8px 0;
-    line-height: 1.5;
-  }
-
-  .ai-analyze-btn {
-    margin-top: 8px;
-    font-size: 12px;
-    padding: 4px 12px;
   }
 
   /* Settings modal */
@@ -2461,34 +2200,73 @@
   </div></div>
   </main>
 
-  <div class="overlay" id="overlay" onclick="closeDetail()"></div>
-  <div class="detail-panel" id="detailPanel">
-    <button class="detail-close" onclick="closeDetail()" title="Close detail panel" aria-label="Close">&times;</button>
-    <div class="detail-title-wrap" id="detailTitleWrap">
-      <h3 id="detailTitle" onclick="startRename()">Artwork Details</h3>
-      <span class="edit-icon" onclick="startRename()">&#9998;</span>
+  <div class="overlay" id="overlay" onclick="closeDetail()" aria-hidden="true"></div>
+  <aside class="detail-panel" id="detailPanel" role="dialog" aria-modal="true" aria-labelledby="detailTitle" aria-hidden="true">
+    <div class="detail-head sg-field">
+      <span class="sg-grain" aria-hidden="true"></span>
+      <div class="detail-head-row">
+        <span class="detail-label" id="detailLabel">In your collection</span>
+        <span class="detail-nav">
+          <button class="detail-round" onclick="navigateDetail(-1)" aria-label="Previous work"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+          <button class="detail-round" onclick="navigateDetail(1)" aria-label="Next work"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
+          <button class="detail-round" id="detailCloseBtn" onclick="closeDetail()" aria-label="Close details"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+        </span>
+      </div>
+      <h2 class="sg-head detail-title" id="detailTitle"></h2>
     </div>
-    <div class="detail-title-edit" id="detailTitleEdit">
-      <input type="text" id="detailTitleInput" maxlength="200" onkeydown="onRenameKeydown(event)">
-      <button class="primary" onclick="saveRename()" style="padding:6px 10px" title="Save new title">Save</button>
-      <button onclick="cancelRename()" style="padding:6px 10px" title="Cancel renaming">Cancel</button>
+
+    <div class="detail-body">
+      <button class="detail-matte" id="mattePreviewBox" onclick="openLightbox()" aria-label="See it full screen">
+        <img id="detailThumb" src="" alt="">
+      </button>
+
+      <div class="detail-view" id="detailView">
+        <div class="detail-actions">
+          <button class="sg-solid detail-show" id="detailShowBtn" onclick="displayCurrent()">Show on the Frame</button>
+          <button class="detail-fav" id="detailFavBtn" aria-pressed="false" onclick="toggleFavorite()"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.4 8 3.4 4.5 7 4.5c2.1 0 3.6 1.2 5 3 1.4-1.8 2.9-3 5-3 3.6 0 5.6 3.5 4.3 6.8-1.8 4.6-9.3 9.2-9.3 9.2z"/></svg><span id="detailFavLabel">Favorite</span></button>
+        </div>
+
+        <div class="detail-info" id="detailInfo"></div>
+        <div class="detail-collections" id="detailCollections"></div>
+
+        <div class="matte-section">
+          <span class="detail-sub">Matte</span>
+          <div class="matte-type-row" id="matteTypeRow"></div>
+          <div class="matte-color-row" id="matteColorRow"></div>
+        </div>
+
+        <div class="ai-meta-section" id="aiMetaSection"></div>
+
+        <button class="sg-linkbtn danger-link" onclick="deleteCurrent()">Remove from the Frame</button>
+      </div>
+
+      <form class="detail-edit" id="detailEdit" hidden onsubmit="saveDetailEdits(event)">
+        <span class="detail-sub">Edit details</span>
+        <label>Title
+          <textarea class="sg-input sg-serif detail-edit-title" id="editTitle" rows="2" maxlength="200" onkeydown="if (event.key === 'Enter') event.preventDefault()"></textarea>
+        </label>
+        <label>Artist
+          <input class="sg-input" id="editArtist" type="text" maxlength="200" autocomplete="off">
+        </label>
+        <div class="detail-edit-row">
+          <label class="detail-edit-year">Year
+            <input class="sg-input" id="editYear" type="text" maxlength="200" autocomplete="off">
+          </label>
+          <label class="detail-edit-medium">Medium
+            <input class="sg-input" id="editMedium" type="text" maxlength="200" autocomplete="off">
+          </label>
+        </div>
+        <label>Note
+          <textarea class="sg-input sg-serif" id="editNote" rows="5" maxlength="2000"></textarea>
+        </label>
+        <span class="detail-hint">Docent filled these in. Your edits are kept, and a later re-analysis will not overwrite them. Empty a field to go back to Docent’s version.</span>
+        <div class="detail-edit-actions">
+          <button type="submit" class="sg-solid" id="editSaveBtn">Save</button>
+          <button type="button" onclick="cancelEditDetails()">Cancel</button>
+        </div>
+      </form>
     </div>
-    <div class="matte-preview-box" id="mattePreviewBox">
-      <img id="detailThumb" src="" alt="" style="cursor:zoom-in" onclick="openLightbox()">
-    </div>
-    <div class="detail-info" id="detailInfo"></div>
-    <div class="detail-collections" id="detailCollections"></div>
-    <div class="ai-meta-section" id="aiMetaSection" style="display:none"></div>
-    <div class="matte-section">
-      <h4>Frame Style</h4>
-      <div class="matte-type-row" id="matteTypeRow"></div>
-      <div class="matte-color-row" id="matteColorRow"></div>
-    </div>
-    <div class="detail-actions">
-      <button class="primary" onclick="displayCurrent()" title="Show this artwork on your Frame TV">Display on Frame</button>
-      <button class="danger" onclick="deleteCurrent()" title="Delete this artwork from Frame">Delete</button>
-    </div>
-  </div>
+  </aside>
 
   <div class="thumb-progress" id="thumbProgress">
     <span class="thumb-progress-text" id="thumbProgressText">Loading thumbnails…</span>
@@ -2713,9 +2491,20 @@
     </div>
   </div>
 
-  <div class="lightbox" id="lightbox" onclick="closeLightbox()">
-    <button class="lightbox-close" onclick="closeLightbox()" title="Close fullscreen view" aria-label="Close">&times;</button>
-    <img id="lightboxImg" src="" alt="">
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Full screen" onclick="if (event.target === this) closeLightbox()">
+    <div class="lightbox-bar">
+      <span class="lightbox-toggle" role="group" aria-label="Show">
+        <button id="lbBare" aria-pressed="true" onclick="setLightboxMatte(false)">Picture</button>
+        <button id="lbFramed" aria-pressed="false" onclick="setLightboxMatte(true)">With its matte</button>
+      </span>
+      <span class="lightbox-nav">
+        <button onclick="navigateDetail(-1); openLightbox()" aria-label="Previous work"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <button onclick="navigateDetail(1); openLightbox()" aria-label="Next work"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
+        <button id="lbClose" onclick="closeLightbox()" aria-label="Close full screen"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      </span>
+    </div>
+    <div class="lightbox-matte" id="lightboxMatte"><img id="lightboxImg" src="" alt=""></div>
+    <span class="lightbox-cap" id="lightboxCap"></span>
   </div>
 
   <script src="/assets/js/smartcrop.js"></script>
@@ -4208,79 +3997,160 @@
 
     // --- Detail panel ---
 
-    function openDetail(id) {
-      detailItem = artItems.find(a => a.content_id === id);
-      if (!detailItem) return;
+    // --- Details drawer ---
 
-      renderDetailTitle(detailItem);
-      const thumbSrc = thumbCache[id] || document.getElementById('thumb-' + id)?.src || '/api/thumbnail/' + encodeURIComponent(id);
-      document.getElementById('detailThumb').src = thumbSrc;
-      document.getElementById('detailThumb').alt = getArtworkTitle(detailItem);
-      const meta = artworkMeta[id];
-      const driveBadge = meta?.source === 'google_drive' ? '<div class="drive-badge">Synced from Google Drive</div>' : '';
+    let detailEditing = false;
+    let _detailReturnFocus = null;
+    let _editPrefill = null;
+
+    function detailTitleTier(title) {
+      const n = title.length;
+      return n <= 14 ? 'd1' : n <= 34 ? 'd2' : n <= 70 ? 'd3' : 'd4';
+    }
+
+    function openDetail(id) {
+      const item = artItems.find(a => a.content_id === id);
+      if (!item) return;
+      const panel = document.getElementById('detailPanel');
+      if (!panel.classList.contains('active')) _detailReturnFocus = document.activeElement;
+      detailItem = item;
+      detailEditing = false;
+      renderDetail();
+      panel.scrollTop = 0;
+      panel.classList.add('active');
+      panel.setAttribute('aria-hidden', 'false');
+      document.getElementById('overlay').classList.add('active');
+      document.getElementById('detailCloseBtn').focus({ preventScroll: true });
+    }
+
+    function closeDetail() {
+      const panel = document.getElementById('detailPanel');
+      panel.classList.remove('active');
+      panel.setAttribute('aria-hidden', 'true');
+      document.getElementById('overlay').classList.remove('active');
+      detailItem = null;
+      detailEditing = false;
+      if (_detailReturnFocus && document.contains(_detailReturnFocus)) _detailReturnFocus.focus({ preventScroll: true });
+      _detailReturnFocus = null;
+    }
+
+    function renderDetail() {
+      if (!detailItem) return;
+      const id = detailItem.content_id;
+      const info = artInfo(id);
+      const meta = artworkMeta[id] || {};
+      const onFrame = id === currentId;
+      const panel = document.getElementById('detailPanel');
+
+      document.getElementById('detailLabel').textContent = onFrame ? 'Now on the Frame' : 'In your collection';
+      const title = document.getElementById('detailTitle');
+      title.textContent = info.title;
+      title.className = 'sg-head detail-title ' + detailTitleTier(info.title);
+
+      const img = document.getElementById('detailThumb');
+      img.onerror = () => { if (!img.src.includes('/api/thumbnail/')) img.src = thumbSrc(id); };
+      const large = '/api/preview/' + encodeURIComponent(id);
+      if (!img.src.endsWith(large)) img.src = large;
+      img.alt = info.title + (info.artist ? ' by ' + info.artist : '');
+
+      const show = document.getElementById('detailShowBtn');
+      show.textContent = onFrame ? 'On the Frame' : 'Show on the Frame';
+      show.classList.toggle('on', onFrame);
+      show.setAttribute('aria-disabled', onFrame ? 'true' : 'false');
+
+      document.getElementById('detailFavBtn').setAttribute('aria-pressed', info.favorite ? 'true' : 'false');
+      document.getElementById('detailFavLabel').textContent = info.favorite ? 'Favorited' : 'Favorite';
+
+      const artist = info.artist
+        ? `<a class="sg-a" href="${wikiUrl(info.artist)}" target="_blank" rel="noopener noreferrer">${esc(info.artist)}</a>`
+        : 'Artist unknown';
+      const lines = [info.medium, info.school ? normalizeSchool(info.school) : ''].filter(Boolean);
       document.getElementById('detailInfo').innerHTML = `
-        <div>ID: ${esc(id)}</div>
-        <div>Category: ${esc(detailItem.category_id || 'Unknown')}</div>
-        ${driveBadge}
-      `;
+        <span class="d-artist">${artist}</span>
+        <span class="sg-serif d-work"><em>${esc(info.title)}</em>${info.year ? ', ' + esc(info.year) : ''}</span>
+        ${lines.map(l => `<span class="d-muted">${esc(l)}</span>`).join('')}
+        ${info.vibes.length ? `<span class="d-muted">Mood: ${esc(info.vibes.join(', '))}</span>` : ''}
+        ${meta.source === 'google_drive' ? '<span class="d-muted">Synced from Google Drive</span>' : ''}
+        ${info.note ? `<p class="sg-serif d-note">${esc(info.note)}</p>` : ''}
+        <button class="sg-linkbtn" onclick="startEditDetails()"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4"/></svg>Edit details</button>`;
 
       renderDetailCollections(id);
       renderAiMeta(id);
       initMatteSelector(detailItem.matte_id);
+      document.getElementById('detailView').hidden = detailEditing;
+      document.getElementById('detailEdit').hidden = !detailEditing;
 
-      document.getElementById('detailPanel').classList.add('active');
-      document.getElementById('overlay').classList.add('active');
+      pigmentFor(id).then(p => {
+        if (detailItem?.content_id !== id) return;
+        panel.style.setProperty('--detail-pop', p.pop);
+        panel.style.setProperty('--detail-ink', p.ink);
+      });
     }
 
-    function closeDetail() {
-      document.getElementById('detailPanel').classList.remove('active');
-      document.getElementById('overlay').classList.remove('active');
-      detailItem = null;
-    }
-
-    function renderDetailTitle(item) {
-      const title = getArtworkTitle(item);
-      document.getElementById('detailTitle').textContent = title;
-      document.getElementById('detailTitleWrap').style.display = '';
-      document.getElementById('detailTitleEdit').style.display = 'none';
-    }
-
-    function startRename() {
+    function startEditDetails() {
       if (!detailItem) return;
-      document.getElementById('detailTitleInput').value = getArtworkTitle(detailItem);
-      document.getElementById('detailTitleWrap').style.display = 'none';
-      document.getElementById('detailTitleEdit').style.display = 'flex';
-      document.getElementById('detailTitleInput').focus();
-      document.getElementById('detailTitleInput').select();
+      const info = artInfo(detailItem.content_id);
+      _editPrefill = { title: info.title, artist: info.artist, year: info.year, medium: info.medium, description: info.note };
+      document.getElementById('editTitle').value = info.title;
+      document.getElementById('editArtist').value = info.artist;
+      document.getElementById('editYear').value = info.year;
+      document.getElementById('editMedium').value = info.medium;
+      document.getElementById('editNote').value = info.note;
+      detailEditing = true;
+      document.getElementById('detailView').hidden = true;
+      document.getElementById('detailEdit').hidden = false;
+      document.getElementById('editTitle').focus();
     }
 
-    function cancelRename() {
-      document.getElementById('detailTitleWrap').style.display = '';
-      document.getElementById('detailTitleEdit').style.display = 'none';
+    function cancelEditDetails() {
+      detailEditing = false;
+      document.getElementById('detailView').hidden = false;
+      document.getElementById('detailEdit').hidden = true;
     }
 
-    function onRenameKeydown(e) {
-      if (e.key === 'Enter') saveRename();
-      if (e.key === 'Escape') cancelRename();
-    }
-
-    async function saveRename() {
+    // Only what the person changed becomes an override. A field left as it was
+    // keeps whatever override it already had (or none), so an untouched field
+    // never pins Docent's own answer in place.
+    async function saveDetailEdits(e) {
+      e.preventDefault();
       if (!detailItem) return;
-      const newTitle = document.getElementById('detailTitleInput').value.trim();
-      if (!newTitle) { toast('Title cannot be empty', 'error'); return; }
-      if (newTitle.length > 200) { toast('Title must be 200 characters or fewer', 'error'); return; }
+      const id = detailItem.content_id;
+      const prior = artworkMeta[id]?.user_meta || {};
+      const fields = { title: 'editTitle', artist: 'editArtist', year: 'editYear', medium: 'editMedium', description: 'editNote' };
+      const user_meta = {};
+      for (const [key, el] of Object.entries(fields)) {
+        let v = document.getElementById(el).value;
+        v = key === 'description' ? v.trim() : v.replace(/\s+/g, ' ').trim();
+        user_meta[key] = v === (_editPrefill?.[key] || '') ? (prior[key] || '') : v;
+      }
+      const btn = document.getElementById('editSaveBtn');
+      btn.disabled = true;
       try {
-        await api(`/artwork-meta/${detailItem.content_id}`, {
-          method: 'PUT',
-          body: { title: newTitle },
-        });
-        artworkMeta[detailItem.content_id] = artworkMeta[detailItem.content_id] || {};
-        artworkMeta[detailItem.content_id].title = newTitle;
-        renderDetailTitle(detailItem);
+        const r = await api(`/artwork-meta/${encodeURIComponent(id)}`, { method: 'PUT', body: { user_meta } });
+        artworkMeta[id] = r.meta;
+        detailEditing = false;
+        renderDetail();
         renderGrid();
-        toast('Title updated', 'success');
-      } catch (e) {
-        toast('Failed: ' + e.message, 'error');
+        if (heroCurrentSlideId === id || heroSuggestions.some(s => s.id === id)) { renderHeroRail(); paintHero(); }
+        toast('Details saved', 'success');
+      } catch (err) {
+        toast('Could not save those details. ' + _extractError(err), 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function toggleFavorite() {
+      if (!detailItem) return;
+      const id = detailItem.content_id;
+      const next = !artworkMeta[id]?.favorite;
+      try {
+        const r = await api(`/artwork-meta/${encodeURIComponent(id)}`, { method: 'PUT', body: { favorite: next } });
+        artworkMeta[id] = r.meta;
+        if (detailItem?.content_id === id) renderDetail();
+        renderGrid();
+      } catch (err) {
+        toast('Could not save that. ' + _extractError(err), 'error');
       }
     }
 
@@ -4291,8 +4161,8 @@
         container.innerHTML = '';
         return;
       }
-      container.innerHTML = memberOf.map(c =>
-        `<span class="collection-badge">${esc(c.name)}<span class="remove-badge" onclick="removeFromCollectionDetail('${esc(c.id)}', '${esc(contentId)}')">&times;</span></span>`
+      container.innerHTML = '<span class="detail-sub">In collections</span>' + memberOf.map(c =>
+        `<span class="collection-badge">${esc(c.name)}<button class="remove-badge" aria-label="Take it out of ${esc(c.name)}" onclick="removeFromCollectionDetail('${esc(c.id)}', '${esc(contentId)}')">&times;</button></span>`
       ).join('');
     }
 
@@ -4325,7 +4195,7 @@
       const row = document.getElementById('matteTypeRow');
       const types = Object.entries(MATTE_TYPES);
       row.innerHTML = types.map(([id, t]) =>
-        `<button class="matte-type-btn ${id === selectedMatteType ? 'active' : ''}" onclick="selectMatteType('${id}')" title="${t.label} frame style">${t.label}</button>`
+        `<button class="matte-type-btn ${id === selectedMatteType ? 'active' : ''}" aria-pressed="${id === selectedMatteType}" onclick="selectMatteType('${id}')">${t.label}</button>`
       ).join('');
     }
 
@@ -4336,26 +4206,25 @@
         return;
       }
       row.innerHTML = Object.entries(MATTE_COLORS).map(([id, c]) =>
-        `<div class="color-swatch ${id === selectedMatteColor ? 'active' : ''}" style="background:${c.bg}" onclick="selectMatteColor('${id}')" title="${c.label}">
-          <span class="swatch-label">${c.label}</span>
-        </div>`
+        `<button class="color-swatch ${id === selectedMatteColor ? 'active' : ''}" style="background:${c.bg}" aria-pressed="${id === selectedMatteColor}" aria-label="${c.label}" title="${c.label}" onclick="selectMatteColor('${id}')"></button>`
       ).join('');
+    }
+
+    // The matte is drawn as padding around the picture. MATTE_TYPES gives each
+    // style's width for a picture about 300px wide, so it scales with the box.
+    function mattePaint(el, width) {
+      const type = MATTE_TYPES[selectedMatteType] || MATTE_TYPES.none;
+      const color = MATTE_COLORS[selectedMatteColor] || MATTE_COLORS.polar;
+      const none = selectedMatteType === 'none';
+      el.style.setProperty('--matte-pad', none ? '0px' : Math.round(type.padding * width / 300) + 'px');
+      el.style.setProperty('--matte-bg', none ? 'transparent' : color.bg);
+      el.style.setProperty('--matte-inner', none ? 'none'
+        : type.shadow ? '0 0 0 1px rgba(0,0,0,.18), 0 4px 14px rgba(0,0,0,.38)' : `0 0 0 1px ${color.border || 'rgba(0,0,0,.2)'}`);
     }
 
     function updateMattePreview() {
       const box = document.getElementById('mattePreviewBox');
-      const type = MATTE_TYPES[selectedMatteType] || MATTE_TYPES.none;
-      const color = MATTE_COLORS[selectedMatteColor] || MATTE_COLORS.polar;
-
-      if (selectedMatteType === 'none') {
-        box.style.padding = '0';
-        box.style.background = 'transparent';
-        box.style.boxShadow = 'none';
-      } else {
-        box.style.padding = type.padding + 'px';
-        box.style.background = color.bg;
-        box.style.boxShadow = type.shadow ? `inset 0 0 ${type.padding}px rgba(0,0,0,0.25)` : `inset 0 0 1px ${color.border}`;
-      }
+      mattePaint(box, box.clientWidth || 496);
     }
 
     function selectMatteType(type) {
@@ -4405,7 +4274,7 @@
     function populateUploadMatteSelect() {
       const typeRow = document.getElementById('uploadMatteTypeRow');
       typeRow.innerHTML = Object.entries(MATTE_TYPES).map(([id, t]) =>
-        `<button class="matte-type-btn ${id === uploadMatteType ? 'active' : ''}" onclick="selectUploadMatteType('${id}')" title="${t.label} frame style">${t.label}</button>`
+        `<button class="matte-type-btn ${id === uploadMatteType ? 'active' : ''}" aria-pressed="${id === uploadMatteType}" onclick="selectUploadMatteType('${id}')">${t.label}</button>`
       ).join('');
 
       const colorRow = document.getElementById('uploadMatteColorRow');
@@ -4413,9 +4282,7 @@
         colorRow.innerHTML = '';
       } else {
         colorRow.innerHTML = Object.entries(MATTE_COLORS).map(([id, c]) =>
-          `<div class="color-swatch ${id === uploadMatteColor ? 'active' : ''}" style="background:${c.bg}" onclick="selectUploadMatteColor('${id}')" title="${c.label}">
-            <span class="swatch-label">${c.label}</span>
-          </div>`
+          `<button class="color-swatch ${id === uploadMatteColor ? 'active' : ''}" style="background:${c.bg}" aria-pressed="${id === uploadMatteColor}" aria-label="${c.label}" title="${c.label}" onclick="selectUploadMatteColor('${id}')"></button>`
         ).join('');
       }
       syncUploadMatteValue();
@@ -4434,16 +4301,18 @@
     // --- Actions ---
 
     async function displayCurrent() {
-      if (!detailItem) return;
+      if (!detailItem || detailItem.content_id === currentId) return;
+      const id = detailItem.content_id;
       try {
-        showLoading('Setting display...');
-        await api('/select', { method: 'POST', body: { content_id: detailItem.content_id } });
-        currentId = detailItem.content_id;
+        showLoading('Sending it to the Frame…');
+        await api('/select', { method: 'POST', body: { content_id: id } });
+        currentId = id;
         renderGrid();
         renderHero();
-        toast('Now displaying', 'success');
+        if (detailItem?.content_id === id) renderDetail();
+        toast('Now showing: ' + artInfo(id).title, 'success');
       } catch (e) {
-        toast('Failed: ' + e.message, 'error');
+        toast('The Frame did not take it. ' + _extractError(e), 'error');
       } finally {
         hideLoading();
       }
@@ -5737,7 +5606,17 @@
       }
     }
 
-    // --- AI metadata display ---
+    // --- What Docent looked up ---
+
+    // "claude-sonnet-4-20250514" reads as "Claude Sonnet 4"; "gpt-4o" as "GPT-4o".
+    function modelName(m) {
+      m = String(m).replace(/-\d{8}$/, '');
+      if (/^gpt/i.test(m)) return m.replace(/^gpt/i, 'GPT');
+      const parts = m.split('-');
+      const words = parts.filter(p => !/^\d+$/.test(p)).map(p => p.charAt(0).toUpperCase() + p.slice(1));
+      const nums = parts.filter(p => /^\d+$/.test(p));
+      return words.join(' ') + (nums.length ? ' ' + nums.join('.') : '');
+    }
 
     function renderAiMeta(contentId) {
       const section = document.getElementById('aiMetaSection');
@@ -5745,74 +5624,53 @@
       const ai = meta?.ai_meta;
 
       if (meta?.ai_failed) {
-        section.style.display = 'block';
         section.innerHTML = `
-          <h4>AI Analysis</h4>
-          <p style="color:var(--danger);font-size:13px">Analysis failed: ${meta.ai_error || 'Unknown error'}</p>
-          <button class="ai-analyze-btn" onclick="analyzeCurrentArtwork()" title="Retry AI analysis">Retry Analysis</button>
-        `;
+          <span class="ai-line warn">Docent could not look this one up: ${esc(meta.ai_error || 'no reason given')}</span>
+          <button class="ai-analyze-btn" onclick="analyzeCurrentArtwork()">Try again</button>`;
         return;
       }
-
       if (!ai) {
-        section.style.display = 'block';
         section.innerHTML = `
-          <h4>AI Analysis</h4>
-          <button class="ai-analyze-btn" onclick="analyzeCurrentArtwork()" title="Identify and analyze this artwork with AI">Analyze with AI</button>
-        `;
+          <span class="ai-line">Docent has not looked this one up yet.</span>
+          <button class="ai-analyze-btn" onclick="analyzeCurrentArtwork()">Look it up</button>`;
         return;
       }
 
-      const vibes = (ai.vibes || []).map(v => `<span class="vibe-pill">${v}</span>`).join('');
-      const provenance = [];
-      if (ai.vision_identified) provenance.push('ID: Google Vision');
+      const by = [];
+      if (ai.model) by.push(esc(modelName(ai.model)));
+      if (ai.vision_identified) by.push('Google Vision');
+      let line = by.length ? 'Looked up by ' + by.join(' and ') : 'Looked up by Docent';
+      if (ai.confidence) line += `, ${esc(String(ai.confidence).toLowerCase())} confidence`;
+      let vision = '';
       if (ai.vision_error) {
-        const tip = ai.vision_error === 'api_disabled'
-          ? 'Vision API not enabled — <a href="#" onclick="openSettings();return false">fix in Settings</a>'
-          : 'Vision unavailable — <a href="#" onclick="openSettings();return false">check Settings</a>';
-        provenance.push(`<span style="color:var(--danger)">${tip}</span>`);
+        vision = ai.vision_error === 'api_disabled'
+          ? '<span class="ai-line warn">Google Vision is turned off for your key. <a href="#" onclick="openSettings();return false">Fix it in Settings</a></span>'
+          : '<span class="ai-line warn">Google Vision did not answer. <a href="#" onclick="openSettings();return false">Check Settings</a></span>';
       }
-      if (ai.provider && ai.model) {
-        const shortModel = ai.model.replace('claude-', '').replace('gpt-', 'GPT-');
-        provenance.push(`Analysis: ${shortModel}`);
-      }
-      const provenanceLine = provenance.length
-        ? `<div class="ai-provenance">${provenance.join(' &middot; ')}</div>` : '';
-      section.style.display = 'block';
       section.innerHTML = `
-        <h4>AI Analysis</h4>
-        <div class="ai-meta-row"><span class="label">Title</span><span class="value">${wikiAnchor(ai.title, 'search')}</span></div>
-        <div class="ai-meta-row"><span class="label">Artist</span><span class="value">${wikiAnchor(ai.artist, 'direct')}</span></div>
-        <div class="ai-meta-row"><span class="label">Year</span><span class="value">${wikiAnchor(ai.year, 'year')}</span></div>
-        <div class="ai-meta-row"><span class="label">Medium</span><span class="value">${wikiAnchor(ai.medium, 'search')}</span></div>
-        <div class="ai-meta-row"><span class="label">School</span><span class="value">${wikiAnchor(ai.school, 'direct')}</span></div>
-        ${ai.confidence ? `<div class="ai-meta-row"><span class="label">Confidence</span><span class="value">${ai.confidence}</span></div>` : ''}
-        ${vibes ? `<div class="ai-vibes">${vibes}</div>` : ''}
-        ${ai.description ? `<div class="ai-description">${ai.description}</div>` : ''}
-        <button class="ai-analyze-btn" onclick="analyzeCurrentArtwork()" title="Run AI analysis again">Re-analyze</button>
-        ${provenanceLine}
-      `;
+        <span class="ai-line">${line}.</span>
+        <button class="ai-analyze-btn" onclick="analyzeCurrentArtwork()">Look it up again</button>
+        ${vision}`;
     }
 
     async function analyzeCurrentArtwork() {
       if (!detailItem) return;
-      const section = document.getElementById('aiMetaSection');
-      const btn = section.querySelector('.ai-analyze-btn');
-      if (btn) { btn.disabled = true; btn.textContent = 'Analyzing...'; }
+      const id = detailItem.content_id;
+      const btn = document.querySelector('#aiMetaSection .ai-analyze-btn');
+      if (btn) { btn.disabled = true; btn.textContent = 'Looking it up…'; }
       try {
-        const result = await api(`/ai/analyze/${detailItem.content_id}`, { method: 'POST', timeout: 120000 });
-        artworkMeta[detailItem.content_id] = artworkMeta[detailItem.content_id] || {};
-        artworkMeta[detailItem.content_id].ai_meta = result.ai_meta;
-        if (result.title) {
-          artworkMeta[detailItem.content_id].title = result.title;
-          renderDetailTitle(detailItem);
-          renderGrid();
-        }
-        renderAiMeta(detailItem.content_id);
-        toast('AI analysis complete', 'success');
+        const result = await api(`/ai/analyze/${encodeURIComponent(id)}`, { method: 'POST', timeout: 120000 });
+        const m = artworkMeta[id] = artworkMeta[id] || {};
+        m.ai_meta = result.ai_meta;
+        delete m.ai_failed;
+        delete m.ai_error;
+        if (result.title && !m.user_meta?.title) m.title = result.title;
+        if (detailItem?.content_id === id) renderDetail();
+        renderGrid();
+        toast('Docent looked it up', 'success');
       } catch (e) {
-        toast('Analysis failed: ' + e.message, 'error');
-        if (btn) { btn.disabled = false; btn.textContent = 'Analyze with AI'; }
+        toast('Docent could not look it up. ' + _extractError(e), 'error');
+        if (btn && document.contains(btn)) { btn.disabled = false; btn.textContent = 'Try again'; }
       }
     }
 
@@ -6124,20 +5982,58 @@
       atmosphereLatLng = null;
     }
 
-    // --- Lightbox ---
+    // --- Full screen ---
+
+    let lightboxFramed = false;
 
     function openLightbox() {
       if (!detailItem) return;
-      const src = thumbCache[detailItem.content_id] || document.getElementById('detailThumb').src;
-      if (!src) return;
-      document.getElementById('lightboxImg').src = src;
-      document.getElementById('lightboxImg').alt = getArtworkTitle(detailItem);
-      document.getElementById('lightbox').classList.add('active');
+      const id = detailItem.content_id;
+      const info = artInfo(id);
+      const img = document.getElementById('lightboxImg');
+      img.onerror = () => { if (!img.src.includes('/api/thumbnail/')) img.src = thumbSrc(id); };
+      img.src = '/api/preview/' + encodeURIComponent(id);
+      img.alt = info.title + (info.artist ? ' by ' + info.artist : '');
+      document.getElementById('lightboxCap').innerHTML =
+        `<em>${esc(info.title)}</em>${[info.artist, info.year].filter(Boolean).map(s => ', ' + esc(s)).join('')}`;
+      const lb = document.getElementById('lightbox');
+      if (!lb.classList.contains('active')) {
+        lb.classList.add('active');
+        document.getElementById('lbClose').focus({ preventScroll: true });
+      }
+      paintLightboxMatte();
+    }
+
+    function paintLightboxMatte() {
+      const none = selectedMatteType === 'none';
+      const framed = lightboxFramed && !none;
+      const box = document.getElementById('lightboxMatte');
+      const w = box.getBoundingClientRect().width || window.innerWidth;
+      if (framed) mattePaint(box, w);
+      box.style.padding = framed ? 'var(--matte-pad)' : '0';
+      box.style.backgroundColor = framed ? 'var(--matte-bg)' : '';
+      document.getElementById('lightboxImg').style.boxShadow = framed ? 'var(--matte-inner)' : '';
+      document.getElementById('lbBare').setAttribute('aria-pressed', framed ? 'false' : 'true');
+      const fb = document.getElementById('lbFramed');
+      fb.setAttribute('aria-pressed', framed ? 'true' : 'false');
+      fb.disabled = none;
+      fb.title = none ? 'This work has no matte' : '';
+    }
+
+    function setLightboxMatte(on) {
+      lightboxFramed = on;
+      paintLightboxMatte();
     }
 
     function closeLightbox() {
       document.getElementById('lightbox').classList.remove('active');
+      if (detailItem) document.getElementById('mattePreviewBox').focus({ preventScroll: true });
     }
+
+    window.addEventListener('resize', () => {
+      if (document.getElementById('lightbox').classList.contains('active')) paintLightboxMatte();
+      if (detailItem) updateMattePreview();
+    });
 
     // --- Detail navigation ---
 
@@ -6155,6 +6051,7 @@
           items = items.filter(a => colIds.has(a.content_id));
         }
       }
+      if (favOnly) items = items.filter(a => artworkMeta[a.content_id]?.favorite);
       return items;
     }
 
@@ -6179,7 +6076,7 @@
       const settingsOpen = document.getElementById('settingsModal').classList.contains('active');
       const syncOpen = document.getElementById('syncModal').classList.contains('active');
       const detailOpen = document.getElementById('detailPanel').classList.contains('active');
-      const uploadDrawerOpen = document.getElementById('uploadDrawer').classList.contains('open');
+      const uploadDrawerOpen = document.getElementById('uploadStripe').classList.contains('open');
 
       if (e.key === 'Escape') {
         if (lightboxOpen) { closeLightbox(); return; }
