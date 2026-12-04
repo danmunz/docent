@@ -72,6 +72,12 @@ class TestConfigPut:
         config = server._load_ai_config()
         assert config["openai"]["api_key"] == "sk-new-openai-key"
 
+    async def test_empty_model_keeps_saved_model(self, client, seed_ai_config):
+        """Settings sends "" when its dropdown lacks the saved model."""
+        seed_ai_config(claude={"model": "claude-sonnet-4-6"})
+        await client.put("/api/ai/config", json={"claude": {"model": ""}})
+        assert server._load_ai_config()["claude"]["model"] == "claude-sonnet-4-6"
+
 
 class TestVisionTest:
     async def test_no_key_returns_no_key(self, client, seed_ai_config):
@@ -522,7 +528,7 @@ class TestUsage:
         resp = await client.get("/api/ai/usage")
         assert resp.status_code == 200
         data = resp.json()
-        assert data["estimated_cost_usd"] == 18.0
+        assert data["estimated_cost_usd"] == 12.0  # Sonnet 5: 1M * $2 + 1M * $10
         assert data["calls"] == 10
 
 

@@ -183,13 +183,13 @@ EOF
         # Determine provider and model
         if [[ "$AI_PROVIDER" == "claude" ]]; then
             PROVIDER_JSON="claude"
-            MODEL="claude-sonnet-4-20250514"
+            MODEL="claude-sonnet-5"
         elif [[ "$AI_PROVIDER" == "openai" ]]; then
             PROVIDER_JSON="openai"
             MODEL="gpt-4.1"
         else
             PROVIDER_JSON="claude"
-            MODEL="claude-sonnet-4-20250514"
+            MODEL="claude-sonnet-5"
         fi
 
         USE_VISION="false"
@@ -205,7 +205,7 @@ config = {
     'auto_analyze': True,
     'claude': {
         'api_key': ai_key if provider == 'claude' else '',
-        'model': 'claude-sonnet-4-20250514'
+        'model': 'claude-sonnet-5'
     },
     'opus_fallback': False,
     'use_google_vision': bool(gv_key),
