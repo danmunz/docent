@@ -282,9 +282,13 @@ def _validate_name(name: str, field: str = "name") -> str:
     return name
 
 
-Image.MAX_IMAGE_PIXELS = 50_000_000  # ~50MP; guards against decompression bombs
-
-_ALLOWED_IMAGE_FORMATS = {"JPEG", "PNG", "WEBP"}
+# Decompression bombs are caught by Pillow's own MAX_IMAGE_PIXELS guard (default
+# ~179MP raises), which is left at its default: high-resolution museum scans
+# routinely exceed 100MP and must still upload.
+#
+# MPO is a JPEG carrying extra frames (camera/iPhone HDR and depth photos);
+# Pillow reports it as "MPO", not "JPEG", so it must be allowed explicitly.
+_ALLOWED_IMAGE_FORMATS = {"JPEG", "MPO", "PNG", "WEBP", "BMP"}
 
 
 class _UnsupportedImageError(ValueError):

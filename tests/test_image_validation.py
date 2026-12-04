@@ -19,14 +19,30 @@ def _image_bytes(fmt: str = "PNG", size: tuple[int, int] = (32, 32)) -> bytes:
 
 
 class TestOpenValidatedImage:
-    @pytest.mark.parametrize("fmt", ["PNG", "JPEG", "WEBP"])
+    @pytest.mark.parametrize("fmt", ["PNG", "JPEG", "WEBP", "BMP"])
     def test_accepts_allowed_formats(self, fmt):
         img = server._open_validated_image(_image_bytes(fmt=fmt))
         assert img.format == fmt
 
-    def test_rejects_bmp(self):
+    def test_accepts_mpo_jpeg(self):
+        """Multi-frame JPEGs (iPhone HDR/depth, many cameras) open as MPO."""
+        buf = io.BytesIO()
+        frames = [Image.new("RGB", (32, 32), c) for c in ((1, 2, 3), (4, 5, 6))]
+        frames[0].save(buf, format="MPO", save_all=True, append_images=frames[1:])
+        img = server._open_validated_image(buf.getvalue())
+        assert img.format == "MPO"
+
+    def test_keeps_pillow_default_pixel_limit(self):
+        """Large museum scans (>100MP) must not be rejected by a lowered cap.
+
+        Pillow's default is ~89.5MP and it raises DecompressionBombError only
+        above twice that (~179MP).
+        """
+        assert server.Image.MAX_IMAGE_PIXELS >= 89_000_000
+
+    def test_rejects_unsupported_format(self):
         with pytest.raises(server._UnsupportedImageError):
-            server._open_validated_image(_image_bytes(fmt="BMP"))
+            server._open_validated_image(_image_bytes(fmt="GIF"))
 
     def test_rejects_garbage_bytes(self):
         with pytest.raises(server._UnsupportedImageError):

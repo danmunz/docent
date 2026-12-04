@@ -52,10 +52,10 @@ class TestUpload:
         assert not mock_tv.upload.called
 
     async def test_upload_rejects_unsupported_format(self, client, mock_tv):
-        """BMP is bomb-prone and not in the allowlist — rejected with 400."""
+        """GIF is not in the allowlist — rejected with 400."""
         resp = await client.post(
             "/api/upload",
-            files={"file": ("art.bmp", _image_bytes(fmt="BMP"), "image/bmp")},
+            files={"file": ("art.gif", _image_bytes(fmt="GIF"), "image/gif")},
             data={"matte": "none"},
         )
 
