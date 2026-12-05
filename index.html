@@ -535,7 +535,7 @@
   .sg-wait p { font-weight: 600; font-size: 19px; }
 
   .selection-bar {
-    position: sticky; bottom: 16px; z-index: 40; align-self: center; max-width: 100%;
+    position: sticky; bottom: 16px; z-index: 55; align-self: center; max-width: 100%;
     display: none; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 8px;
     padding: 8px 10px 8px 20px; background: rgba(28, 26, 23, .88); color: var(--sg-ground); border-radius: 32px;
     backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
@@ -548,7 +548,12 @@
   .selection-bar .sg-light-btn { background: var(--sg-ground); color: var(--sg-ink); }
   .selection-bar .sg-light-btn:hover { background: var(--sg-ground); filter: brightness(.94); }
   .collection-dropdown { position: relative; }
-  .collection-dropdown-menu { bottom: calc(100% + 8px); top: auto; left: 0; color: var(--sg-ink); }
+  /* The bar stacks above the sticky jump nav (z 50) and the menu stops short of
+     it, so every collection stays clickable however many there are (#98). */
+  .collection-dropdown-menu {
+    bottom: calc(100% + 8px); top: auto; left: 0; color: var(--sg-ink);
+    max-height: min(60vh, calc(100vh - var(--group-sticky-top, 140px) - 110px));
+  }
   .collection-dropdown-menu button { color: var(--sg-ink); }
 
   .app-footer {
