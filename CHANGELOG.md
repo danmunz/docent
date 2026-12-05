@@ -68,15 +68,25 @@ comes along as it is: there is no migration step, and you can go back to
 - `/health`, the API description and the package all report the same
   version.
 - Google Vision no longer puts a work's title in the artist field when its
-  best guess is a generic word like "artwork". Thanks to
+  best guess is a generic word like "artwork", and a vague guess such as
+  "style" no longer becomes the title. Thanks to
   [@Nitrowolf](https://github.com/Nitrowolf) for spotting it (#103).
+- Sending art after the TV has been idle no longer fails: each upload starts
+  on a fresh connection, since older Frames drop an idle one within seconds.
+  When an upload does fail, the message says whether the TV refused the
+  picture or couldn't be reached.
+- After an upgrade the browser loads the new page instead of a cached old
+  one.
+- Atmosphere cards name the artist once, under the title, instead of twice.
+- Group names from the analysis (medium, movement, mood) are escaped in the
+  jump bar and section headers.
 
 ### Under the hood
 
 - One helper masks API keys wherever they are shown (#26).
 - Runtime files (backups, caches, history) stay out of git and out of the
   Docker image.
-- 216 tests, including ones that load a v1.5 data folder and check that v2
+- 225 tests, including ones that load a v1.5 data folder and check that v2
   reads it unchanged and only ever adds to it.
 
 ### Upgrading from 1.5
