@@ -662,7 +662,9 @@ async def log_requests(request: Request, call_next):
 
 @app.get("/")
 async def index():
-    return FileResponse(Path(__file__).parent / "index.html")
+    # The browser checks back on every load, so it can't keep showing an old
+    # page after an upgrade. (It's one local file of about 300 KB.)
+    return FileResponse(Path(__file__).parent / "index.html", headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/health")

@@ -918,3 +918,12 @@ class TestUserMeta:
         assert saved["title"] == "Mine"
         assert saved["user_meta"] == {"title": "Mine"}
         assert saved["ai_meta"]["title"] == "The Starry Night"
+
+
+async def test_page_is_revalidated_on_every_load(client):
+    """After an upgrade the browser must fetch the new page, not a cached one."""
+    resp = await client.get("/")
+    assert resp.status_code == 200
+    assert resp.headers["cache-control"] == "no-cache"
+    assert "<html" in resp.text.lower()
+
