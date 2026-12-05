@@ -143,3 +143,33 @@ def test_collection_menu_stacks_above_group_nav():
         return int(re.search(r"z-index:\s*(\d+)", block).group(1))
 
     assert z_index(".selection-bar") > z_index(".group-nav")
+
+
+class TestV2Completion:
+    """Backlog items finished for v2."""
+
+    def test_storage_goes_through_safe_helpers(self, js_source):
+        # #32: only the three helpers touch localStorage directly.
+        direct = re.findall(r"localStorage\.(?:getItem|setItem|removeItem)\(", js_source)
+        assert len(direct) == 3
+
+    def test_skip_link_reaches_the_collection(self, html_source):
+        # #29
+        assert '<a class="sg-skip" href="#collection">' in html_source
+        assert 'id="collection" tabindex="-1"' in html_source
+
+    def test_manifest_is_linked_and_valid(self, html_source):
+        # #33
+        import json
+
+        assert '<link rel="manifest" href="/assets/manifest.json">' in html_source
+        assert '<meta name="theme-color"' in html_source
+        manifest = json.loads((INDEX_HTML.parent / "assets" / "manifest.json").read_text())
+        assert manifest["start_url"] == "/" and manifest["scope"] == "/"
+        for icon in manifest["icons"]:
+            assert (INDEX_HTML.parent / icon["src"].lstrip("/")).exists()
+
+    def test_arrow_keys_move_between_tiles(self, js_source):
+        # #30
+        assert "moveCardFocus(e.target, e.key)" in js_source
+        assert "function moveCardFocus(" in js_source

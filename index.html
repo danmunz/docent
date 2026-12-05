@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Docent — Send art to your Samsung Frame TV with one click</title>
 <meta name="description" content="Drop any image into Docent and press one button to display it on your Samsung Frame TV. No Samsung app, no USB drive. Manage your gallery from a museum-quality web interface.">
+<meta name="theme-color" content="#FAFAF8">
+<link rel="manifest" href="/assets/manifest.json">
 <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon/favicon-32x32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="/assets/favicon/favicon-16x16.png">
 <link rel="apple-touch-icon" sizes="180x180" href="/assets/favicon/apple-touch-icon.png">
@@ -211,6 +213,15 @@
   #btnArtMode[aria-checked="true"] .sg-track { background: var(--sg-verdi-mid); }
   #btnArtMode[aria-checked="true"] .sg-track::after { transform: translateX(20px); }
   .sg-narrow { display: none !important; }
+
+  /* Skip link: out of sight until a keyboard user tabs onto it (#29). */
+  .sg-skip {
+    position: fixed; left: 12px; top: 12px; z-index: 900; padding: 10px 18px;
+    background: var(--sg-ink); color: var(--sg-ground); font-weight: 700; font-size: 18px;
+    border-radius: 24px; transform: translateY(-200%); transition: transform .15s;
+  }
+  .sg-skip:focus { transform: none; }
+  .collection:focus { outline: none; }
 
   /* Small pop-up menus (header menu on phones, collection picker) */
   .sg-menuwrap { position: relative; }
@@ -1067,6 +1078,7 @@
 </style>
 </head>
 <body>
+  <a class="sg-skip" href="#collection">Skip to your collection</a>
   <header>
     <div class="header-in">
       <div class="logo-lockup">
@@ -1204,7 +1216,7 @@
     </div>
   </div>
 
-  <section class="collection" aria-labelledby="collectionTitle">
+  <section class="collection" id="collection" tabindex="-1" aria-labelledby="collectionTitle">
     <div class="collection-head">
       <h2 class="sg-head collection-title" id="collectionTitle"><span id="collectionName">collection</span> <span class="sg-light" id="collectionCount"></span></h2>
       <div class="toolbar" id="toolbar">
@@ -1643,7 +1655,13 @@
     let atmosphereExcluded = [];
     let atmosphereLatLng = null;
     let currentSort = 'none';
-    let favOnly = localStorage.getItem('favOnly') === '1';
+    // localStorage throws in some private windows and when storage is turned
+    // off. Remembered choices are a nicety, so fall back to the default (#32).
+    function storeGet(key) { try { return localStorage.getItem(key); } catch { return null; } }
+    function storeSet(key, value) { try { localStorage.setItem(key, value); } catch { /* not remembered */ } }
+    function storeForget(key) { try { localStorage.removeItem(key); } catch { /* nothing to forget */ } }
+
+    let favOnly = storeGet('favOnly') === '1';
 
     const MATTE_COLORS = {
       polar:    { bg: '#f5f0eb', border: '#e0d8ce', label: 'Polar' },
@@ -1822,7 +1840,7 @@
       thumbSizeIdx = Math.max(0, Math.min(THUMB_SIZES.length - 1, parseInt(idx) || 0));
       document.documentElement.style.setProperty('--thumb-size', THUMB_SIZES[thumbSizeIdx] + 'px');
       document.getElementById('sizeKnob').style.transform = `translateX(${thumbSizeIdx * 23}px)`;
-      localStorage.setItem('thumbSize', thumbSizeIdx);
+      storeSet('thumbSize', thumbSizeIdx);
     }
     function zoomIn() { setZoom(thumbSizeIdx + 1); }
     function zoomOut() { setZoom(thumbSizeIdx - 1); }
@@ -1832,7 +1850,7 @@
     function setSort(value) {
       currentSort = value;
       document.getElementById('sortSelect').value = value;
-      localStorage.setItem('artSort', value);
+      storeSet('artSort', value);
       updateSortControl();
       renderGrid();
     }
@@ -2114,9 +2132,9 @@
       loadMattes();
       loadCollections();
 
-      const savedSize = localStorage.getItem('thumbSize');
+      const savedSize = storeGet('thumbSize');
       setZoom(savedSize === null ? 1 : savedSize);
-      const savedSort = localStorage.getItem('artSort');
+      const savedSort = storeGet('artSort');
       if (savedSort) { currentSort = savedSort; document.getElementById('sortSelect').value = savedSort; }
       document.getElementById('btnFavOnly').setAttribute('aria-pressed', favOnly ? 'true' : 'false');
       syncStickyOffsets();
@@ -2883,7 +2901,7 @@
       syncStickyOffsets();
     }
 
-    // Header compacts on scroll and the jump nav toggles visibility, so the
+    // The header's height follows the window width and the jump nav toggles, so the
     // section headers' sticky offset can't be a CSS constant — recompute it and
     // publish as a CSS var the sticky group headers read.
     function syncStickyOffsets() {
@@ -3178,7 +3196,7 @@
 
     function toggleFavOnly() {
       favOnly = !favOnly;
-      localStorage.setItem('favOnly', favOnly ? '1' : '0');
+      storeSet('favOnly', favOnly ? '1' : '0');
       document.getElementById('btnFavOnly').setAttribute('aria-pressed', favOnly ? 'true' : 'false');
       renderGrid();
     }
@@ -5222,12 +5240,12 @@
       } else {
         // Restore from localStorage if available
         try {
-          const stored = JSON.parse(localStorage.getItem('docent_atmosphere_excluded'));
+          const stored = JSON.parse(storeGet('docent_atmosphere_excluded'));
           if (stored && stored.expires > Date.now() && Array.isArray(stored.ids)) {
             atmosphereExcluded = stored.ids;
           } else {
             atmosphereExcluded = [];
-            localStorage.removeItem('docent_atmosphere_excluded');
+            storeForget('docent_atmosphere_excluded');
           }
         } catch { atmosphereExcluded = []; }
       }
@@ -5411,7 +5429,7 @@
 
     function _saveAtmosphereExcluded() {
       try {
-        localStorage.setItem('docent_atmosphere_excluded', JSON.stringify({
+        storeSet('docent_atmosphere_excluded', JSON.stringify({
           ids: atmosphereExcluded,
           expires: Date.now() + 86400000,
         }));
@@ -5427,7 +5445,7 @@
       const analyzed = Object.values(artworkMeta).filter(m => m.ai_meta && m.ai_meta.vibes && m.ai_meta.vibes.length);
       if (atmosphereExcluded.length >= analyzed.length) {
         atmosphereExcluded = [];
-        localStorage.removeItem('docent_atmosphere_excluded');
+        storeForget('docent_atmosphere_excluded');
         toast('Starting fresh. Every work is in play again.', 'info');
       }
       _saveAtmosphereExcluded();
@@ -5578,6 +5596,11 @@
         return;
       }
 
+      if (e.key.startsWith('Arrow') && e.target.classList?.contains('art-card')) {
+        e.preventDefault();
+        moveCardFocus(e.target, e.key);
+        return;
+      }
       if (e.key === 's') { toggleSelectMode(); return; }
       if (e.key === 'r') { refreshArt(); return; }
       if ((e.key === 'Delete' || e.key === 'Backspace') && selectMode && selectedIds.size) {
@@ -5585,6 +5608,31 @@
         return;
       }
     });
+
+    // Arrow keys move between tiles (#30): left and right in reading order,
+    // up and down to the nearest tile above or below on screen, so it follows
+    // the mosaic whatever its column count.
+    function moveCardFocus(from, key) {
+      const cards = [...document.querySelectorAll('#artGrid .art-card')];
+      const i = cards.indexOf(from);
+      if (i < 0) return;
+      if (key === 'ArrowLeft' || key === 'ArrowRight') {
+        cards[i + (key === 'ArrowRight' ? 1 : -1)]?.focus();
+        return;
+      }
+      const r = from.getBoundingClientRect();
+      const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      const down = key === 'ArrowDown';
+      let best = null, bestScore = Infinity;
+      for (const c of cards) {
+        const b = c.getBoundingClientRect();
+        const dy = b.top + b.height / 2 - cy;
+        if (down ? dy <= r.height / 3 : dy >= -r.height / 3) continue;
+        const score = Math.abs(dy) + 2 * Math.abs(b.left + b.width / 2 - cx);
+        if (score < bestScore) { bestScore = score; best = c; }
+      }
+      best?.focus();
+    }
 
     // --- Start ---
     init();
