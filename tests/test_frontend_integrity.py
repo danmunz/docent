@@ -196,3 +196,8 @@ class TestV2Completion:
         assert "tone: 'danger'" in delete
         # The confirm says the works themselves are kept.
         assert "on the Frame and in Docent" in delete
+
+    def test_tiles_shrink_on_a_tablet(self, html_source):
+        # A portrait tablet keeps more than one column at the default size.
+        assert html_source.count("calc(var(--thumb-size) * var(--thumb-scale, 1))") == 2
+        assert "@media (max-width: 900px) { :root { --thumb-scale: .7; } }" in html_source

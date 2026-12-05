@@ -438,13 +438,15 @@
   }
 
   .grid {
-    display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--thumb-size)), 1fr)); gap: 0;
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--thumb-size) * var(--thumb-scale, 1))), 1fr)); gap: 0;
     filter: drop-shadow(0 22px 20px rgba(0, 0, 0, .26)) drop-shadow(0 3px 5px rgba(0, 0, 0, .16));
   }
+  /* On a tablet the three tile sizes shrink so they still step 3, 2, 1 across. */
+  @media (max-width: 900px) { :root { --thumb-scale: .7; } }
   .grid.grouped { display: flex; flex-direction: column; gap: 36px; filter: none; }
   .group-section { display: flex; flex-direction: column; gap: 12px; }
   .group-grid {
-    display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--thumb-size)), 1fr)); gap: 0;
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--thumb-size) * var(--thumb-scale, 1))), 1fr)); gap: 0;
     filter: drop-shadow(0 22px 20px rgba(0, 0, 0, .26)) drop-shadow(0 3px 5px rgba(0, 0, 0, .16));
   }
   .group-header {
