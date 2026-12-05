@@ -3,8 +3,9 @@
 A Frame can switch to the work and never answer the request: Docent's three
 tries then all time out, and the page used to give up at 30 s while the
 server kept trying for about a minute. These tests pin the fix: retries
-check what the TV is showing first, a TV that never answers gets a plain
-504, and the page waits longer than the server does.
+check what the TV is showing first (without that check ever costing a
+resend), a TV that never answers gets a plain 504, and the page waits longer
+than the server does.
 """
 from __future__ import annotations
 
@@ -71,6 +72,38 @@ async def test_a_tv_that_never_answers_gets_a_plain_504(client, mock_tv, monkeyp
     assert resp.status_code == 504
     assert "look at the TV" in resp.json()["detail"]
     assert server._current_id_cache is None
+    # Try 2's check goes unanswered, so try 3 sends again instead of asking.
+    assert mock_tv.get_current.call_count == 1
+    assert mock_tv.select_image.call_count == 2
+
+
+async def test_an_unanswered_check_does_not_use_up_the_resend(client, mock_tv, monkeypatch):
+    """Try 1's request is lost and try 2's "what's showing?" goes unanswered.
+    Try 3 must still send the work, not ask again."""
+    _fast(monkeypatch)
+    mock_tv.select_image.side_effect = [ConnectionResetError(), None]
+    mock_tv.get_current.side_effect = asyncio.TimeoutError()
+
+    resp = await client.post("/api/select", json={"content_id": "MY_F0142"})
+
+    assert resp.status_code == 200
+    assert mock_tv.get_current.call_count == 1
+    assert mock_tv.select_image.call_count == 2
+    assert server._current_id_cache == "MY_F0142"
+
+
+async def test_a_refused_check_is_not_reported_as_a_refused_show(client, mock_tv, monkeypatch):
+    """The TV rejecting "what's showing?" says nothing about the work: send it
+    again rather than answer 422 and stop."""
+    _fast(monkeypatch)
+    mock_tv.select_image.side_effect = [asyncio.TimeoutError(), None]
+    mock_tv.get_current.side_effect = ResponseError("get_current_artwork -1")
+
+    resp = await client.post("/api/select", json={"content_id": "MY_F0142"})
+
+    assert resp.status_code == 200
+    assert mock_tv.select_image.call_count == 2
+    assert server._current_id_cache == "MY_F0142"
 
 
 async def test_an_unreachable_tv_gets_502(client, mock_tv, monkeypatch):

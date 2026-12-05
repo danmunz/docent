@@ -1142,6 +1142,9 @@ async def select_art(body: dict):
         raise HTTPException(400, "content_id required")
     _validate_content_id(content_id)
     tries = {"n": 0}
+    # What the last try was doing when it stopped: "check" (asking what the
+    # TV shows) or "send" (sending the work). Read by the next try.
+    phase = {"last": None}
 
     def _select(art):
         # Only called once a connection is open, so a try that counts here
@@ -1152,12 +1155,23 @@ async def select_art(body: dict):
         # it already took the work, that's the answer. The per-attempt
         # timeout stays at TV_TIMEOUT + 8 — shortening it made thumbnails
         # fail every time (#67).
+        #
+        # The check is only a shortcut and must never cost a resend: if the
+        # TV refuses the question, send anyway; if the question goes
+        # unanswered, let this try fail (so the connection is rebuilt) and
+        # have the next one send without asking.
         tries["n"] += 1
-        if tries["n"] > 1:
-            current = art.get_current()
+        if tries["n"] > 1 and phase["last"] != "check":
+            phase["last"] = "check"
+            try:
+                current = art.get_current()
+            except ResponseError as e:
+                log.info("Select %s: TV wouldn't say what it shows (%s); sending again", content_id, e)
+                current = None
             if isinstance(current, dict) and current.get("content_id") == content_id:
                 log.info("Select %s: the TV had already switched", content_id)
                 return
+        phase["last"] = "send"
         art.select_image(content_id, show=True)
 
     try:
