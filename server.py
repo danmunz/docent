@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+# Keep in step with pyproject.toml (a test checks).
+__version__ = "2.0.0"
+
 import asyncio
 import base64
 import io
@@ -93,6 +96,11 @@ logging.basicConfig(
     datefmt="%Y-%m-%d %H:%M:%S",
 )
 log = logging.getLogger("docent")
+# httpx logs every request URL at INFO (and httpcore more at DEBUG). The Drive
+# API takes its key as a URL parameter, and people paste this log into bug
+# reports, so those two only speak up for warnings.
+logging.getLogger("httpx").setLevel(logging.WARNING)
+logging.getLogger("httpcore").setLevel(logging.WARNING)
 
 _art_cache: list[dict] | None = None
 _current_id_cache: str | None = None
@@ -307,7 +315,29 @@ def _wake_tv() -> None:
         log.debug("WoL send failed: %s", e)
 
 
-async def _tv_op(fn, *, attempts: int = TV_CONNECT_ATTEMPTS, timeout: float | None = None):
+async def _await_tv_job(job: Future, timeout: float):
+    """Wait for a worker job, giving up after ``timeout`` seconds.
+
+    asyncio.wait rather than asyncio.wait_for: on Python 3.10 and 3.11,
+    wait_for drops a cancellation that arrives just as the job finishes
+    (cpython gh-86296), and a cancelled background prefetch then went on to
+    its five-minute retry sleep. As with wait_for, a timeout or cancellation
+    cancels the job if the worker hasn't started it yet.
+    """
+    fut = asyncio.wrap_future(job)
+    try:
+        done, _ = await asyncio.wait({fut}, timeout=timeout)
+    except asyncio.CancelledError:
+        fut.cancel()
+        raise
+    if not done:
+        fut.cancel()
+        raise asyncio.TimeoutError()
+    return fut.result()
+
+
+async def _tv_op(fn, *, attempts: int = TV_CONNECT_ATTEMPTS, timeout: float | None = None,
+                 fresh: bool = False):
     """Run a blocking TV operation off the event loop, reliably.
 
     Reuses a persistent TV/art WebSocket connection, running ``fn(art)`` on
@@ -328,12 +358,17 @@ async def _tv_op(fn, *, attempts: int = TV_CONNECT_ATTEMPTS, timeout: float | No
 
     Pass ``attempts=1`` for non-idempotent calls like uploads (so a lost
     response can't trigger a duplicate), with a larger ``timeout`` to allow
-    the data transfer.
+    the data transfer. Pass ``fresh=True`` with it: a single attempt can't
+    recover from a socket the TV has already dropped (a 2022 Frame on art
+    API 2.03 drops an idle one in under 20 s), so the call starts on a new
+    connection. Nothing has been sent at that point, so it can't duplicate.
     """
     if timeout is None:
         timeout = TV_TIMEOUT + 8
 
     def _job():
+        if fresh:
+            _close_tv_connection()
         art = _ensure_tv_connection()
         return fn(art)
 
@@ -341,9 +376,7 @@ async def _tv_op(fn, *, attempts: int = TV_CONNECT_ATTEMPTS, timeout: float | No
     for attempt in range(attempts):
         async with _tv_lock:
             try:
-                result = await asyncio.wait_for(
-                    asyncio.wrap_future(_submit_tv_job(_job)), timeout=timeout
-                )
+                result = await _await_tv_job(_submit_tv_job(_job), timeout)
                 global _tv_last_used
                 _tv_last_used = time.monotonic()
                 return result
@@ -380,6 +413,59 @@ def _get_cached_thumbnail(content_id: str) -> bytes | None:
 # straight to ``get_thumbnail`` instead of paying a failed round trip each.
 _thumb_list_unsupported = False
 
+# The art API version the TV reports, read once per process. ``None`` means
+# not asked yet; "" means the TV wouldn't say.
+_tv_api_version: str | None = None
+
+
+def _art_api_major(art) -> int | None:
+    """Major art API version (2 for "2.03", 4 for "4.3.4.0"), or None if unknown."""
+    global _tv_api_version
+    if _tv_api_version is None:
+        try:
+            version = art.get_api_version()
+        except ResponseError:
+            version = ""
+        _tv_api_version = version if isinstance(version, str) else ""
+    m = re.match(r"\s*(\d+)\.", _tv_api_version)
+    return int(m.group(1)) if m else None
+
+
+def _thumbnail_list(art, content_ids: list[str]) -> dict:
+    """``get_thumbnail_list``, with the request field older Frames need.
+
+    samsungtvws 3.x names the data connection ``connection_id`` in the
+    request's ``conn_info``; 2.x called it ``request_id``. Frames on art API
+    4.x (2022 models) only answer a thumbnail list request that carries
+    ``request_id``, and never answer at all otherwise, so each attempt runs
+    out the clock (#95). Sending both keys works there. 5.x Frames are known
+    to work with ``connection_id`` alone, so they get the request unchanged.
+    """
+    major = _art_api_major(art)
+    if major is None or major >= 5:
+        return art.get_thumbnail_list(content_ids)
+
+    send = art._send_art_request
+
+    def _send_with_request_id(request_data, *args, **kwargs):
+        conn = request_data.get("conn_info")
+        if (
+            request_data.get("request") == "get_thumbnail_list"
+            and isinstance(conn, dict)
+            and "request_id" not in conn
+        ):
+            conn = {**conn, "request_id": random.randrange(4 * 1024 * 1024 * 1024)}
+            request_data = {**request_data, "conn_info": conn}
+        return send(request_data, *args, **kwargs)
+
+    # Shadow the method on this one connection for the length of the call;
+    # it runs on the TV worker thread, which nothing else shares.
+    art._send_art_request = _send_with_request_id
+    try:
+        return art.get_thumbnail_list(content_ids)
+    finally:
+        del art._send_art_request
+
 
 def _fetch_thumbnail(art, content_id: str) -> bytearray | None:
     """Fetch one thumbnail from the TV.  Called inside ``_tv_op``.
@@ -398,7 +484,7 @@ def _fetch_thumbnail(art, content_id: str) -> bytearray | None:
         if _thumb_list_unsupported:
             return art.get_thumbnail(content_id)
         try:
-            result = art.get_thumbnail_list([content_id])
+            result = _thumbnail_list(art, [content_id])
             return next(iter(result.values()), None)
         except ResponseError:
             data = art.get_thumbnail(content_id)
@@ -430,7 +516,38 @@ def _validate_content_ids(cids: list) -> list[str]:
 
 _CONTROL_CHAR_RE = re.compile(r"[\x00-\x1f\x7f]")
 MAX_NAME_LENGTH = 200
-_ALLOWED_META_KEYS = {"title"}
+_ALLOWED_META_KEYS = {"title", "favorite"}
+
+
+# Details a person may write by hand. They sit in "user_meta" beside the
+# analysis ("ai_meta") and win over it on display, so re-analysing a work never
+# throws away what someone typed.
+_USER_META_KEYS = {"title", "artist", "year", "medium", "description"}
+MAX_DESCRIPTION_LENGTH = 2000
+
+
+def _validate_user_meta(raw) -> dict:
+    if not isinstance(raw, dict):
+        raise HTTPException(400, "user_meta must be an object")
+    unknown = set(raw) - _USER_META_KEYS
+    if unknown:
+        raise HTTPException(400, f"Unknown user_meta keys: {', '.join(sorted(unknown))}")
+    cleaned: dict = {}
+    for key, value in raw.items():
+        if not isinstance(value, str):
+            raise HTTPException(400, f"user_meta.{key} must be a string")
+        value = value.replace("\r\n", "\n").strip()
+        if not value:
+            continue  # an empty field means "no override", so it is not stored
+        if key == "description":
+            if len(value) > MAX_DESCRIPTION_LENGTH:
+                raise HTTPException(400, f"description must be {MAX_DESCRIPTION_LENGTH} characters or fewer")
+            if _CONTROL_CHAR_RE.search(value.replace("\n", " ")):
+                raise HTTPException(400, "description contains invalid characters")
+            cleaned[key] = value
+        else:
+            cleaned[key] = _validate_name(value, key)
+    return cleaned
 
 
 def _validate_name(name: str, field: str = "name") -> str:
@@ -550,7 +667,7 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="Docent", lifespan=lifespan)
+app = FastAPI(title="Docent", version=__version__, lifespan=lifespan)
 app.mount("/assets", StaticFiles(directory=Path(__file__).parent / "assets"), name="assets")
 
 
@@ -569,7 +686,9 @@ async def log_requests(request: Request, call_next):
 
 @app.get("/")
 async def index():
-    return FileResponse(Path(__file__).parent / "index.html")
+    # The browser checks back on every load, so it can't keep showing an old
+    # page after an upgrade. (It's one local file of about 300 KB.)
+    return FileResponse(Path(__file__).parent / "index.html", headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/health")
@@ -598,7 +717,7 @@ async def health():
 
     payload = {
         "status": status,
-        "version": "1.0.1",
+        "version": __version__,
         "tv_ip": TV_IP,
         "data_dir": str(DATA_DIR),
         "data_files": files,
@@ -615,9 +734,11 @@ async def health():
 async def tv_info():
     def _info(art):
         supported = art.supported()
+        if supported:
+            _art_api_major(art)
         return {
             "supported": supported,
-            "api_version": art.get_api_version() if supported else None,
+            "api_version": (_tv_api_version or None) if supported else None,
             "artmode": art.get_artmode() if supported else None,
             "ip": TV_IP,
         }
@@ -677,18 +798,80 @@ async def get_thumbnail(content_id: str):
     return Response(content=bytes(data), media_type="image/jpeg")
 
 
+@app.get("/api/preview/{content_id}")
+async def get_preview(content_id: str):
+    """A larger image for big placements: the hero, the details panel, full screen.
+
+    Works uploaded through Docent keep a 1280px copy on disk (the same file
+    AI analysis reads), and that is what this serves.  Works that only exist
+    on the TV have nothing sharper than its 320px thumbnail, so they fall
+    back to that; the page checks the image's natural width and lays a
+    small one out differently.
+    """
+    _validate_content_id(content_id)
+    orig_path = ORIGINALS_DIR / f"{content_id}.jpg"
+    if orig_path.exists():
+        return Response(
+            content=orig_path.read_bytes(),
+            media_type="image/jpeg",
+            headers={"Cache-Control": "private, max-age=86400"},
+        )
+    return await get_thumbnail(content_id)
+
+
 # Background thumbnail prefetch — tracks IDs already being fetched so
 # concurrent/retry requests don't spawn duplicate work.
 _thumb_prefetch_in_progress: set[str] = set()
 _thumb_prefetch_running: bool = False
+# Thumbnails the page is waiting for (the tiles on screen). A running
+# prefetch takes these next, so a large library's visible tiles don't wait
+# behind hundreds of others; the newest request goes first.
+_thumb_prefetch_wanted: list[str] = []
+# What the running prefetch has already tried: a failed one isn't wanted
+# again until the next run, so the page can show it as failed.
+_thumb_prefetch_tried: set[str] = set()
+
+
+def _want_thumbnails(content_ids: list[str]) -> None:
+    """Move these to the front of the running prefetch, in the given order."""
+    for cid in reversed(content_ids):
+        if cid in _thumb_prefetch_tried:
+            continue
+        if cid in _thumb_prefetch_wanted:
+            _thumb_prefetch_wanted.remove(cid)
+        _thumb_prefetch_wanted.append(cid)
+        _thumb_prefetch_in_progress.add(cid)
+
+
+def _next_prefetch_id(queue: list[str]) -> str | None:
+    """The next thumbnail to fetch: one the page wants, else the queue's next."""
+    while _thumb_prefetch_wanted:
+        cid = _thumb_prefetch_wanted.pop()
+        if cid in queue:
+            queue.remove(cid)
+            return cid
+        if cid not in _thumb_prefetch_tried and not _get_cached_thumbnail(cid):
+            return cid  # asked for after this prefetch started
+        _thumb_prefetch_in_progress.discard(cid)  # nothing to wait for
+    return queue.pop(0) if queue else None
 
 # Circuit breaker for get_thumbnail_list — if the batch call fails, skip
 # it for a cooldown period so retries return the cache instantly.
-_batch_thumb_last_failure: float = 0
+# None means it hasn't failed. Not 0: time.monotonic() counts from boot on
+# Linux, so a home server that started Docent at boot would look as though
+# the call had just failed.
+_batch_thumb_last_failure: float | None = None
 _BATCH_THUMB_COOLDOWN = 60  # seconds
 _PREFETCH_INTER_DELAY = 0.5  # seconds between successful fetches
 _PREFETCH_BACKOFF = 2  # multiplier for consecutive failure delays
 _PREFETCH_MAX_FAILURES = 5  # abort after this many consecutive failures
+
+
+def _batch_thumb_cooldown_left() -> float:
+    """Seconds before the batch thumbnail call is tried again (0: try it now)."""
+    if _batch_thumb_last_failure is None:
+        return 0.0
+    return max(0.0, _BATCH_THUMB_COOLDOWN - (time.monotonic() - _batch_thumb_last_failure))
 _PREFETCH_RETRY_COOLDOWN = 300  # seconds before auto-retrying a failed prefetch
 
 
@@ -711,10 +894,13 @@ async def _prefetch_thumbnails(content_ids: list[str], *, source: str = "fallbac
     fetched = 0
     failed_ids: list[str] = []  # IDs that failed (included in retries)
     remaining_ids: list[str] = []  # unattempted + failed IDs for retry
+    queue = list(content_ids)
+    _thumb_prefetch_tried.clear()
     try:
-        for i, cid in enumerate(content_ids):
+        while True:
             if consecutive_failures >= _PREFETCH_MAX_FAILURES:
-                unattempted = content_ids[i:]
+                unattempted = queue + [c for c in _thumb_prefetch_wanted if c not in _thumb_prefetch_tried]
+                _thumb_prefetch_wanted.clear()
                 remaining_ids = failed_ids + unattempted
                 log.warning(
                     "Background prefetch aborting after %d consecutive failures "
@@ -728,6 +914,13 @@ async def _prefetch_thumbnails(content_ids: list[str], *, source: str = "fallbac
                 for remaining in remaining_ids:
                     _thumb_prefetch_in_progress.discard(remaining)
                 break
+            cid = _next_prefetch_id(queue)
+            if cid is None:
+                break
+            _thumb_prefetch_tried.add(cid)
+            if _get_cached_thumbnail(cid):  # arrived some other way meanwhile
+                _thumb_prefetch_in_progress.discard(cid)
+                continue
             try:
                 data = await _tv_op(
                     lambda art, _cid=cid: _fetch_thumbnail(art, _cid),
@@ -750,6 +943,9 @@ async def _prefetch_thumbnails(content_ids: list[str], *, source: str = "fallbac
                 _thumb_prefetch_in_progress.discard(cid)
     finally:
         _thumb_prefetch_running = False
+        for cid in _thumb_prefetch_wanted:  # none left to fetch them
+            _thumb_prefetch_in_progress.discard(cid)
+        _thumb_prefetch_wanted.clear()
         if fetched:
             log.info("Background prefetch completed: %d thumbnails cached", fetched)
         else:
@@ -845,15 +1041,14 @@ async def get_thumbnails_batch(body: dict):
         # entirely and serve what we have from cache.  This prevents the
         # endpoint from blocking 8-60s on a call that will definitely fail,
         # which is what was causing the 69-131s response times.
-        since_last_failure = time.monotonic() - _batch_thumb_last_failure
-        skip_batch = since_last_failure < _BATCH_THUMB_COOLDOWN
+        skip_batch = _batch_thumb_cooldown_left() > 0
 
         if skip_batch:
             fallback = True
         else:
             try:
                 result = await _tv_op(
-                    lambda art: art.get_thumbnail_list(missing),
+                    lambda art: _thumbnail_list(art, missing),
                     attempts=1,
                 )
                 for name, data in result.items():
@@ -875,13 +1070,19 @@ async def get_thumbnails_batch(body: dict):
                 cid for cid in missing
                 if cid not in encoded and cid not in _thumb_prefetch_in_progress
             ]
-            if to_prefetch and not _thumb_prefetch_running:
+            if _thumb_prefetch_running:
+                # Already fetching (often the whole library at startup):
+                # put the ones on screen next instead of last.
+                _want_thumbnails([cid for cid in missing if cid not in encoded])
+            elif to_prefetch:
                 _thumb_prefetch_running = True  # set BEFORE create_task to prevent races
                 _thumb_prefetch_in_progress.update(to_prefetch)
                 asyncio.create_task(_prefetch_thumbnails(to_prefetch))
 
     still_missing = [c for c in missing if c not in encoded]
-    return {"thumbnails": encoded, "missing": still_missing, "fallback": fallback}
+    # "pending": still queued in the background prefetch, so worth waiting for.
+    pending = [c for c in still_missing if c in _thumb_prefetch_in_progress]
+    return {"thumbnails": encoded, "missing": still_missing, "fallback": fallback, "pending": pending}
 
 
 @app.post("/api/thumbnails/retry")
@@ -892,7 +1093,7 @@ async def retry_thumbnails(body: dict):
     TV again instead of serving stale circuit-breaker results.
     """
     global _batch_thumb_last_failure, _thumb_prefetch_running
-    _batch_thumb_last_failure = 0
+    _batch_thumb_last_failure = None
 
     content_ids = body.get("content_ids", [])
     if content_ids:
@@ -906,6 +1107,12 @@ async def retry_thumbnails(body: dict):
             _thumb_prefetch_in_progress.update(to_prefetch)
             asyncio.create_task(_prefetch_thumbnails(to_prefetch))
             return {"scheduled": len(to_prefetch)}
+        if _thumb_prefetch_running:
+            # Asked for again by hand: try them next, even ones this run failed.
+            uncached = [cid for cid in content_ids if not _get_cached_thumbnail(cid)]
+            _thumb_prefetch_tried.difference_update(uncached)
+            _want_thumbnails(uncached)
+            return {"scheduled": len(uncached)}
     return {"scheduled": 0}
 
 
@@ -914,14 +1121,14 @@ async def thumbnails_diag():
     """Lightweight diagnostic snapshot — no TV connection required."""
     cached_count = sum(1 for _ in THUMB_DIR.glob("*.jpg")) if THUMB_DIR.exists() else 0
     total_artworks = len(_art_cache) if _art_cache else 0
-    since_failure = time.monotonic() - _batch_thumb_last_failure
+    cooldown_left = _batch_thumb_cooldown_left()
     return {
         "cached_thumbnails": cached_count,
         "total_artworks": total_artworks,
         "prefetch_running": _thumb_prefetch_running,
         "prefetch_in_progress_count": len(_thumb_prefetch_in_progress),
-        "circuit_breaker_active": since_failure < _BATCH_THUMB_COOLDOWN,
-        "circuit_breaker_seconds_remaining": max(0, int(_BATCH_THUMB_COOLDOWN - since_failure)),
+        "circuit_breaker_active": cooldown_left > 0,
+        "circuit_breaker_seconds_remaining": int(cooldown_left),
     }
 
 
@@ -944,7 +1151,7 @@ async def select_art(body: dict):
 @app.post("/api/upload")
 async def upload_art(
     file: UploadFile = File(...),
-    matte: str = Form("shadowbox_polar"),
+    matte: str = Form("none"),
     filename: str = Form(""),
     crop_box: str = Form(""),
     analyze: bool = Query(False),
@@ -961,6 +1168,7 @@ async def upload_art(
             raise HTTPException(413, f"File exceeds {MAX_UPLOAD_BYTES // (1024 * 1024)}MB limit")
         chunks.append(chunk)
     data = b"".join(chunks)
+    _validate_matte_id(matte)
     ext = Path(file.filename or "image.jpg").suffix.lstrip(".").lower()
     if ext == "jpeg":
         ext = "jpg"
@@ -990,10 +1198,17 @@ async def upload_art(
     # Push to the TV off the event loop so this (often slow) call doesn't
     # freeze the rest of the app.
     log.info("Uploading %s (%dx%d, ext=%s, matte=%s)", original_name, w, h, ext, matte)
-    content_id = await _tv_op(
-        lambda art: art.upload(data, matte=matte, file_type=ext),
-        attempts=1, timeout=120,
-    )
+    try:
+        content_id = await _tv_op(
+            lambda art: art.upload(data, matte=matte, file_type=ext),
+            attempts=1, timeout=120, fresh=True,
+        )
+    except ResponseError as e:
+        log.warning("TV refused upload of %s: %s", original_name, e)
+        raise HTTPException(422, "The TV refused this picture")
+    except Exception as e:
+        log.warning("Upload of %s failed: %s: %s", original_name, type(e).__name__, e)
+        raise HTTPException(502, "Cannot reach TV — is it on and connected?")
     _invalidate_art_cache()
 
     analysis_img = img.copy()
@@ -1088,12 +1303,35 @@ async def delete_art(body: dict):
 
 # --- Matte ---
 
+# The matte and photo-filter lists are fixed for a given TV, so each is read
+# once and kept (#34). ``?refresh=true`` reads it again.
+_matte_list_cache: dict | None = None
+_filter_list_cache: list | None = None
+
+_MATTE_ID_RE = re.compile(r"^(none|[A-Za-z0-9]+(_[A-Za-z0-9]+)?)$")
+_FILTER_ID_RE = re.compile(r"^[A-Za-z0-9_\-]{1,64}$")
+
+
 @app.get("/api/mattes")
-async def list_mattes():
-    try:
-        return await _tv_op(lambda art: art.get_matte_list())
-    except Exception:
-        raise HTTPException(502, "Cannot reach TV")
+async def list_mattes(refresh: bool = False):
+    global _matte_list_cache
+    if _matte_list_cache is None or refresh:
+        try:
+            _matte_list_cache = await _tv_op(lambda art: art.get_matte_list())
+        except Exception:
+            raise HTTPException(502, "Cannot reach TV")
+    return _matte_list_cache
+
+
+def _validate_matte_id(matte_id) -> str:
+    """Check a matte id's shape, and its type against the TV's list once known."""
+    if not isinstance(matte_id, str) or not _MATTE_ID_RE.match(matte_id):
+        raise HTTPException(400, "matte_id must be 'none' or a type and colour such as 'shadowbox_polar'")
+    if matte_id != "none" and _matte_list_cache:
+        known = {m.get("matte_type") for m in _matte_list_cache.get("matte_types", []) if isinstance(m, dict)}
+        if known and matte_id.split("_", 1)[0] not in known:
+            raise HTTPException(400, f"This TV has no '{matte_id.split('_', 1)[0]}' matte")
+    return matte_id
 
 
 @app.post("/api/matte")
@@ -1103,6 +1341,7 @@ async def change_matte(body: dict):
     if not content_id:
         raise HTTPException(400, "content_id required")
     _validate_content_id(content_id)
+    _validate_matte_id(matte_id)
     log.info("Changing matte: content_id=%s, matte_id=%s", content_id, matte_id)
     try:
         await _tv_op(lambda art: art.change_matte(content_id, matte_id))
@@ -1146,11 +1385,14 @@ async def set_artmode(body: dict):
 # --- Photo filters ---
 
 @app.get("/api/filters")
-async def get_filters():
-    try:
-        return await _tv_op(lambda art: {"filters": art.get_photo_filter_list()})
-    except Exception:
-        raise HTTPException(502, "Cannot reach TV")
+async def get_filters(refresh: bool = False):
+    global _filter_list_cache
+    if _filter_list_cache is None or refresh:
+        try:
+            _filter_list_cache = await _tv_op(lambda art: art.get_photo_filter_list())
+        except Exception:
+            raise HTTPException(502, "Cannot reach TV")
+    return {"filters": _filter_list_cache}
 
 
 @app.post("/api/filter")
@@ -1160,6 +1402,12 @@ async def set_filter(body: dict):
     if not content_id or not filter_id:
         raise HTTPException(400, "content_id and filter_id required")
     _validate_content_id(content_id)
+    if not isinstance(filter_id, str) or not _FILTER_ID_RE.match(filter_id):
+        raise HTTPException(400, "Invalid filter_id")
+    if _filter_list_cache:
+        known = {f.get("filter_id") for f in _filter_list_cache if isinstance(f, dict)}
+        if known and filter_id not in known:
+            raise HTTPException(400, f"This TV has no '{filter_id}' filter")
     try:
         await _tv_op(lambda art: art.set_photo_filter(content_id, filter_id))
         return {"ok": True}
@@ -1174,6 +1422,13 @@ async def set_slideshow(body: dict):
     duration = body.get("duration", 0)
     shuffle = body.get("shuffle", True)
     category_id = body.get("category_id")
+    # Minutes between changes; 0 turns the slideshow off. A week at most.
+    if isinstance(duration, bool) or not isinstance(duration, int) or not 0 <= duration <= 7 * 24 * 60:
+        raise HTTPException(400, "duration must be a whole number of minutes from 0 to 10080")
+    if not isinstance(shuffle, bool):
+        raise HTTPException(400, "shuffle must be true or false")
+    if category_id is not None and (not isinstance(category_id, str) or not _FILTER_ID_RE.match(category_id)):
+        raise HTTPException(400, "Invalid category_id")
     try:
         await _tv_op(
             lambda art: art.set_slideshow_status(
@@ -1265,7 +1520,17 @@ async def delete_collection(collection_id: str):
         if len(data["collections"]) == before:
             raise HTTPException(404, "Collection not found")
         _save_collections(data)
-    return {"ok": True}
+    # A Drive sync that filed new works into this collection now files them
+    # under All artwork, which is what it would do anyway with the collection gone.
+    syncs_moved = 0
+    drive = _load_drive_sync()
+    for sync in drive.get("syncs", []):
+        if sync.get("target") == collection_id:
+            sync["target"] = "all"
+            syncs_moved += 1
+    if syncs_moved:
+        _save_drive_sync(drive)
+    return {"ok": True, "syncs_moved": syncs_moved}
 
 
 @app.post("/api/collections/{collection_id}/items")
@@ -1326,6 +1591,25 @@ async def update_artwork_meta(content_id: str, body: dict):
         data = _load_artwork_meta()
         if content_id not in data["artwork"]:
             data["artwork"][content_id] = {}
+        entry = data["artwork"][content_id]
+        if "user_meta" in body:
+            user_meta = _validate_user_meta(body["user_meta"])
+            had_hand_title = bool((entry.get("user_meta") or {}).get("title"))
+            if user_meta:
+                entry["user_meta"] = user_meta
+            else:
+                entry.pop("user_meta", None)
+            # Keep the plain title (sorting, grouping, Atmosphere) in step with
+            # a hand-written one, and give Docent's back when that is emptied.
+            if user_meta.get("title"):
+                entry["title"] = user_meta["title"]
+            elif had_hand_title:
+                restored = (_title_from_analysis(entry.get("ai_meta") or {})
+                            or Path(entry.get("original_filename") or "").stem)
+                if restored:
+                    entry["title"] = restored
+                else:  # nothing to go back to: don't keep the emptied title
+                    entry.pop("title", None)
         for key, value in body.items():
             if key not in _ALLOWED_META_KEYS:
                 continue
@@ -1335,9 +1619,19 @@ async def update_artwork_meta(content_id: str, body: dict):
                     if not value:
                         continue
                     value = _validate_name(value, "title")
-            data["artwork"][content_id][key] = value
+            if key == "favorite":
+                # Docent's own favourites. The Frame keeps no favourite flag in
+                # its art list, so this is the only place one can be read back.
+                if not isinstance(value, bool):
+                    raise HTTPException(400, "favorite must be true or false")
+                if value:
+                    entry["favorite"] = True
+                else:
+                    entry.pop("favorite", None)
+                continue
+            entry[key] = value
         _save_artwork_meta(data)
-    return {"ok": True, "content_id": content_id, "meta": data["artwork"][content_id]}
+    return {"ok": True, "content_id": content_id, "meta": entry}
 
 
 # --- AI config ---
@@ -1359,6 +1653,14 @@ _RETIRED_CLAUDE_MODELS = {
     "claude-opus-4-1-20250805": "claude-opus-5",
     "claude-3-5-haiku-20241022": "claude-haiku-4-5-20251001",
 }
+
+
+_KEYED_PROVIDERS = ("claude", "openai", "google_vision")
+
+
+def _mask_key(key: str) -> str:
+    """Show only an API key's last four characters, so the page can tell keys apart."""
+    return "..." + key[-4:] if len(key) > 4 else "****"
 
 
 def _load_ai_config() -> dict:
@@ -1386,18 +1688,9 @@ def _save_ai_config(data: dict) -> None:
 async def get_ai_config():
     config = _load_ai_config()
     masked = dict(config)
-    if masked.get("claude", {}).get("api_key"):
-        key = masked["claude"]["api_key"]
-        masked["claude"] = dict(masked["claude"])
-        masked["claude"]["api_key"] = "..." + key[-4:] if len(key) > 4 else "****"
-    if masked.get("openai", {}).get("api_key"):
-        key = masked["openai"]["api_key"]
-        masked["openai"] = dict(masked["openai"])
-        masked["openai"]["api_key"] = "..." + key[-4:] if len(key) > 4 else "****"
-    if masked.get("google_vision", {}).get("api_key"):
-        key = masked["google_vision"]["api_key"]
-        masked["google_vision"] = dict(masked["google_vision"])
-        masked["google_vision"]["api_key"] = "..." + key[-4:] if len(key) > 4 else "****"
+    for provider in _KEYED_PROVIDERS:
+        if masked.get(provider, {}).get("api_key"):
+            masked[provider] = {**masked[provider], "api_key": _mask_key(masked[provider]["api_key"])}
     return masked
 
 
@@ -1816,17 +2109,26 @@ async def _analyze_artwork(content_id: str) -> dict:
         meta["artwork"][content_id].pop("ai_error", None)
 
         current_title = meta["artwork"][content_id].get("title", "")
-        if ai_title not in ("Untitled", "Unknown", ""):
-            display = ai_title
-            if artist and artist != "Unknown":
-                display = f"{ai_title} - {artist}"
-            meta["artwork"][content_id]["title"] = display
+        if meta["artwork"][content_id].get("user_meta", {}).get("title"):
+            pass  # a hand-written title outranks whatever the analysis found
+        elif _title_from_analysis(ai_meta):
+            meta["artwork"][content_id]["title"] = _title_from_analysis(ai_meta)
         elif not current_title:
             meta["artwork"][content_id]["title"] = ai_title
         _save_artwork_meta(meta)
         saved_title = meta["artwork"][content_id].get("title")
 
     return {"ai_meta": ai_meta, "title": saved_title}
+
+
+def _title_from_analysis(ai_meta: dict) -> str:
+    """The plain title an analysis gives a work: "Title - Artist", or "" if
+    it found no title."""
+    title = ai_meta.get("title") or ""
+    if title in ("Untitled", "Unknown", ""):
+        return ""
+    artist = ai_meta.get("artist") or ""
+    return f"{title} - {artist}" if artist and artist != "Unknown" else title
 
 
 async def _call_claude_vision(
@@ -2005,7 +2307,19 @@ _MUSEUM_DOMAINS = (
 _GENERIC_TERMS = frozenset((
     "painting", "art", "oil painting", "poster", "japanese art",
     "artwork", "print", "canvas", "illustration",
+    "work of art", "visual arts", "modern art", "art painting",
+    "picture", "picture frame", "image", "photograph",
+    "style", "font", "text", "graphics", "design", "pattern",
 ))
+# Words that turn up in titles ("Sunset on the Seine at Lavacourt") but
+# hardly ever in an artist's name.
+_TITLE_WORDS = frozenset(("on", "at", "in", "with", "and", "from", "under", "near"))
+
+
+def _looks_like_title(text: str) -> bool:
+    """True when a Vision web entity reads like a work's title, not a person."""
+    words = text.lower().split()
+    return "," in text or len(words) >= 6 or any(w in _TITLE_WORDS for w in words)
 
 
 def _extract_identification(web: dict) -> tuple[str, str, float]:
@@ -2015,7 +2329,10 @@ def _extract_identification(web: dict) -> tuple[str, str, float]:
 
     labels = web.get("bestGuessLabels", [])
     if labels:
-        title = labels[0].get("label", "")
+        guess = labels[0].get("label", "").strip()
+        # A best guess of "artwork" or "painting" names nothing (#103).
+        if guess.lower() not in _GENERIC_TERMS:
+            title = guess
 
     entities = web.get("webEntities", [])
     for e in entities:
@@ -2044,14 +2361,23 @@ def _extract_identification(web: dict) -> tuple[str, str, float]:
                 artist = m.group(2).strip()
                 break
 
-    if title and not artist:
+    if not artist:
+        # Web entities are a mix of the work's own name and its artist's.
+        # One that is the title, or reads like one, is never the artist; with
+        # no title yet, the first such entity is the best title hint (#103).
         for e in entities:
-            desc = e.get("description", "")
+            desc = e.get("description", "").strip()
             if not desc or e.get("score", 0) < 0.5:
                 continue
             if desc.lower() in _GENERIC_TERMS:
                 continue
             if any(w in desc.lower() for w in ("museum", "gallery", "institute")):
+                continue
+            if title and desc.lower() == title.lower():
+                continue
+            if _looks_like_title(desc):
+                if not title:
+                    title = desc
                 continue
             artist = desc
             break
@@ -2098,6 +2424,7 @@ async def analyze_batch(body: dict):
             await asyncio.sleep(1)
         except Exception as e:
             log.warning("AI analysis failed for %s: %s", cid, e)
+            await _record_analysis_failure(cid, e)
             failed += 1
 
     return {"analyzed": analyzed, "skipped": skipped, "failed": failed, "total": len(content_ids)}
@@ -2143,12 +2470,18 @@ async def _analyze_artwork_background(content_id: str):
         log.info("Auto-analyzed %s", content_id)
     except Exception as e:
         log.warning("Auto-analyze failed for %s: %s", content_id, e)
-        async with _meta_lock:
-            meta = _load_artwork_meta()
-            if content_id in meta.get("artwork", {}):
-                meta["artwork"][content_id]["ai_failed"] = True
-                meta["artwork"][content_id]["ai_error"] = str(e)[:200]
-                _save_artwork_meta(meta)
+        await _record_analysis_failure(content_id, e)
+
+
+async def _record_analysis_failure(content_id: str, error: Exception) -> None:
+    """Note on the work why it couldn't be looked up, so its details can say."""
+    reason = error.detail if isinstance(error, HTTPException) else str(error)
+    async with _meta_lock:
+        meta = _load_artwork_meta()
+        if content_id in meta.get("artwork", {}):
+            meta["artwork"][content_id]["ai_failed"] = True
+            meta["artwork"][content_id]["ai_error"] = str(reason)[:200]
+            _save_artwork_meta(meta)
 
 
 # --- Google Drive sync ---
@@ -2223,8 +2556,7 @@ async def list_drive_syncs():
     data = _load_drive_sync()
     masked = dict(data)
     if masked.get("api_key"):
-        key = masked["api_key"]
-        masked["api_key"] = "..." + key[-4:] if len(key) > 4 else "****"
+        masked["api_key"] = _mask_key(masked["api_key"])
     return masked
 
 
@@ -2324,10 +2656,10 @@ async def run_drive_sync(sync_id: str):
                     w, h = img.size
                     ext = "jpg"
 
-                matte = "shadowbox_polar"
+                matte = "none"
                 content_id = await _tv_op(
                     lambda art: art.upload(image_data, matte=matte, file_type=ext),
-                    attempts=1, timeout=120,
+                    attempts=1, timeout=120, fresh=True,
                 )
 
                 _invalidate_art_cache()

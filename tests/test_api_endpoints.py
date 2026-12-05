@@ -198,6 +198,20 @@ class TestCollections:
         resp = await client.delete(f"/api/collections/{col['id']}")
         assert resp.status_code == 404
 
+    async def test_deleting_a_collection_moves_its_drive_syncs_to_all(self, client, tmp_data_dir):
+        col = (await client.post("/api/collections", json={"name": "Winter"})).json()
+        other = (await client.post("/api/collections", json={"name": "Summer"})).json()
+        syncs = {"api_key": "", "syncs": [
+            {"id": "s1", "folder_id": "f1", "target": col["id"], "file_map": {}},
+            {"id": "s2", "folder_id": "f2", "target": other["id"], "file_map": {}},
+            {"id": "s3", "folder_id": "f3", "target": "all", "file_map": {}},
+        ]}
+        (tmp_data_dir / "drive_sync.json").write_text(json.dumps(syncs))
+        resp = await client.delete(f"/api/collections/{col['id']}")
+        assert resp.json() == {"ok": True, "syncs_moved": 1}
+        saved = json.loads((tmp_data_dir / "drive_sync.json").read_text())
+        assert [s["target"] for s in saved["syncs"]] == ["all", other["id"], "all"]
+
 
 # ---------------------------------------------------------------------------
 # Artwork metadata
@@ -232,6 +246,28 @@ class TestArtworkMeta:
         assert "garbage" not in meta
         assert "garbage" not in server._load_artwork_meta()["artwork"]["NEW2"]
 
+    async def test_put_favorite_round_trip(self, client):
+        resp = await client.put("/api/artwork-meta/FAV1", json={"favorite": True})
+        assert resp.status_code == 200
+        assert resp.json()["meta"]["favorite"] is True
+        assert server._load_artwork_meta()["artwork"]["FAV1"]["favorite"] is True
+
+        resp = await client.put("/api/artwork-meta/FAV1", json={"favorite": False})
+        assert resp.status_code == 200
+        assert "favorite" not in resp.json()["meta"]
+        assert "favorite" not in server._load_artwork_meta()["artwork"]["FAV1"]
+
+    async def test_put_favorite_keeps_other_fields(self, client, tmp_data_dir):
+        meta = {"artwork": {"ID1": {"title": "Keep This", "ai_meta": {"artist": "A"}}}}
+        (tmp_data_dir / "artwork_meta.json").write_text(json.dumps(meta))
+        await client.put("/api/artwork-meta/ID1", json={"favorite": True})
+        loaded = server._load_artwork_meta()["artwork"]["ID1"]
+        assert loaded == {"title": "Keep This", "ai_meta": {"artist": "A"}, "favorite": True}
+
+    async def test_put_favorite_must_be_boolean(self, client):
+        resp = await client.put("/api/artwork-meta/FAV2", json={"favorite": "yes"})
+        assert resp.status_code == 400
+
 
 # ---------------------------------------------------------------------------
 # AI analysis (with respx)
@@ -253,6 +289,38 @@ CLAUDE_RESPONSE = {
 
 
 class TestAnalyze:
+    async def test_batch_records_why_a_work_failed(self, client, tmp_data_dir, monkeypatch):
+        """A failed look-up in a batch is noted on the work, as auto-analysis does (#88)."""
+        (tmp_data_dir / "artwork_meta.json").write_text(json.dumps({"artwork": {"A1": {"title": "One"}}}))
+
+        async def fail(content_id):
+            raise server.HTTPException(400, "Claude API key not configured")
+
+        monkeypatch.setattr(server, "_analyze_artwork", fail)
+        resp = await client.post("/api/ai/analyze-batch", json={"content_ids": ["A1"], "force": True})
+        assert resp.json()["failed"] == 1
+        entry = json.loads((tmp_data_dir / "artwork_meta.json").read_text())["artwork"]["A1"]
+        assert entry["ai_failed"] is True
+        assert entry["ai_error"] == "Claude API key not configured"
+
+    async def test_reanalysis_replaces_the_previous_answer(self, client, tmp_data_dir, monkeypatch, seed_ai_config):
+        """Looking a work up again overwrites the old analysis and title (#71)."""
+        seed_ai_config(claude={"api_key": "test-key-for-claude-1234"})
+        (tmp_data_dir / ".cache" / "thumbnails" / "A1.jpg").write_bytes(b"\xff\xd8\xff\xe0fake")
+        (tmp_data_dir / "artwork_meta.json").write_text(json.dumps({"artwork": {"A1": {
+            "title": "Aeneas and the Sibyl - J. M. W. Turner",
+            "ai_meta": {"title": "Aeneas and the Sibyl", "artist": "J. M. W. Turner"},
+        }}}))
+
+        async def answer(api_key, model, image_data, prompt):
+            return {"title": "The Rape of Proserpine", "artist": "J. M. W. Turner", "confidence": "high"}
+
+        monkeypatch.setattr(server, "_call_claude_vision", answer)
+        resp = await client.post("/api/ai/analyze/A1")
+        assert resp.json()["title"] == "The Rape of Proserpine - J. M. W. Turner"
+        entry = json.loads((tmp_data_dir / "artwork_meta.json").read_text())["artwork"]["A1"]
+        assert entry["ai_meta"]["title"] == "The Rape of Proserpine"
+
     async def test_no_image_404(self, client, seed_ai_config):
         seed_ai_config(claude={"api_key": "sk-ant-test-key-1234ZgAA"})
         resp = await client.post("/api/ai/analyze/MISSING")
@@ -584,6 +652,18 @@ class TestHealth:
         data = resp.json()
         assert data["data_files"]["collections"] == "missing"
 
+    async def test_health_reports_the_package_version(self, client):
+        import re
+        from pathlib import Path
+
+        # A regex rather than tomllib, which needs Python 3.11 (pyproject allows 3.10).
+        pyproject = (Path(__file__).resolve().parent.parent / "pyproject.toml").read_text()
+        match = re.search(r'^version = "([^"]+)"', pyproject, re.MULTILINE)
+        assert match, "no version line in pyproject.toml"
+        assert server.__version__ == match.group(1)
+        resp = await client.get("/health")
+        assert resp.json()["version"] == server.__version__
+
 
 # ---------------------------------------------------------------------------
 # Thumbnail batch fallback (#67)
@@ -690,7 +770,7 @@ class TestThumbnailBatchFallback:
         data = resp.json()
         assert data["scheduled"] == 1
         # Circuit breaker should be reset
-        assert server._batch_thumb_last_failure == 0
+        assert server._batch_thumb_last_failure is None
 
 
 class TestPrefetchTimeout:
@@ -729,6 +809,82 @@ class TestPrefetchTimeout:
         )
 
 
+class TestPrefetchPriority:
+    """A large library's prefetch takes hundreds of thumbnails in TV order;
+    the ones on screen must not wait behind all of them (#67, #90)."""
+
+    @staticmethod
+    def _fake_tv(monkeypatch, order, fail=(), on_call=None):
+        async def fake_tv_op(fn, *, attempts=None, timeout=None):
+            cid = fn.__defaults__[0]
+            order.append(cid)
+            if on_call:
+                on_call(cid)
+            if cid in fail:
+                raise ConnectionError("socket closed")
+            return b"\xff\xd8thumb"
+        monkeypatch.setattr(server, "_tv_op", fake_tv_op)
+        monkeypatch.setattr(server, "_PREFETCH_INTER_DELAY", 0)
+        monkeypatch.setattr(server, "_PREFETCH_BACKOFF", 0)
+
+    async def test_wanted_thumbnails_go_next(self, monkeypatch, tmp_data_dir):
+        order = []
+        self._fake_tv(monkeypatch, order, on_call=lambda cid: cid == "A1" and server._want_thumbnails(["A4", "A3"]))
+        server._thumb_prefetch_running = True
+        await server._prefetch_thumbnails(["A1", "A2", "A3", "A4", "A5"])
+        assert order == ["A1", "A4", "A3", "A2", "A5"]
+        assert server._thumb_prefetch_in_progress == set()
+
+    async def test_wanted_after_start_is_fetched_too(self, monkeypatch, tmp_data_dir):
+        # A work uploaded meanwhile wasn't in the startup list.
+        order = []
+        self._fake_tv(monkeypatch, order, on_call=lambda cid: cid == "A1" and server._want_thumbnails(["NEW1"]))
+        server._thumb_prefetch_running = True
+        await server._prefetch_thumbnails(["A1", "A2"])
+        assert order == ["A1", "NEW1", "A2"]
+        assert server._get_cached_thumbnail("NEW1")
+
+    async def test_batch_reports_queued_thumbnails_as_pending(self, client, monkeypatch, tmp_data_dir):
+        import time
+        server._batch_thumb_last_failure = time.monotonic()  # the TV rejects the list call
+        server._thumb_prefetch_running = True
+        server._thumb_prefetch_in_progress.update({"A1", "A2", "A3"})
+        resp = await client.post("/api/thumbnails", json={"content_ids": ["A3", "B9"]})
+        data = resp.json()
+        assert data["fallback"] is True
+        assert sorted(data["pending"]) == ["A3", "B9"]
+        assert server._thumb_prefetch_wanted[-1] == "A3"  # popped first
+
+    async def test_a_failed_thumbnail_is_not_pending_again(self, client, monkeypatch, tmp_data_dir):
+        # Otherwise the page would wait for it forever instead of offering a retry.
+        import time
+        server._batch_thumb_last_failure = time.monotonic()
+        server._thumb_prefetch_running = True
+        server._thumb_prefetch_tried.add("A2")
+        resp = await client.post("/api/thumbnails", json={"content_ids": ["A2"]})
+        assert resp.json()["pending"] == []
+
+    async def test_retry_all_puts_failed_ones_back_in_a_running_prefetch(self, client, tmp_data_dir):
+        server._thumb_prefetch_running = True
+        server._thumb_prefetch_tried.add("A2")
+        resp = await client.post("/api/thumbnails/retry", json={"content_ids": ["A2"]})
+        assert resp.json() == {"scheduled": 1}
+        assert server._thumb_prefetch_wanted == ["A2"]
+        assert "A2" in server._thumb_prefetch_in_progress
+
+    async def test_nothing_stays_pending_after_the_run(self, monkeypatch, tmp_data_dir):
+        order = []
+        # A2 fails; the page then asks for it again during the same run.
+        self._fake_tv(monkeypatch, order, fail={"A2"},
+                      on_call=lambda cid: cid == "A3" and server._want_thumbnails(["A2"]))
+        server._thumb_prefetch_running = True
+        await server._prefetch_thumbnails(["A1", "A2", "A3"])
+        assert order == ["A1", "A2", "A3"]
+        assert server._thumb_prefetch_in_progress == set()
+        assert server._thumb_prefetch_wanted == []
+        assert server._thumb_prefetch_running is False
+
+
 class TestThumbnailDiag:
     async def test_diag_returns_expected_fields(self, client, tmp_data_dir):
         resp = await client.get("/api/thumbnails/diag")
@@ -757,3 +913,192 @@ class TestThumbnailDiag:
         data = resp.json()
         assert data["circuit_breaker_active"] is True
         assert data["circuit_breaker_seconds_remaining"] > 0
+
+
+# ---------------------------------------------------------------------------
+# Previews (larger images for the hero, details and full screen)
+# ---------------------------------------------------------------------------
+
+class TestPreview:
+    async def test_serves_cached_original(self, client, tmp_data_dir):
+        orig = tmp_data_dir / ".cache" / "originals" / "ART001.jpg"
+        orig.write_bytes(b"\xff\xd8\xff\xe0big-original")
+        thumb = tmp_data_dir / ".cache" / "thumbnails" / "ART001.jpg"
+        thumb.write_bytes(b"\xff\xd8\xff\xe0small-thumb")
+
+        resp = await client.get("/api/preview/ART001")
+        assert resp.status_code == 200
+        assert resp.headers["content-type"] == "image/jpeg"
+        assert resp.content == b"\xff\xd8\xff\xe0big-original"
+
+    async def test_falls_back_to_thumbnail(self, client, tmp_data_dir):
+        thumb = tmp_data_dir / ".cache" / "thumbnails" / "ART002.jpg"
+        thumb.write_bytes(b"\xff\xd8\xff\xe0small-thumb")
+
+        resp = await client.get("/api/preview/ART002")
+        assert resp.status_code == 200
+        assert resp.content == b"\xff\xd8\xff\xe0small-thumb"
+
+    async def test_rejects_bad_content_id(self, client):
+        resp = await client.get("/api/preview/..%2Fsecrets")
+        assert resp.status_code in (400, 404)
+
+
+# ---------------------------------------------------------------------------
+# Hand-edited details
+# ---------------------------------------------------------------------------
+
+class TestUserMeta:
+    async def test_saved_beside_the_analysis(self, client, tmp_data_dir):
+        meta = {"artwork": {"ID1": {"title": "Old - Someone", "ai_meta": {"artist": "Someone"}}}}
+        (tmp_data_dir / "artwork_meta.json").write_text(json.dumps(meta))
+        resp = await client.put("/api/artwork-meta/ID1", json={"user_meta": {
+            "title": "  Kitchen, Morning ", "artist": "Grandma", "year": "", "description": "Line one\r\nLine two",
+        }})
+        assert resp.status_code == 200
+        saved = server._load_artwork_meta()["artwork"]["ID1"]
+        assert saved["user_meta"] == {
+            "title": "Kitchen, Morning", "artist": "Grandma", "description": "Line one\nLine two",
+        }
+        assert saved["ai_meta"] == {"artist": "Someone"}
+        assert saved["title"] == "Kitchen, Morning"
+
+    async def test_empty_edit_clears_overrides(self, client, tmp_data_dir):
+        meta = {"artwork": {"ID1": {"title": "T", "user_meta": {"artist": "Grandma"}}}}
+        (tmp_data_dir / "artwork_meta.json").write_text(json.dumps(meta))
+        resp = await client.put("/api/artwork-meta/ID1", json={"user_meta": {"artist": " "}})
+        assert resp.status_code == 200
+        assert "user_meta" not in server._load_artwork_meta()["artwork"]["ID1"]
+
+    async def test_emptying_a_hand_title_brings_back_docents(self, client, tmp_data_dir):
+        # "Empty a field to go back to Docent's version" covers the plain title
+        # too, since sorting, grouping and Atmosphere read that one.
+        meta = {"artwork": {
+            "ID1": {"title": "Nighthawks - Edward Hopper",
+                    "ai_meta": {"title": "Nighthawks", "artist": "Edward Hopper"}},
+            "ID2": {"title": "IMG_0042", "original_filename": "IMG_0042.jpg"},
+        }}
+        (tmp_data_dir / "artwork_meta.json").write_text(json.dumps(meta))
+        for cid in ("ID1", "ID2"):
+            await client.put(f"/api/artwork-meta/{cid}", json={"user_meta": {"title": "Mine", "artist": "Me"}})
+            assert server._load_artwork_meta()["artwork"][cid]["title"] == "Mine"
+            resp = await client.put(f"/api/artwork-meta/{cid}", json={"user_meta": {"title": "", "artist": "Me"}})
+            assert resp.status_code == 200
+        saved = server._load_artwork_meta()["artwork"]
+        assert saved["ID1"]["title"] == "Nighthawks - Edward Hopper"
+        assert saved["ID1"]["user_meta"] == {"artist": "Me"}
+        assert saved["ID2"]["title"] == "IMG_0042"
+
+    async def test_emptying_a_hand_title_with_nothing_to_restore_drops_it(self, client, tmp_data_dir):
+        # No analysis title and no file name: the emptied title must not linger.
+        (tmp_data_dir / "artwork_meta.json").write_text(json.dumps({"artwork": {"ID3": {}}}))
+        await client.put("/api/artwork-meta/ID3", json={"user_meta": {"title": "Mine", "year": "1999"}})
+        await client.put("/api/artwork-meta/ID3", json={"user_meta": {"title": "", "year": "1999"}})
+        saved = server._load_artwork_meta()["artwork"]["ID3"]
+        assert "title" not in saved
+        assert saved["user_meta"] == {"year": "1999"}
+
+    async def test_an_edit_without_a_hand_title_leaves_the_title_alone(self, client, tmp_data_dir):
+        # A title renamed in v1 (no user_meta) is kept when only the artist changes.
+        meta = {"artwork": {"ID1": {"title": "Renamed in v1", "ai_meta": {"title": "Nighthawks"}}}}
+        (tmp_data_dir / "artwork_meta.json").write_text(json.dumps(meta))
+        await client.put("/api/artwork-meta/ID1", json={"user_meta": {"artist": "Me"}})
+        await client.put("/api/artwork-meta/ID1", json={"user_meta": {}})
+        assert server._load_artwork_meta()["artwork"]["ID1"]["title"] == "Renamed in v1"
+
+    @pytest.mark.parametrize("bad", [
+        "not an object",
+        {"wikipedia_url": "https://example.org"},
+        {"artist": 7},
+        {"artist": "x" * 201},
+        {"description": "x" * 2001},
+        {"description": "bell\x07"},
+    ])
+    async def test_rejects_bad_input(self, client, bad):
+        resp = await client.put("/api/artwork-meta/ID1", json={"user_meta": bad})
+        assert resp.status_code == 400
+        assert "ID1" not in server._load_artwork_meta()["artwork"]
+
+    @respx.mock
+    async def test_reanalysis_keeps_a_hand_written_title(self, client, seed_ai_config, tmp_data_dir):
+        seed_ai_config(claude={"api_key": "sk-" + "ant-test-key-1234ZgAA"})
+        (tmp_data_dir / ".cache" / "thumbnails" / "ART9.jpg").write_bytes(b"\xff\xd8\xff\xe0fake-jpeg")
+        await client.put("/api/artwork-meta/ART9", json={"user_meta": {"title": "Mine"}})
+        respx.post("https://api.anthropic.com/v1/messages").mock(
+            return_value=httpx.Response(200, json=CLAUDE_RESPONSE)
+        )
+        resp = await client.post("/api/ai/analyze/ART9")
+        assert resp.status_code == 200
+        saved = server._load_artwork_meta()["artwork"]["ART9"]
+        assert saved["title"] == "Mine"
+        assert saved["user_meta"] == {"title": "Mine"}
+        assert saved["ai_meta"]["title"] == "The Starry Night"
+
+
+async def test_page_is_revalidated_on_every_load(client):
+    """After an upgrade the browser must fetch the new page, not a cached one."""
+    resp = await client.get("/")
+    assert resp.status_code == 200
+    assert resp.headers["cache-control"] == "no-cache"
+    assert "<html" in resp.text.lower()
+
+
+async def test_atmosphere_cards_use_the_clean_title(client):
+    """The stored plain title is "Title - Artist"; the card shows the artist
+    on its own line, so its heading uses the details' title."""
+    html = (await client.get("/")).text
+    assert "const title = info.title || rec.artwork_title;" in html
+
+
+@respx.mock
+async def test_drive_key_stays_out_of_the_log(caplog):
+    """The Drive API takes its key as a URL parameter, and httpx logs every
+    request URL at INFO. People paste this log into bug reports."""
+    import logging
+
+    respx.get("https://www.googleapis.com/drive/v3/files/folder123").respond(json={"name": "Prints"})
+    caplog.set_level(logging.INFO)
+    assert await server._drive_get_folder_name("folder123", "AIzaSECRETKEY") == "Prints"
+    assert "AIzaSECRETKEY" not in caplog.text
+
+
+async def test_thumbnail_batch_is_tried_right_after_boot(client, mock_tv, monkeypatch):
+    """time.monotonic() counts from boot on Linux. Docent started by a home
+    server at boot must still try the TV's batch call, not act as though
+    it failed a moment ago."""
+    import time
+
+    monkeypatch.setattr(time, "monotonic", lambda: 5.0)
+    mock_tv.get_thumbnail_list.return_value = {"ART001.jpg": b"\xff\xd8\xff\xe0thumb1"}
+    data = (await client.post("/api/thumbnails", json={"content_ids": ["ART001"]})).json()
+    assert data["fallback"] is False
+    assert "ART001" in data["thumbnails"]
+    diag = (await client.get("/api/thumbnails/diag")).json()
+    assert diag["circuit_breaker_active"] is False
+    assert diag["circuit_breaker_seconds_remaining"] == 0
+
+
+async def test_cancelling_a_tv_call_is_not_lost(monkeypatch):
+    """On Python 3.10 and 3.11, asyncio.wait_for drops a cancellation that
+    lands as the awaited call finishes (cpython gh-86296). A cancelled
+    background prefetch then carried on into its five-minute retry sleep, so
+    stopping Docent could hang for minutes."""
+    import asyncio
+    import threading
+    import time
+    from unittest.mock import MagicMock
+
+    monkeypatch.setattr(server, "_ensure_tv_connection", lambda: MagicMock())
+    ran = threading.Event()
+
+    def job(art):
+        ran.set()
+        return "done"
+
+    task = asyncio.create_task(server._tv_op(job, attempts=1, timeout=5))
+    while not ran.is_set():
+        await asyncio.sleep(0)
+    time.sleep(0.05)  # hold the loop: the call has finished before the cancel is seen
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task

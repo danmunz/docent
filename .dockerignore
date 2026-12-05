@@ -15,3 +15,9 @@ api_usage.json
 artwork_meta.json
 collections.json
 drive_sync.json
+atmosphere_history.json
+*.bak
+*.corrupt.*
+.DS_Store
+.claude
+docent

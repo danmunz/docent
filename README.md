@@ -15,7 +15,7 @@ Send any image to your Samsung Frame TV with one click.
 >
 > _"Brilliant, found my next weekend project."_ — [The Verge](https://www.theverge.com/tech/940510/docent-is-a-free-open-source-art-gallery-manager-for-your-frame-tv)
 
-Docent is a local web app that puts art on your TV. Drop an image in, press **"Display on Frame,"** and it appears on your screen — no Samsung app, no USB drive, no cloud upload. It also manages your full gallery with a museum-quality interface: browse, organize into collections, crop to 16:9, and swap what's showing anytime. Add AI art identification, weather-aware recommendations, and Google Drive import.
+Docent is a local web app that puts art on your TV. Drop an image in, press **Show on the Frame**, and it appears on your screen — no Samsung app, no USB drive, no cloud upload. It also manages your full gallery with a museum-quality interface: browse, organize into collections, crop to 16:9, and swap what's showing anytime. Add AI art identification, weather-aware recommendations, and Google Drive import.
 
 <p align="center">
   <img src="assets/images/docent_working.jpeg" alt="A laptop running Docent in front of a Samsung Frame TV displaying the selected artwork" width="700">
@@ -23,21 +23,24 @@ Docent is a local web app that puts art on your TV. Drop an image in, press **"D
 
 ## Features
 
-- **One-click display** — browse your gallery and press "Display on Frame" to instantly show any artwork on your TV. No Samsung app needed
-- Drag-and-drop upload with 16:9 compliance checking and built-in crop editor — images go straight to your TV's storage
-- Dense gallery grid with hover title overlays, lazy-loaded thumbnails, lightbox preview, and keyboard navigation
+- **One-click display** — browse your gallery and press **Show on the Frame** to put any artwork on your TV. No Samsung app needed
+- Drag-and-drop upload in three steps (review, crop, send) with a 16:9 crop editor that suggests a crop and warns when a picture is too small to look sharp — images go straight to your TV's storage
+- Collection mosaic with lazy-loaded thumbnails, a details drawer with a wall label for each work, a full screen view that shows the work bare or in its matte, and keyboard navigation (arrow keys move between tiles)
+- Favorites, and details you can edit by hand (title, artist, year, medium, note) that a later re-analysis never overwrites
+- **Look up again** for any selection of works, with a time and cost estimate first
 - Automatic year grouping with adaptive bucketing and a sticky group navigation bar
-- Matte selection (shadow box, modern, panoramic) and bulk operations
-- Collections for organizing artwork into named groups
-- Dynamic favicon that recolors to match the currently displayed artwork
+- Matte selection (shadow box, modern, panoramic) and bulk operations. New work goes up without a matte unless you choose one, and Docent remembers your choice
+- Collections for organizing artwork into named groups, which you can rename or delete from the collection menu
+- Add to Home Screen on a phone or tablet
+- A tab icon that takes the colour of the artwork on the Frame
 - AI art analysis — two-stage pipeline using Google Vision for identification and Claude or OpenAI for rich analysis (artist, title, year, medium, movement, mood)
-- Wikipedia integration — every metadata field (artist, school, medium, year, title) links to Wikipedia; group headers when sorted by artist or movement become entry points too
+- Wikipedia links — the artist in the details drawer, the group headers when sorted by artist, movement, medium or year, and each pick in Atmosphere
 - Atmosphere — weather-aware recommendations that present three curated picks matched to local conditions, with poetic curator's notes and a variety engine that avoids repeats
 - Google Drive sync — import artwork from a shared folder
-- Art Mode toggle, brightness/color temperature controls, and slideshow configuration
-- API usage tracking with per-model token counts and cost estimates
+- Art Mode toggle in the header
+- A monthly estimate of AI calls, tokens and cost in Settings
 - Health check endpoint (`/health`) for Docker and monitoring — returns data file integrity, directory writability, and uptime
-- Museum gallery design with light palette, serif typography, and curated motion
+- Silkscreen design: a paper ground, ink keylines, and pigment colour fields drawn from the artwork itself, with Archivo headlines and Newsreader wall labels
 - One-click `Docent.command` launcher with guided setup for non-technical users
 
 ## Quick Start
@@ -92,13 +95,13 @@ Docent's analysis pipeline has two stages:
 1. **Google Vision** (optional) — reverse-image searches museum databases and art sites to identify the painting. Free for 1,000 images/month. Results are passed as context to Stage 2.
 2. **Claude or OpenAI** — analyzes the artwork image (with Vision hints when available) and returns artist, title, year, medium, art movement, mood, and a description.
 
-Configure everything through the **Settings** modal (gear icon in the header):
+Configure everything in **Settings** (in the header):
 
-- **Identification** — toggle Google Vision on/off and enter your [Cloud Vision API key](https://console.cloud.google.com/apis/library/vision.googleapis.com)
-- **Analysis** — choose Claude or OpenAI, select a model, and enter your API key
-- **Automation** — enable auto-analysis on upload
+- **Recognition and cropping** — turn Google Vision on or off and enter your [Cloud Vision API key](https://console.cloud.google.com/apis/library/vision.googleapis.com)
+- **Descriptions and moods** — choose Claude or OpenAI, pick a model, enter your API key, and turn on analysis of new uploads
+- **Catch up** — analyze every work that has not been looked up yet, or re-analyze the whole collection, with a time and cost estimate first
 
-Artwork is analyzed on upload (if auto-analyze is enabled), or manually via the "Analyze" button in the detail panel. Batch analysis is available in Settings.
+Artwork is analyzed on upload (if analysis of new uploads is on), by hand with **Look it up** in the details drawer, or for several works at once: select them and choose **Look up again**. If you edit a work's details, your edits stay in place through any later re-analysis; empty a field to go back to Docent's version.
 
 ### Models and Costs
 
@@ -116,25 +119,26 @@ Rough monthly example with Sonnet 5: upload 20 images (~4c), daily Atmosphere fo
 
 ## Atmosphere
 
-Click the cloud icon in the header. Docent reads your local weather via browser geolocation and the National Weather Service API (with Open-Meteo as fallback), matches it against your gallery's mood metadata, and presents three curated picks — each with a short curator's note. The top recommendation is marked "Curator's pick." Artwork titles link to Wikipedia so you can keep reading.
+Click **Atmosphere** in the header. Docent reads your local weather via browser geolocation (or a city or zip code you type in, if the browser does not share a location) and the National Weather Service API (with Open-Meteo as fallback), matches it against your gallery's mood metadata, and presents three curated picks — each with a short curator's note. The top recommendation is marked "Curator's pick." Artwork titles link to Wikipedia so you can keep reading.
 
-Click "Display" on any card to send it to your Frame. Click "Try Again" to exclude all three and get fresh suggestions. Exclusions persist for 24 hours via localStorage, so reopening the modal continues where you left off. A variety engine tracks recommendation history and weights candidates to avoid repeating the same picks across sessions.
+Click **Show on the Frame** on any card to send it to your TV. Click **Three more** to set all three aside and get fresh suggestions. Exclusions persist for 24 hours via localStorage, so reopening the modal continues where you left off. A variety engine tracks recommendation history and weights candidates to avoid repeating the same picks across sessions.
 
 ## Learn More Links
 
-Once artwork is analyzed, every metadata field in the detail panel becomes a quiet Wikipedia link — hover to reveal the ↗ indicator, click to open in a new tab. Artist names link to biographies, art movements to their Wikipedia articles, years to "YYYY in art" pages, and titles to search results.
+Once artwork is analyzed, the artist's name in the details drawer links to their Wikipedia biography, and each title in Atmosphere links to a Wikipedia search.
 
-When you sort the gallery by Artist, School, or Medium, the group headers become links too. The links are invisible until you hover — they reward curiosity without adding visual noise. No API keys required; all URLs are constructed client-side from existing AI metadata.
+When you sort the collection by Artist, School, Medium, or Year, the group headers become quiet links too: artists and movements to their articles, mediums to search results, years to "YYYY in art" pages. They stay invisible until you hover, when a ↗ appears. No API keys required; all URLs are constructed client-side from existing AI metadata.
 
 ## Keyboard Shortcuts
 
 | Key | Action |
 |-----|--------|
-| `Escape` | Close lightbox / crop editor / settings / detail panel (innermost first) |
-| `Left` / `Right` | Navigate between artworks in the detail panel or lightbox |
+| `Escape` | Close the open dialog, full screen view, crop editor, or details drawer (innermost first) |
+| `Left` / `Right` | Move between artworks in the details drawer or full screen view |
+| Arrow keys | Move between tiles in the collection; `Enter` opens one |
 | `S` | Toggle selection mode |
 | `R` | Refresh artwork grid |
-| `Delete` / `Backspace` | Delete selected artwork (when in selection mode) |
+| `Delete` / `Backspace` | Remove the selected artwork from the Frame, after asking (in selection mode) |
 
 ## Configuration
 
@@ -153,7 +157,7 @@ Copy `.env.example` to `.env` and edit:
 | `DOCENT_TV_ATTEMPTS` | `3` | How many times to retry establishing a TV connection (the Frame often accepts the socket without answering the art handshake) |
 | `DOCENT_TV_RETRY_DELAY` | `2` | Seconds to wait between TV connection attempts |
 | `DOCENT_RELOAD` | *(off)* | Set to `1` to enable uvicorn auto-reload (development only — off by default so writing data files can't restart the server mid-operation) |
-| `DOCENT_HOST` | `0.0.0.0` | Server bind address |
+| `DOCENT_HOST` | `0.0.0.0` | Server bind address. `0.0.0.0` lets phones and other computers on your network open Docent; `127.0.0.1` keeps it to this computer. See [Security](#security). |
 | `DOCENT_PORT` | `8000` | Server port |
 | `DOCENT_LOG_LEVEL` | `INFO` | Log level (`DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL`) |
 | `DOCENT_DATA_DIR` | project root | Directory for data files (`.tv-token`, caches, JSON config) |
@@ -161,6 +165,30 @@ Copy `.env.example` to `.env` and edit:
 ### AI and Sync Configuration
 
 API keys for Claude, OpenAI, and Google Vision are managed through the Settings modal in the browser — not via environment variables or config files. Settings are stored locally in `ai_config.json` (auto-created, git-ignored).
+
+## Security
+
+Docent has no password. Anyone who can open its page can show, change and remove the art on your Frame, and run AI lookups that bill your API keys. Docent never shows the keys themselves in full. On a home network you trust, that's fine, and it's how your phone reaches Docent. Past that:
+
+- **Don't expose port 8000 to the internet.** Don't forward it on your router, and don't put it behind a public reverse proxy or tunnel unless you add your own sign-in in front of it.
+- **To use Docent away from home,** connect to your home network over a VPN such as [Tailscale](https://tailscale.com) or WireGuard instead of opening a port.
+- **On a network you share** (guest Wi-Fi, a dorm, an office), everyone on it can reach Docent. Set `DOCENT_HOST=127.0.0.1` to keep it to the computer it runs on; phones and other computers then can't open it.
+
+## Troubleshooting
+
+### Docent can't reach the TV after its IP address changes
+
+Your router may give the Frame a new IP address after a reboot or when its lease runs out, and Docent then can't find it.
+
+1. On the TV, find its current address: **Settings → General → Network → Network Status**.
+2. Quick fix: put that address in `DOCENT_TV_IP` in your `.env` (or the `-e DOCENT_TV_IP=` of your Docker command) and restart Docent.
+3. Lasting fix: in your router's admin page, reserve that address for the TV. Routers call this a *DHCP reservation*, *address reservation* or *static lease*. [How-To Geek has a walkthrough](https://www.howtogeek.com/662002/how-to-assign-static-ip-addresses-in-your-router/).
+
+If the TV is asleep rather than moved, set `DOCENT_TV_MAC` so Docent can wake it.
+
+### The TV never asks to allow Docent
+
+The first connection shows a prompt on the TV. If you missed it or chose Deny, find the device list on the TV (usually **Settings → General → External Device Manager → Device Connection Manager → Device List**; the names vary a little by model year), allow Docent there, and reload the page.
 
 ## Project Structure
 
@@ -170,12 +198,13 @@ docent/
   server.py          # FastAPI backend — TV control, AI pipeline, Drive sync
   index.html         # Single-page frontend (vanilla HTML/CSS/JS)
   assets/            # Logo, fonts, and sample artwork
-  tests/             # 90 integration tests, run via pre-commit hook
+  tests/             # 200+ tests, run via pre-commit hook
+  CHANGELOG.md       # What changed in each release
   pyproject.toml     # Dependencies and project metadata
   .env.example       # Environment variable template
 ```
 
-Data files are auto-created on first run and git-ignored: `.tv-token`, `ai_config.json`, `api_usage.json`, `drive_sync.json`, `artwork_meta.json`, `collections.json`.
+Data files are auto-created on first run and git-ignored: `.tv-token`, `ai_config.json`, `api_usage.json`, `drive_sync.json`, `artwork_meta.json`, `collections.json`, `atmosphere_history.json`. Docent keeps a `.bak` copy of each JSON file from before its last save.
 
 ## Docker
 
@@ -189,7 +218,7 @@ docker run -d --network host -e DOCENT_TV_IP=192.168.1.XXX -v docent-data:/data 
 
 Open **http://localhost:8000** in your browser. Replace `192.168.1.XXX` with your Frame TV's IP address.
 
-**Docker Compose** (if you prefer):
+**Docker Compose** (if you prefer; the compose file uses the published image, or uncomment `build: .` to build from source):
 
 ```bash
 git clone https://github.com/danmunz/docent.git
@@ -199,7 +228,9 @@ cp .env.example .env
 docker compose up -d
 ```
 
-`--network host` is recommended so the server can reach your TV on the local network. Data (artwork metadata, caches, TV token) persists in the `docent-data` volume.
+`--network host` is recommended so the server can reach your TV on the local network. It also makes Docent reachable on port 8000 from your whole network, so read [Security](#security) before you forward that port anywhere. Data (artwork metadata, caches, TV token) persists in the `docent-data` volume.
+
+**Upgrading:** `latest` follows the newest release, so `docker pull ghcr.io/danmunz/docent:latest` and recreating the container moves you to it. Your data volume carries over. To stay on a version, use its tag, for example `ghcr.io/danmunz/docent:1.5.2`. See [CHANGELOG.md](CHANGELOG.md) for what changed.
 
 The image includes a `HEALTHCHECK` that polls `/health` every 30 seconds. Container orchestrators (Docker, Portainer, Unraid) will automatically mark the container unhealthy if data files are corrupt or the data directory is unwritable.
 
@@ -210,7 +241,7 @@ The image includes a `HEALTHCHECK` that polls `/health` every 30 seconds. Contai
 uv run python3 server.py
 
 # Run tests
-uv run python3 -m pytest
+PYTHONPATH=. uv run pytest -x -q
 
 # Install with test dependencies
 uv pip install -e ".[test]"
@@ -224,6 +255,8 @@ Built on:
 
 - **[samsung-tv-ws-api](https://github.com/xchwarze/samsung-tv-ws-api)** by [xchwarze](https://github.com/xchwarze) (LGPL-3.0) — Samsung Smart TV WebSocket communication with Art Mode support. The core dependency.
 - **[FastAPI](https://github.com/fastapi/fastapi)** (MIT), **[Uvicorn](https://github.com/encode/uvicorn)** (BSD-3-Clause), **[Pillow](https://github.com/python-pillow/Pillow)** (HPND), **[httpx](https://github.com/encode/httpx)** (BSD-3-Clause), **[python-multipart](https://github.com/Kludex/python-multipart)** (Apache-2.0)
+
+Typefaces: [Afacad](https://github.com/Dicotype/Afacad), [Archivo](https://github.com/Omnibus-Type/Archivo), and [Newsreader](https://github.com/productiontype/Newsreader), all under the SIL Open Font License (licenses in `assets/fonts/`).
 
 AI identification uses the [Google Cloud Vision API](https://cloud.google.com/vision/docs/detecting-web). Analysis supports the [Claude Messages API](https://docs.anthropic.com/en/api/messages) and [OpenAI Chat Completions API](https://platform.openai.com/docs/api-reference/chat).
 

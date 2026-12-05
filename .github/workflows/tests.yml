@@ -1,0 +1,43 @@
+name: Tests
+
+# Runs the test suite on every push (branches and tags) and every pull
+# request, so a contributor's change and a release tag are tested the same
+# way the local pre-commit hook tests them.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: tests-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  pytest:
+    name: pytest (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # 3.13 is what the Docker image runs; 3.10 is the oldest pyproject allows.
+        python: ["3.13", "3.10"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: ${{ matrix.python }}
+          enable-cache: true
+
+      - name: Install
+        run: uv sync --locked --extra test
+
+      - name: Test
+        # --durations lists the slowest tests; faulthandler_timeout dumps every
+        # thread's stack if one test runs past a minute, so a hang explains itself.
+        run: uv run pytest -q --durations=10 -o faulthandler_timeout=60
+        env:
+          PYTHONPATH: .
