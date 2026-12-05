@@ -136,6 +136,43 @@ class TestExtractIdentification:
         _, artist, _ = server._extract_identification(web)
         assert artist == ""
 
+    def test_generic_best_guess_does_not_become_the_title(self):
+        # #103, from #71: "artwork" was the title and the real title the artist.
+        web = {
+            "bestGuessLabels": [{"label": "artwork"}],
+            "webEntities": [
+                {"description": "Sunset on the Seine at Lavacourt, Winter Effect", "score": 0.93},
+                {"description": "Claude Monet", "score": 0.71},
+                {"description": "Painting", "score": 0.6},
+            ],
+        }
+        title, artist, _ = server._extract_identification(web)
+        assert title == "Sunset on the Seine at Lavacourt, Winter Effect"
+        assert artist == "Claude Monet"
+
+    def test_title_like_entity_is_never_the_artist(self):
+        web = {
+            "bestGuessLabels": [{"label": "Water Lilies"}],
+            "webEntities": [
+                {"description": "Water Lilies", "score": 1.1},
+                {"description": "Bridge over a Pond of Water Lilies", "score": 0.9},
+            ],
+        }
+        title, artist, _ = server._extract_identification(web)
+        assert title == "Water Lilies"
+        assert artist == ""
+
+    def test_names_with_particles_still_count_as_artists(self):
+        for name in ("Vincent van Gogh", "Leonardo da Vinci", "Pieter Bruegel the Elder"):
+            web = {"bestGuessLabels": [{"label": "A landscape"}],
+                   "webEntities": [{"description": name, "score": 0.8}]}
+            assert server._extract_identification(web)[1] == name
+
+    def test_entities_alone_give_a_hint(self):
+        web = {"webEntities": [{"description": "Edward Hopper", "score": 0.9}]}
+        title, artist, _ = server._extract_identification(web)
+        assert (title, artist) == ("", "Edward Hopper")
+
 
 # ---------------------------------------------------------------------------
 # _extract_folder_id

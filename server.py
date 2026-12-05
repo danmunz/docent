@@ -2188,7 +2188,18 @@ _MUSEUM_DOMAINS = (
 _GENERIC_TERMS = frozenset((
     "painting", "art", "oil painting", "poster", "japanese art",
     "artwork", "print", "canvas", "illustration",
+    "work of art", "visual arts", "modern art", "art painting",
+    "picture", "picture frame", "image", "photograph",
 ))
+# Words that turn up in titles ("Sunset on the Seine at Lavacourt") but
+# hardly ever in an artist's name.
+_TITLE_WORDS = frozenset(("on", "at", "in", "with", "and", "from", "under", "near"))
+
+
+def _looks_like_title(text: str) -> bool:
+    """True when a Vision web entity reads like a work's title, not a person."""
+    words = text.lower().split()
+    return "," in text or len(words) >= 6 or any(w in _TITLE_WORDS for w in words)
 
 
 def _extract_identification(web: dict) -> tuple[str, str, float]:
@@ -2198,7 +2209,10 @@ def _extract_identification(web: dict) -> tuple[str, str, float]:
 
     labels = web.get("bestGuessLabels", [])
     if labels:
-        title = labels[0].get("label", "")
+        guess = labels[0].get("label", "").strip()
+        # A best guess of "artwork" or "painting" names nothing (#103).
+        if guess.lower() not in _GENERIC_TERMS:
+            title = guess
 
     entities = web.get("webEntities", [])
     for e in entities:
@@ -2227,14 +2241,23 @@ def _extract_identification(web: dict) -> tuple[str, str, float]:
                 artist = m.group(2).strip()
                 break
 
-    if title and not artist:
+    if not artist:
+        # Web entities are a mix of the work's own name and its artist's.
+        # One that is the title, or reads like one, is never the artist; with
+        # no title yet, the first such entity is the best title hint (#103).
         for e in entities:
-            desc = e.get("description", "")
+            desc = e.get("description", "").strip()
             if not desc or e.get("score", 0) < 0.5:
                 continue
             if desc.lower() in _GENERIC_TERMS:
                 continue
             if any(w in desc.lower() for w in ("museum", "gallery", "institute")):
+                continue
+            if title and desc.lower() == title.lower():
+                continue
+            if _looks_like_title(desc):
+                if not title:
+                    title = desc
                 continue
             artist = desc
             break
