@@ -30,8 +30,8 @@ comes along as it is: there is no migration step, and you can go back to
 - **Favorites.** Heart a work and filter by it. Favorites are kept with
   Docent's own details, not on the TV.
 - **Edit a work's details by hand** (title, artist, year, medium, note).
-  Your edits stay through any later re-analysis; empty a field to go back to
-  Docent's version (#60).
+  Your edits stay through any later re-analysis, and sorting and grouping
+  follow them; empty a field to go back to Docent's version (#60).
 - **Look up a selection again.** Select works and choose "Look up again" to
   re-run the analysis on just those, with a time and cost estimate first
   (#88).
@@ -80,13 +80,28 @@ comes along as it is: there is no migration step, and you can go back to
 - Atmosphere cards name the artist once, under the title, instead of twice.
 - Group names from the analysis (medium, movement, mood) are escaped in the
   jump bar and section headers.
+- **Large libraries on a first start.** With hundreds of works and no
+  thumbnails cached yet, Docent fetched them all in the TV's order and the
+  page gave up after half a minute, so the tiles on screen could say "Tap to
+  retry" for many minutes. Now the thumbnails you're looking at are fetched
+  next, and the page waits for the rest as long as the TV is still sending
+  them (#67).
+- Tapping a work whose thumbnail didn't arrive opens it, as well as trying
+  the picture again.
+- A title you gave a work in 1.5 is kept, instead of the analysis title
+  taking its place.
+- In Safari: Enter in the title box saves, Escape closes Atmosphere from its
+  city field, and the crop editor's buttons stay in view on short screens and
+  phones.
+- "+ New collection" in the selection bar's menu puts the selected works in
+  the new collection.
 
 ### Under the hood
 
 - One helper masks API keys wherever they are shown (#26).
 - Runtime files (backups, caches, history) stay out of git and out of the
   Docker image.
-- 225 tests, including ones that load a v1.5 data folder and check that v2
+- 238 tests, including ones that load a v1.5 data folder and check that v2
   reads it unchanged and only ever adds to it.
 
 ### Upgrading from 1.5
