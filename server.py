@@ -1416,7 +1416,17 @@ async def delete_collection(collection_id: str):
         if len(data["collections"]) == before:
             raise HTTPException(404, "Collection not found")
         _save_collections(data)
-    return {"ok": True}
+    # A Drive sync that filed new works into this collection now files them
+    # under All artwork, which is what it would do anyway with the collection gone.
+    syncs_moved = 0
+    drive = _load_drive_sync()
+    for sync in drive.get("syncs", []):
+        if sync.get("target") == collection_id:
+            sync["target"] = "all"
+            syncs_moved += 1
+    if syncs_moved:
+        _save_drive_sync(drive)
+    return {"ok": True, "syncs_moved": syncs_moved}
 
 
 @app.post("/api/collections/{collection_id}/items")

@@ -184,3 +184,15 @@ class TestV2Completion:
         # #30
         assert "moveCardFocus(e.target, e.key)" in js_source
         assert "function moveCardFocus(" in js_source
+
+    def test_active_collection_can_be_renamed_and_deleted(self, js_source):
+        menu = js_source.split("function renderCollectionFilter()", 1)[1].split("\n    }\n", 1)[0]
+        assert "renameActiveCollection()" in menu
+        assert "deleteActiveCollection()" in menu
+        rename = js_source.split("async function renameActiveCollection()", 1)[1].split("\n    }\n", 1)[0]
+        assert "method: 'PUT'" in rename
+        delete = js_source.split("async function deleteActiveCollection()", 1)[1].split("\n    }\n", 1)[0]
+        assert "method: 'DELETE'" in delete
+        assert "tone: 'danger'" in delete
+        # The confirm says the works themselves are kept.
+        assert "on the Frame and in Docent" in delete

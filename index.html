@@ -243,6 +243,7 @@
   .sg-popmenu .count { font-size: 17px; color: var(--sg-muted); }
   .sg-popmenu .rule { height: 2px; margin: 6px 0; background: var(--sg-ink); }
   .sg-popmenu .add { justify-content: flex-start; gap: 8px; font-weight: 600; color: var(--sg-ultra); }
+  .sg-popmenu .danger { color: var(--sg-verm); }
 
   @container (max-width: 860px) {
     .sg-wide { display: none !important; }
@@ -1804,6 +1805,8 @@
         document.getElementById('askModal').classList.add('active');
         // A destructive question starts on Cancel; a prompt starts in its field.
         (o.input ? input : o.tone === 'danger' ? document.getElementById('askCancel') : ok).focus({ preventScroll: true });
+        // A prefilled field starts selected, so typing replaces it.
+        if (o.input?.value) input.select();
       });
     }
 
@@ -3701,7 +3704,53 @@
         opt('', 'All artwork', new Set(artItems.map(a => a.content_id)).size) +
         collections.map(c => opt(c.id, c.name, c.content_ids.length)).join('') +
         '<span class="rule" aria-hidden="true"></span>' +
-        '<button class="add" onclick="closeMenus(); createCollection()">+ New collection</button>';
+        '<button class="add" onclick="closeMenus(); createCollection()">+ New collection</button>' +
+        (active
+          ? `<button onclick="closeMenus(); renameActiveCollection()">Rename ${esc(active.name)}</button>` +
+            `<button class="danger" onclick="closeMenus(); deleteActiveCollection()">Delete ${esc(active.name)}</button>`
+          : '');
+    }
+
+    // Rename or delete the collection being shown. Deleting one never touches
+    // the works in it.
+    async function renameActiveCollection() {
+      const col = collections.find(c => c.id === activeCollectionId);
+      if (!col) return;
+      const name = await ask({
+        label: 'Rename collection', headline: 'rename it', pop: 'var(--sg-ochre)',
+        act: 'Rename', input: { label: 'Collection name', value: col.name },
+      });
+      if (!name || name === col.name) return;
+      try {
+        await api(`/collections/${encodeURIComponent(col.id)}`, { method: 'PUT', body: { name } });
+        await loadCollections();
+        renderGrid();
+        toast('Renamed to ' + name, 'success');
+      } catch (e) {
+        toast('Could not rename it. ' + _extractError(e), 'error');
+      }
+    }
+
+    async function deleteActiveCollection() {
+      const col = collections.find(c => c.id === activeCollectionId);
+      if (!col) return;
+      const n = col.content_ids.length;
+      const ok = await ask({
+        label: 'Delete collection', headline: 'delete this collection?', pop: 'var(--sg-verm)', ink: 'var(--sg-white)',
+        body: `${col.name} goes away. ${n === 1 ? 'The work in it stays' : `The ${n} works in it stay`} on the Frame and in Docent.`,
+        act: 'Delete collection', tone: 'danger',
+      });
+      if (!ok) return;
+      try {
+        const res = await api(`/collections/${encodeURIComponent(col.id)}`, { method: 'DELETE' });
+        activeCollectionId = null;
+        await loadCollections();
+        renderGrid();
+        const moved = res?.syncs_moved || 0;
+        toast('Deleted ' + col.name + (moved ? `. ${moved === 1 ? 'Its Drive sync now adds' : `Its ${moved} Drive syncs now add`} to All artwork.` : ''), 'success');
+      } catch (e) {
+        toast('Could not delete it. ' + _extractError(e), 'error');
+      }
     }
 
     function toggleCollectionMenu(e) {
@@ -3728,7 +3777,7 @@
         await loadCollections();
         toast('Made ' + name, 'success');
       } catch (e) {
-        toast('Failed: ' + e.message, 'error');
+        toast('Could not make it. ' + _extractError(e), 'error');
       }
     }
 
@@ -3753,9 +3802,10 @@
           body: { content_ids: [...selectedIds] },
         });
         await loadCollections();
-        toast(`Added ${selectedIds.size} item(s) to collection`, 'success');
+        const name = collections.find(c => c.id === collectionId)?.name || 'the collection';
+        toast(`Added ${selectedIds.size} to ${name}`, 'success');
       } catch (e) {
-        toast('Failed: ' + e.message, 'error');
+        toast('Could not add them. ' + _extractError(e), 'error');
       }
     }
 

@@ -198,6 +198,20 @@ class TestCollections:
         resp = await client.delete(f"/api/collections/{col['id']}")
         assert resp.status_code == 404
 
+    async def test_deleting_a_collection_moves_its_drive_syncs_to_all(self, client, tmp_data_dir):
+        col = (await client.post("/api/collections", json={"name": "Winter"})).json()
+        other = (await client.post("/api/collections", json={"name": "Summer"})).json()
+        syncs = {"api_key": "", "syncs": [
+            {"id": "s1", "folder_id": "f1", "target": col["id"], "file_map": {}},
+            {"id": "s2", "folder_id": "f2", "target": other["id"], "file_map": {}},
+            {"id": "s3", "folder_id": "f3", "target": "all", "file_map": {}},
+        ]}
+        (tmp_data_dir / "drive_sync.json").write_text(json.dumps(syncs))
+        resp = await client.delete(f"/api/collections/{col['id']}")
+        assert resp.json() == {"ok": True, "syncs_moved": 1}
+        saved = json.loads((tmp_data_dir / "drive_sync.json").read_text())
+        assert [s["target"] for s in saved["syncs"]] == ["all", other["id"], "all"]
+
 
 # ---------------------------------------------------------------------------
 # Artwork metadata
