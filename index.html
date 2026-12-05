@@ -1919,7 +1919,7 @@
     function computeYearBuckets(items) {
       const years = [];
       for (const item of items) {
-        const y = parseYearForSort(artworkMeta[item.content_id]?.ai_meta?.year);
+        const y = parseYearForSort(effectiveMeta(item.content_id).year);
         if (y !== Infinity) years.push(y);
       }
       if (years.length === 0) return [];
@@ -2039,7 +2039,7 @@
       // Group key: what visually partitions the grid into sections.
       const getGroupKey = (item) => {
         const meta = artworkMeta[item.content_id];
-        const ai = meta?.ai_meta;
+        const ai = effectiveMeta(item.content_id);
         switch (currentSort) {
           case 'artist': return ai?.artist ? artistBucketLetter(ai.artist) : missingKey(item);
           case 'year': return getYearBucket(ai?.year, yearBuckets) || missingKey(item);
@@ -2072,7 +2072,7 @@
       // by surname \u2192 full name \u2192 title; for vibes by keyword \u2192 title.
       const getSortVal = (item) => {
         const meta = artworkMeta[item.content_id];
-        const ai = meta?.ai_meta;
+        const ai = effectiveMeta(item.content_id);
         if (currentSort === 'year') {
           const y = parseYearForSort(ai?.year);
           return y === Infinity ? getGroupKey(item) : y;
@@ -2107,7 +2107,7 @@
       let seenNames = null;  // artist names already listed in the current bucket
       for (const item of sorted) {
         const key = getGroupKey(item);
-        const ai = artworkMeta[item.content_id]?.ai_meta;
+        const ai = effectiveMeta(item.content_id);
         if (key !== lastKey) {
           const isMissing = key.startsWith(MISSING_PREFIX);
           const bare = isMissing ? key.slice(MISSING_PREFIX.length) : key;
@@ -2319,6 +2319,23 @@
       return thumbCache[id] || '/api/thumbnail/' + encodeURIComponent(id);
     }
 
+    // The plain title the server gives a work from its analysis (mirrors
+    // _title_from_analysis in server.py): "Title - Artist", or "" for none.
+    function titleFromAnalysis(ai) {
+      const t = ai?.title || '';
+      if (t === 'Untitled' || t === 'Unknown' || !t) return '';
+      const a = ai.artist || '';
+      return a && a !== 'Unknown' ? `${t} - ${a}` : t;
+    }
+
+    // The artist, year and medium a work is sorted and grouped by: hand edits
+    // first, then the analysis, as artInfo() shows them.
+    function effectiveMeta(id) {
+      const m = artworkMeta[id] || {};
+      const ai = m.ai_meta || {}, u = m.user_meta || {};
+      return { ...ai, artist: u.artist || ai.artist, year: u.year || ai.year, medium: u.medium || ai.medium };
+    }
+
     // What a person reads about a work: their own edits first, then the analysis.
     function artInfo(id) {
       const m = artworkMeta[id] || {};
@@ -2326,7 +2343,11 @@
       const u = m.user_meta || {};
       const known = v => (v && !/^(unknown|n\/a|untitled)$/i.test(String(v).trim())) ? String(v) : '';
       const artist = u.artist || known(ai.artist);
-      let title = u.title || known(ai.title);
+      // A work renamed in 1.5.x keeps the name only in its plain title, so a
+      // plain title that isn't the one the analysis gave it wins over the analysis.
+      const fromAnalysis = titleFromAnalysis(ai);
+      const renamed = !!(fromAnalysis && m.title && m.title !== fromAnalysis);
+      let title = u.title || (renamed ? '' : known(ai.title));
       if (!title) {
         const item = artItems.find(a => a.content_id === id) || { content_id: id };
         title = getArtworkTitle(item);

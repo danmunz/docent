@@ -220,6 +220,20 @@ class TestV2Completion:
         assert "if (e.key !== 'Escape' || e.target.id === 'askInput') return;" in handler
         assert "cancelEditDetails()" in handler
 
+    def test_a_title_renamed_in_v1_wins_over_the_analysis(self, js_source):
+        # 1.5.x kept a rename only in the plain title; the analysis must not hide it.
+        info = js_source.split("function artInfo(id)", 1)[1].split("\n    }\n", 1)[0]
+        assert "m.title !== fromAnalysis" in info
+        assert "u.title || (renamed ? '' : known(ai.title))" in info
+
+    def test_grouping_uses_hand_edited_details(self, js_source):
+        # A corrected artist, year or medium regroups the work, as the tile shows it.
+        grouped = js_source.split("function getSortedGroupedItems(items)", 1)[1].split("\n    }\n", 1)[0]
+        assert "?.ai_meta" not in grouped
+        assert grouped.count("effectiveMeta(item.content_id)") == 3
+        years = js_source.split("function computeYearBuckets(items)", 1)[1].split("\n    }\n", 1)[0]
+        assert "effectiveMeta(item.content_id).year" in years
+
     def test_enter_in_the_title_saves_the_details(self, html_source):
         # The title box is a textarea (long titles wrap) but takes no line
         # breaks: Enter saves, as it does in the other fields and did in v1.
