@@ -190,6 +190,10 @@ If the TV is asleep rather than moved, set `DOCENT_TV_MAC` so Docent can wake it
 
 The first connection shows a prompt on the TV. If you missed it or chose Deny, find the device list on the TV (usually **Settings → General → External Device Manager → Device Connection Manager → Device List**; the names vary a little by model year), allow Docent there, and reload the page.
 
+### Show on the Frame is slow, or says the Frame didn't answer
+
+Sometimes a Frame puts the work up but never confirms it, most often right after a batch of uploads. Docent tries three times. Before each retry it checks what the TV is showing, and stops if the work is already up. After 20 seconds the page says the Frame is slow to answer, and it waits up to 90 seconds before giving up. If it ends with "The Frame didn't answer in time", look at the TV: the work is often up anyway. If not, wait a minute and press **Show on the Frame** again.
+
 ## Project Structure
 
 ```
