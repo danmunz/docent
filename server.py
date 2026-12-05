@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+# Keep in step with pyproject.toml (a test checks).
+__version__ = "2.0.0"
+
 import asyncio
 import base64
 import io
@@ -581,7 +584,7 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="Docent", lifespan=lifespan)
+app = FastAPI(title="Docent", version=__version__, lifespan=lifespan)
 app.mount("/assets", StaticFiles(directory=Path(__file__).parent / "assets"), name="assets")
 
 
@@ -629,7 +632,7 @@ async def health():
 
     payload = {
         "status": status,
-        "version": "1.0.1",
+        "version": __version__,
         "tv_ip": TV_IP,
         "data_dir": str(DATA_DIR),
         "data_files": files,
