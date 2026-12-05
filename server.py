@@ -2203,6 +2203,7 @@ _GENERIC_TERMS = frozenset((
     "artwork", "print", "canvas", "illustration",
     "work of art", "visual arts", "modern art", "art painting",
     "picture", "picture frame", "image", "photograph",
+    "style", "font", "text", "graphics", "design", "pattern",
 ))
 # Words that turn up in titles ("Sunset on the Seine at Lavacourt") but
 # hardly ever in an artist's name.

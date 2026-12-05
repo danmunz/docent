@@ -150,6 +150,12 @@ class TestExtractIdentification:
         assert title == "Sunset on the Seine at Lavacourt, Winter Effect"
         assert artist == "Claude Monet"
 
+    def test_vague_best_guesses_are_dropped(self):
+        # Seen on a real Frame: a text card came back as "style" (score 0.28).
+        for guess in ("style", "Font", "text"):
+            web = {"bestGuessLabels": [{"label": guess}]}
+            assert server._extract_identification(web)[0] == ""
+
     def test_title_like_entity_is_never_the_artist(self):
         web = {
             "bestGuessLabels": [{"label": "Water Lilies"}],
