@@ -891,6 +891,33 @@ class TestUserMeta:
         assert resp.status_code == 200
         assert "user_meta" not in server._load_artwork_meta()["artwork"]["ID1"]
 
+    async def test_emptying_a_hand_title_brings_back_docents(self, client, tmp_data_dir):
+        # "Empty a field to go back to Docent's version" covers the plain title
+        # too, since sorting, grouping and Atmosphere read that one.
+        meta = {"artwork": {
+            "ID1": {"title": "Nighthawks - Edward Hopper",
+                    "ai_meta": {"title": "Nighthawks", "artist": "Edward Hopper"}},
+            "ID2": {"title": "IMG_0042", "original_filename": "IMG_0042.jpg"},
+        }}
+        (tmp_data_dir / "artwork_meta.json").write_text(json.dumps(meta))
+        for cid in ("ID1", "ID2"):
+            await client.put(f"/api/artwork-meta/{cid}", json={"user_meta": {"title": "Mine", "artist": "Me"}})
+            assert server._load_artwork_meta()["artwork"][cid]["title"] == "Mine"
+            resp = await client.put(f"/api/artwork-meta/{cid}", json={"user_meta": {"title": "", "artist": "Me"}})
+            assert resp.status_code == 200
+        saved = server._load_artwork_meta()["artwork"]
+        assert saved["ID1"]["title"] == "Nighthawks - Edward Hopper"
+        assert saved["ID1"]["user_meta"] == {"artist": "Me"}
+        assert saved["ID2"]["title"] == "IMG_0042"
+
+    async def test_an_edit_without_a_hand_title_leaves_the_title_alone(self, client, tmp_data_dir):
+        # A title renamed in v1 (no user_meta) is kept when only the artist changes.
+        meta = {"artwork": {"ID1": {"title": "Renamed in v1", "ai_meta": {"title": "Nighthawks"}}}}
+        (tmp_data_dir / "artwork_meta.json").write_text(json.dumps(meta))
+        await client.put("/api/artwork-meta/ID1", json={"user_meta": {"artist": "Me"}})
+        await client.put("/api/artwork-meta/ID1", json={"user_meta": {}})
+        assert server._load_artwork_meta()["artwork"]["ID1"]["title"] == "Renamed in v1"
+
     @pytest.mark.parametrize("bad", [
         "not an object",
         {"wikipedia_url": "https://example.org"},

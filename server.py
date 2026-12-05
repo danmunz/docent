@@ -1505,14 +1505,20 @@ async def update_artwork_meta(content_id: str, body: dict):
         entry = data["artwork"][content_id]
         if "user_meta" in body:
             user_meta = _validate_user_meta(body["user_meta"])
+            had_hand_title = bool((entry.get("user_meta") or {}).get("title"))
             if user_meta:
                 entry["user_meta"] = user_meta
-                # Keep the plain title (sorting, Atmosphere, the Frame's own
-                # label) in step with a hand-written one.
-                if user_meta.get("title"):
-                    entry["title"] = user_meta["title"]
             else:
                 entry.pop("user_meta", None)
+            # Keep the plain title (sorting, grouping, Atmosphere) in step with
+            # a hand-written one, and give Docent's back when that is emptied.
+            if user_meta.get("title"):
+                entry["title"] = user_meta["title"]
+            elif had_hand_title:
+                restored = (_title_from_analysis(entry.get("ai_meta") or {})
+                            or Path(entry.get("original_filename") or "").stem)
+                if restored:
+                    entry["title"] = restored
         for key, value in body.items():
             if key not in _ALLOWED_META_KEYS:
                 continue
@@ -2014,17 +2020,24 @@ async def _analyze_artwork(content_id: str) -> dict:
         current_title = meta["artwork"][content_id].get("title", "")
         if meta["artwork"][content_id].get("user_meta", {}).get("title"):
             pass  # a hand-written title outranks whatever the analysis found
-        elif ai_title not in ("Untitled", "Unknown", ""):
-            display = ai_title
-            if artist and artist != "Unknown":
-                display = f"{ai_title} - {artist}"
-            meta["artwork"][content_id]["title"] = display
+        elif _title_from_analysis(ai_meta):
+            meta["artwork"][content_id]["title"] = _title_from_analysis(ai_meta)
         elif not current_title:
             meta["artwork"][content_id]["title"] = ai_title
         _save_artwork_meta(meta)
         saved_title = meta["artwork"][content_id].get("title")
 
     return {"ai_meta": ai_meta, "title": saved_title}
+
+
+def _title_from_analysis(ai_meta: dict) -> str:
+    """The plain title an analysis gives a work: "Title - Artist", or "" if
+    it found no title."""
+    title = ai_meta.get("title") or ""
+    if title in ("Untitled", "Unknown", ""):
+        return ""
+    artist = ai_meta.get("artist") or ""
+    return f"{title} - {artist}" if artist and artist != "Unknown" else title
 
 
 async def _call_claude_vision(
