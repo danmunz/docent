@@ -1198,7 +1198,7 @@
         <div class="up-foot" id="uploadControls">
           <div class="up-matte">
             <span class="up-sub">Matte for this batch</span>
-            <input type="hidden" id="uploadMatte" value="shadowbox_polar">
+            <input type="hidden" id="uploadMatte" value="none">
             <div class="matte-type-row" id="uploadMatteTypeRow"></div>
             <div class="matte-color-row" id="uploadMatteColorRow"></div>
           </div>
@@ -1691,8 +1691,9 @@
     let selectedMatteColor = 'polar';
 
     // Upload-flow matte picker state (independent of the detail-drawer picker).
-    let uploadMatteType = 'shadowbox';
-    let uploadMatteColor = 'polar';
+    // New work goes up with no matte unless the person picked one last time (#91).
+    let uploadMatteType = MATTE_TYPES[storeGet('uploadMatteType')] ? storeGet('uploadMatteType') : 'none';
+    let uploadMatteColor = MATTE_COLORS[storeGet('uploadMatteColor')] ? storeGet('uploadMatteColor') : 'polar';
 
     // --- API helpers ---
 
@@ -3520,11 +3521,13 @@
 
     function selectUploadMatteType(type) {
       uploadMatteType = type;
+      storeSet('uploadMatteType', type);
       populateUploadMatteSelect();
     }
 
     function selectUploadMatteColor(color) {
       uploadMatteColor = color;
+      storeSet('uploadMatteColor', color);
       populateUploadMatteSelect();
     }
 

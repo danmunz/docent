@@ -1054,7 +1054,7 @@ async def select_art(body: dict):
 @app.post("/api/upload")
 async def upload_art(
     file: UploadFile = File(...),
-    matte: str = Form("shadowbox_polar"),
+    matte: str = Form("none"),
     filename: str = Form(""),
     crop_box: str = Form(""),
     analyze: bool = Query(False),
@@ -2496,7 +2496,7 @@ async def run_drive_sync(sync_id: str):
                     w, h = img.size
                     ext = "jpg"
 
-                matte = "shadowbox_polar"
+                matte = "none"
                 content_id = await _tv_op(
                     lambda art: art.upload(image_data, matte=matte, file_type=ext),
                     attempts=1, timeout=120,

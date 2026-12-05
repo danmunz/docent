@@ -169,6 +169,11 @@ class TestV2Completion:
         for icon in manifest["icons"]:
             assert (INDEX_HTML.parent / icon["src"].lstrip("/")).exists()
 
+    def test_uploads_default_to_no_matte(self, html_source, js_source):
+        # #91
+        assert '<input type="hidden" id="uploadMatte" value="none">' in html_source
+        assert ": 'none';" in js_source.split("let uploadMatteType", 1)[1].split("\n", 1)[0]
+
     def test_arrow_keys_move_between_tiles(self, js_source):
         # #30
         assert "moveCardFocus(e.target, e.key)" in js_source
