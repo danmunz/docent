@@ -115,8 +115,10 @@ comes along as it is: there is no migration step, and you can go back to
 - **Going back to 1.5.2** works: v1 ignores the new fields and keeps them when
   it saves. One catch: if you rename a work in v1 after going back, and then
   return to v2, the name you gave it in v2 wins.
-- **Docker:** `ghcr.io/danmunz/docent:latest` now points at 2.0.0. To stay on
-  v1, use `ghcr.io/danmunz/docent:1.5.2`.
+- **Docker:** `ghcr.io/danmunz/docent:latest` now points at 2.0.0, and
+  auto-updaters such as Watchtower or Unraid's will move you to it. To roll
+  back, pin `ghcr.io/danmunz/docent:1.5.2` and recreate the container; the
+  same data volume works with both.
 - **A collection called "Favorites":** if you made one in v1, it stays a
   collection, next to v2's heart Favorites. Rename or delete it from the
   collection menu if two is one too many.
