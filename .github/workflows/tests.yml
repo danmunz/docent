@@ -36,6 +36,8 @@ jobs:
         run: uv sync --locked --extra test
 
       - name: Test
-        run: uv run pytest -q
+        # --durations lists the slowest tests; faulthandler_timeout dumps every
+        # thread's stack if one test runs past a minute, so a hang explains itself.
+        run: uv run pytest -q --durations=10 -o faulthandler_timeout=60
         env:
           PYTHONPATH: .
