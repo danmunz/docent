@@ -3143,8 +3143,9 @@
       div.id = 'thumb-' + cid;
       div.textContent = 'Tap to retry';
       div.style.aspectRatio = '16/9';
-      div.onclick = (e) => {
-        e.stopPropagation();
+      // The failed picture fills the card, so the tap still opens the work
+      // (or selects it) as well as trying the picture again.
+      div.onclick = () => {
         div.className = 'thumb loading';
         div.textContent = 'Loading...';
         div.onclick = null;

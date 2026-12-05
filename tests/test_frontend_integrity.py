@@ -242,6 +242,11 @@ class TestV2Completion:
         assert "loadThumbnailBatch(waiting, attempt, waits + 1)" in batch
         assert "const stillMissing = missing.filter(id => !queued.has(id));" in batch
 
+    def test_a_failed_thumbnail_does_not_swallow_the_tap(self, js_source):
+        # The failed picture fills the card; tapping it must still open the work.
+        error = js_source.split("function showThumbError(cid)", 1)[1].split("\n    }\n", 1)[0]
+        assert "stopPropagation" not in error
+
     def test_enter_in_the_title_saves_the_details(self, html_source):
         # The title box is a textarea (long titles wrap) but takes no line
         # breaks: Enter saves, as it does in the other fields and did in v1.
