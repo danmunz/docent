@@ -1,0 +1,41 @@
+name: Tests
+
+# Runs the test suite on every push (branches and tags) and every pull
+# request, so a contributor's change and a release tag are tested the same
+# way the local pre-commit hook tests them.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: tests-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  pytest:
+    name: pytest (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # 3.13 is what the Docker image runs; 3.10 is the oldest pyproject allows.
+        python: ["3.13", "3.10"]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10
+        with:
+          python-version: ${{ matrix.python }}
+          enable-cache: true
+
+      - name: Install
+        run: uv sync --locked --extra test
+
+      - name: Test
+        run: uv run pytest -q
+        env:
+          PYTHONPATH: .
