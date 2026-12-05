@@ -75,6 +75,16 @@ class TestXssPrevention:
         head = re.search(r"function atmosphereHead\(.*?\)\s*\{(.*?)\n    \}", js_source, re.DOTALL)
         assert head and "innerHTML" not in head.group(1), "Atmosphere head must use textContent"
 
+    def test_group_labels_are_escaped(self, js_source):
+        # Group labels are AI-written (medium, movement, mood), and the jump
+        # chips and section headers put them into HTML.
+        nav = js_source.split("function renderGroupNav(grouped)", 1)[1].split("\n    }\n", 1)[0]
+        assert "${h.label}" not in nav and ": h.label;" not in nav
+        assert nav.count("esc(h.label)") == 3
+        wiki = js_source.split("function wikiHeaderLabel(label, sortType)", 1)[1].split("\n    }\n", 1)[0]
+        assert "${label}" not in wiki
+        assert "default: return esc(label);" in wiki
+
 
 class TestObserverCleanup:
     """setupThumbObserver() must clear pending batch timer to prevent stale fetches."""

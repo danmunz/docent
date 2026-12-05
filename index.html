@@ -2201,10 +2201,10 @@
         case 'medium': return wikiAnchor(label, 'search');
         case 'year': {
           const m = label.match(/^(\d{4})/);
-          if (m) return `<a class="wiki-link" href="https://en.wikipedia.org/wiki/${m[1]}s_in_art" target="_blank" rel="noopener noreferrer" title="Look up ${label} on Wikipedia">${label}</a>`;
-          return label;
+          if (m) return `<a class="wiki-link" href="https://en.wikipedia.org/wiki/${m[1]}s_in_art" target="_blank" rel="noopener noreferrer" title="Look up ${esc(label)} on Wikipedia">${esc(label)}</a>`;
+          return esc(label);
         }
-        default: return label;
+        default: return esc(label);
       }
     }
 
@@ -2899,15 +2899,15 @@
       const chips = headers.map(h => {
         const slug = groupSlug(h);
         if (isLetter) {
-          const face = h.kind === 'sentinel' ? '#' : h.label;
-          const tip = (h.sublabel || h.label).replace(/"/g, '&quot;');
+          const face = h.kind === 'sentinel' ? '#' : esc(h.label);
+          const tip = esc(h.sublabel || h.label);
           return `<button class="group-nav-chip letter" title="${tip}" onclick="scrollToGroup('${slug}')">${face}</button>`;
         }
         if (isVibe) {
-          const face = h.kind === 'sentinel' ? 'unanalyzed' : h.label;
+          const face = h.kind === 'sentinel' ? 'unanalyzed' : esc(h.label);
           return `<button class="group-nav-chip vibe" onclick="scrollToGroup('${slug}')">${face}</button>`;
         }
-        return `<button class="group-nav-chip" onclick="scrollToGroup('${slug}')">${h.label}<span class="chip-count">${h.count}</span></button>`;
+        return `<button class="group-nav-chip" onclick="scrollToGroup('${slug}')">${esc(h.label)}<span class="chip-count">${h.count}</span></button>`;
       }).join('');
       const jump = (isLetter || isVibe) ? '<span class="group-nav-jump">Jump to</span>' : '';
       nav.className = 'group-nav visible' + (isLetter ? ' alphabet' : isVibe ? ' vibes' : '');
