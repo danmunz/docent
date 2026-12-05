@@ -214,6 +214,12 @@ class TestV2Completion:
         create = js_source.split("async function createCollection(withSelection = false)", 1)[1].split("\n    }\n", 1)[0]
         assert "await addSelectedToCollection(col.id)" in create
 
+    def test_escape_works_from_a_text_field(self, js_source):
+        # Atmosphere opens with its city field focused; Escape must still close it.
+        handler = js_source.split("// --- Keyboard shortcuts ---", 1)[1].split("if (e.key === 'Escape') {", 1)[0]
+        assert "if (e.key !== 'Escape' || e.target.id === 'askInput') return;" in handler
+        assert "cancelEditDetails()" in handler
+
     def test_enter_in_the_title_saves_the_details(self, html_source):
         # The title box is a textarea (long titles wrap) but takes no line
         # breaks: Enter saves, as it does in the other fields and did in v1.

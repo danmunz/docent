@@ -5698,7 +5698,13 @@
     // --- Keyboard shortcuts ---
 
     document.addEventListener('keydown', e => {
-      if (e.target.matches('input, select, textarea')) return;
+      if (e.target.matches('input, select, textarea')) {
+        // Typing stays typing; only Escape gets through. It leaves an edit
+        // without closing the drawer, and otherwise closes the dialog the
+        // field is in (Atmosphere opens with its city field focused).
+        if (e.key !== 'Escape' || e.target.id === 'askInput') return;
+        if (e.target.closest('#detailEdit')) { e.preventDefault(); cancelEditDetails(); return; }
+      }
 
       if (document.getElementById('askModal').classList.contains('active')) {
         if (e.key === 'Escape') closeAsk(false);
