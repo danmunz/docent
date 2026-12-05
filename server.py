@@ -383,6 +383,59 @@ def _get_cached_thumbnail(content_id: str) -> bytes | None:
 # straight to ``get_thumbnail`` instead of paying a failed round trip each.
 _thumb_list_unsupported = False
 
+# The art API version the TV reports, read once per process. ``None`` means
+# not asked yet; "" means the TV wouldn't say.
+_tv_api_version: str | None = None
+
+
+def _art_api_major(art) -> int | None:
+    """Major art API version (2 for "2.03", 4 for "4.3.4.0"), or None if unknown."""
+    global _tv_api_version
+    if _tv_api_version is None:
+        try:
+            version = art.get_api_version()
+        except ResponseError:
+            version = ""
+        _tv_api_version = version if isinstance(version, str) else ""
+    m = re.match(r"\s*(\d+)\.", _tv_api_version)
+    return int(m.group(1)) if m else None
+
+
+def _thumbnail_list(art, content_ids: list[str]) -> dict:
+    """``get_thumbnail_list``, with the request field older Frames need.
+
+    samsungtvws 3.x names the data connection ``connection_id`` in the
+    request's ``conn_info``; 2.x called it ``request_id``. Frames on art API
+    4.x (2022 models) only answer a thumbnail list request that carries
+    ``request_id``, and never answer at all otherwise, so each attempt runs
+    out the clock (#95). Sending both keys works there. 5.x Frames are known
+    to work with ``connection_id`` alone, so they get the request unchanged.
+    """
+    major = _art_api_major(art)
+    if major is None or major >= 5:
+        return art.get_thumbnail_list(content_ids)
+
+    send = art._send_art_request
+
+    def _send_with_request_id(request_data, *args, **kwargs):
+        conn = request_data.get("conn_info")
+        if (
+            request_data.get("request") == "get_thumbnail_list"
+            and isinstance(conn, dict)
+            and "request_id" not in conn
+        ):
+            conn = {**conn, "request_id": random.randrange(4 * 1024 * 1024 * 1024)}
+            request_data = {**request_data, "conn_info": conn}
+        return send(request_data, *args, **kwargs)
+
+    # Shadow the method on this one connection for the length of the call;
+    # it runs on the TV worker thread, which nothing else shares.
+    art._send_art_request = _send_with_request_id
+    try:
+        return art.get_thumbnail_list(content_ids)
+    finally:
+        del art._send_art_request
+
 
 def _fetch_thumbnail(art, content_id: str) -> bytearray | None:
     """Fetch one thumbnail from the TV.  Called inside ``_tv_op``.
@@ -401,7 +454,7 @@ def _fetch_thumbnail(art, content_id: str) -> bytearray | None:
         if _thumb_list_unsupported:
             return art.get_thumbnail(content_id)
         try:
-            result = art.get_thumbnail_list([content_id])
+            result = _thumbnail_list(art, [content_id])
             return next(iter(result.values()), None)
         except ResponseError:
             data = art.get_thumbnail(content_id)
@@ -649,9 +702,11 @@ async def health():
 async def tv_info():
     def _info(art):
         supported = art.supported()
+        if supported:
+            _art_api_major(art)
         return {
             "supported": supported,
-            "api_version": art.get_api_version() if supported else None,
+            "api_version": (_tv_api_version or None) if supported else None,
             "artmode": art.get_artmode() if supported else None,
             "ip": TV_IP,
         }
@@ -908,7 +963,7 @@ async def get_thumbnails_batch(body: dict):
         else:
             try:
                 result = await _tv_op(
-                    lambda art: art.get_thumbnail_list(missing),
+                    lambda art: _thumbnail_list(art, missing),
                     attempts=1,
                 )
                 for name, data in result.items():
@@ -1016,6 +1071,7 @@ async def upload_art(
             raise HTTPException(413, f"File exceeds {MAX_UPLOAD_BYTES // (1024 * 1024)}MB limit")
         chunks.append(chunk)
     data = b"".join(chunks)
+    _validate_matte_id(matte)
     ext = Path(file.filename or "image.jpg").suffix.lstrip(".").lower()
     if ext == "jpeg":
         ext = "jpg"
@@ -1143,12 +1199,35 @@ async def delete_art(body: dict):
 
 # --- Matte ---
 
+# The matte and photo-filter lists are fixed for a given TV, so each is read
+# once and kept (#34). ``?refresh=true`` reads it again.
+_matte_list_cache: dict | None = None
+_filter_list_cache: list | None = None
+
+_MATTE_ID_RE = re.compile(r"^(none|[A-Za-z0-9]+(_[A-Za-z0-9]+)?)$")
+_FILTER_ID_RE = re.compile(r"^[A-Za-z0-9_\-]{1,64}$")
+
+
 @app.get("/api/mattes")
-async def list_mattes():
-    try:
-        return await _tv_op(lambda art: art.get_matte_list())
-    except Exception:
-        raise HTTPException(502, "Cannot reach TV")
+async def list_mattes(refresh: bool = False):
+    global _matte_list_cache
+    if _matte_list_cache is None or refresh:
+        try:
+            _matte_list_cache = await _tv_op(lambda art: art.get_matte_list())
+        except Exception:
+            raise HTTPException(502, "Cannot reach TV")
+    return _matte_list_cache
+
+
+def _validate_matte_id(matte_id) -> str:
+    """Check a matte id's shape, and its type against the TV's list once known."""
+    if not isinstance(matte_id, str) or not _MATTE_ID_RE.match(matte_id):
+        raise HTTPException(400, "matte_id must be 'none' or a type and colour such as 'shadowbox_polar'")
+    if matte_id != "none" and _matte_list_cache:
+        known = {m.get("matte_type") for m in _matte_list_cache.get("matte_types", []) if isinstance(m, dict)}
+        if known and matte_id.split("_", 1)[0] not in known:
+            raise HTTPException(400, f"This TV has no '{matte_id.split('_', 1)[0]}' matte")
+    return matte_id
 
 
 @app.post("/api/matte")
@@ -1158,6 +1237,7 @@ async def change_matte(body: dict):
     if not content_id:
         raise HTTPException(400, "content_id required")
     _validate_content_id(content_id)
+    _validate_matte_id(matte_id)
     log.info("Changing matte: content_id=%s, matte_id=%s", content_id, matte_id)
     try:
         await _tv_op(lambda art: art.change_matte(content_id, matte_id))
@@ -1201,11 +1281,14 @@ async def set_artmode(body: dict):
 # --- Photo filters ---
 
 @app.get("/api/filters")
-async def get_filters():
-    try:
-        return await _tv_op(lambda art: {"filters": art.get_photo_filter_list()})
-    except Exception:
-        raise HTTPException(502, "Cannot reach TV")
+async def get_filters(refresh: bool = False):
+    global _filter_list_cache
+    if _filter_list_cache is None or refresh:
+        try:
+            _filter_list_cache = await _tv_op(lambda art: art.get_photo_filter_list())
+        except Exception:
+            raise HTTPException(502, "Cannot reach TV")
+    return {"filters": _filter_list_cache}
 
 
 @app.post("/api/filter")
@@ -1215,6 +1298,12 @@ async def set_filter(body: dict):
     if not content_id or not filter_id:
         raise HTTPException(400, "content_id and filter_id required")
     _validate_content_id(content_id)
+    if not isinstance(filter_id, str) or not _FILTER_ID_RE.match(filter_id):
+        raise HTTPException(400, "Invalid filter_id")
+    if _filter_list_cache:
+        known = {f.get("filter_id") for f in _filter_list_cache if isinstance(f, dict)}
+        if known and filter_id not in known:
+            raise HTTPException(400, f"This TV has no '{filter_id}' filter")
     try:
         await _tv_op(lambda art: art.set_photo_filter(content_id, filter_id))
         return {"ok": True}
@@ -1229,6 +1318,13 @@ async def set_slideshow(body: dict):
     duration = body.get("duration", 0)
     shuffle = body.get("shuffle", True)
     category_id = body.get("category_id")
+    # Minutes between changes; 0 turns the slideshow off. A week at most.
+    if isinstance(duration, bool) or not isinstance(duration, int) or not 0 <= duration <= 7 * 24 * 60:
+        raise HTTPException(400, "duration must be a whole number of minutes from 0 to 10080")
+    if not isinstance(shuffle, bool):
+        raise HTTPException(400, "shuffle must be true or false")
+    if category_id is not None and (not isinstance(category_id, str) or not _FILTER_ID_RE.match(category_id)):
+        raise HTTPException(400, "Invalid category_id")
     try:
         await _tv_op(
             lambda art: art.set_slideshow_status(
