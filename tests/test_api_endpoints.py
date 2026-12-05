@@ -927,3 +927,9 @@ async def test_page_is_revalidated_on_every_load(client):
     assert resp.headers["cache-control"] == "no-cache"
     assert "<html" in resp.text.lower()
 
+
+async def test_atmosphere_cards_use_the_clean_title(client):
+    """The stored plain title is "Title - Artist"; the card shows the artist
+    on its own line, so its heading uses the details' title."""
+    html = (await client.get("/")).text
+    assert "const title = info.title || rec.artwork_title;" in html

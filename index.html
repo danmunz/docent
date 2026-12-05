@@ -5486,7 +5486,7 @@
       const recs = data.recommendations || [];
       document.getElementById('atmospherePicks').innerHTML = recs.map((rec, i) => {
         const info = artInfo(rec.content_id);
-        const title = rec.artwork_title || info.title;
+        const title = info.title || rec.artwork_title;
         const search = info.artist ? `${title} ${info.artist}` : title;
         const wiki = 'https://en.wikipedia.org/w/index.php?search=' + encodeURIComponent(search);
         const by = [info.artist, info.year].filter(Boolean).join(', ');
