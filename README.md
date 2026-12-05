@@ -157,7 +157,7 @@ Copy `.env.example` to `.env` and edit:
 | `DOCENT_TV_ATTEMPTS` | `3` | How many times to retry establishing a TV connection (the Frame often accepts the socket without answering the art handshake) |
 | `DOCENT_TV_RETRY_DELAY` | `2` | Seconds to wait between TV connection attempts |
 | `DOCENT_RELOAD` | *(off)* | Set to `1` to enable uvicorn auto-reload (development only — off by default so writing data files can't restart the server mid-operation) |
-| `DOCENT_HOST` | `0.0.0.0` | Server bind address |
+| `DOCENT_HOST` | `0.0.0.0` | Server bind address. `0.0.0.0` lets phones and other computers on your network open Docent; `127.0.0.1` keeps it to this computer. See [Security](#security). |
 | `DOCENT_PORT` | `8000` | Server port |
 | `DOCENT_LOG_LEVEL` | `INFO` | Log level (`DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL`) |
 | `DOCENT_DATA_DIR` | project root | Directory for data files (`.tv-token`, caches, JSON config) |
@@ -165,6 +165,14 @@ Copy `.env.example` to `.env` and edit:
 ### AI and Sync Configuration
 
 API keys for Claude, OpenAI, and Google Vision are managed through the Settings modal in the browser — not via environment variables or config files. Settings are stored locally in `ai_config.json` (auto-created, git-ignored).
+
+## Security
+
+Docent has no password. Anyone who can open its page can show, change and remove the art on your Frame, and run AI lookups that bill your API keys. Docent never shows the keys themselves in full. On a home network you trust, that's fine, and it's how your phone reaches Docent. Past that:
+
+- **Don't expose port 8000 to the internet.** Don't forward it on your router, and don't put it behind a public reverse proxy or tunnel unless you add your own sign-in in front of it.
+- **To use Docent away from home,** connect to your home network over a VPN such as [Tailscale](https://tailscale.com) or WireGuard instead of opening a port.
+- **On a network you share** (guest Wi-Fi, a dorm, an office), everyone on it can reach Docent. Set `DOCENT_HOST=127.0.0.1` to keep it to the computer it runs on; phones and other computers then can't open it.
 
 ## Troubleshooting
 
@@ -220,7 +228,7 @@ cp .env.example .env
 docker compose up -d
 ```
 
-`--network host` is recommended so the server can reach your TV on the local network. Data (artwork metadata, caches, TV token) persists in the `docent-data` volume.
+`--network host` is recommended so the server can reach your TV on the local network. It also makes Docent reachable on port 8000 from your whole network, so read [Security](#security) before you forward that port anywhere. Data (artwork metadata, caches, TV token) persists in the `docent-data` volume.
 
 **Upgrading:** `latest` follows the newest release, so `docker pull ghcr.io/danmunz/docent:latest` and recreating the container moves you to it. Your data volume carries over. To stay on a version, use its tag, for example `ghcr.io/danmunz/docent:1.5.2`. See [CHANGELOG.md](CHANGELOG.md) for what changed.
 
