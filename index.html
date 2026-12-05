@@ -3044,7 +3044,7 @@
       });
     }
 
-    async function loadThumbnailBatch(ids, attempt = 0) {
+    async function loadThumbnailBatch(ids, attempt = 0, waits = 0) {
       if (!ids.length) return;
       // Track all IDs we attempt to load (Set deduplicates across retries)
       for (const id of ids) {
@@ -3080,8 +3080,17 @@
             }
           }
           if (_thumbFallbackSeen) _updateThumbProgress();
-          // Retry missing IDs returned by the server
-          const stillMissing = (data.missing || []).filter(id => !thumbCache[id]);
+          const missing = (data.missing || []).filter(id => !thumbCache[id]);
+          // Ones still queued in the server's background fetch are on their
+          // way, however long a large library takes: keep checking, slower
+          // over time, and don't count it as a failed try.
+          const queued = new Set(data.pending || []);
+          const waiting = missing.filter(id => queued.has(id));
+          if (waiting.length) {
+            setTimeout(() => loadThumbnailBatch(waiting, attempt, waits + 1), Math.min(3000 + waits * 1000, 10000));
+          }
+          // Retry the rest; the server isn't fetching them.
+          const stillMissing = missing.filter(id => !queued.has(id));
           if (stillMissing.length && attempt + 1 < MAX_ATTEMPTS) {
             setTimeout(() => loadThumbnailBatch(stillMissing, attempt + 1), retryDelay(attempt));
           } else {

@@ -806,6 +806,82 @@ class TestPrefetchTimeout:
         )
 
 
+class TestPrefetchPriority:
+    """A large library's prefetch takes hundreds of thumbnails in TV order;
+    the ones on screen must not wait behind all of them (#67, #90)."""
+
+    @staticmethod
+    def _fake_tv(monkeypatch, order, fail=(), on_call=None):
+        async def fake_tv_op(fn, *, attempts=None, timeout=None):
+            cid = fn.__defaults__[0]
+            order.append(cid)
+            if on_call:
+                on_call(cid)
+            if cid in fail:
+                raise ConnectionError("socket closed")
+            return b"\xff\xd8thumb"
+        monkeypatch.setattr(server, "_tv_op", fake_tv_op)
+        monkeypatch.setattr(server, "_PREFETCH_INTER_DELAY", 0)
+        monkeypatch.setattr(server, "_PREFETCH_BACKOFF", 0)
+
+    async def test_wanted_thumbnails_go_next(self, monkeypatch, tmp_data_dir):
+        order = []
+        self._fake_tv(monkeypatch, order, on_call=lambda cid: cid == "A1" and server._want_thumbnails(["A4", "A3"]))
+        server._thumb_prefetch_running = True
+        await server._prefetch_thumbnails(["A1", "A2", "A3", "A4", "A5"])
+        assert order == ["A1", "A4", "A3", "A2", "A5"]
+        assert server._thumb_prefetch_in_progress == set()
+
+    async def test_wanted_after_start_is_fetched_too(self, monkeypatch, tmp_data_dir):
+        # A work uploaded meanwhile wasn't in the startup list.
+        order = []
+        self._fake_tv(monkeypatch, order, on_call=lambda cid: cid == "A1" and server._want_thumbnails(["NEW1"]))
+        server._thumb_prefetch_running = True
+        await server._prefetch_thumbnails(["A1", "A2"])
+        assert order == ["A1", "NEW1", "A2"]
+        assert server._get_cached_thumbnail("NEW1")
+
+    async def test_batch_reports_queued_thumbnails_as_pending(self, client, monkeypatch, tmp_data_dir):
+        import time
+        server._batch_thumb_last_failure = time.monotonic()  # the TV rejects the list call
+        server._thumb_prefetch_running = True
+        server._thumb_prefetch_in_progress.update({"A1", "A2", "A3"})
+        resp = await client.post("/api/thumbnails", json={"content_ids": ["A3", "B9"]})
+        data = resp.json()
+        assert data["fallback"] is True
+        assert sorted(data["pending"]) == ["A3", "B9"]
+        assert server._thumb_prefetch_wanted[-1] == "A3"  # popped first
+
+    async def test_a_failed_thumbnail_is_not_pending_again(self, client, monkeypatch, tmp_data_dir):
+        # Otherwise the page would wait for it forever instead of offering a retry.
+        import time
+        server._batch_thumb_last_failure = time.monotonic()
+        server._thumb_prefetch_running = True
+        server._thumb_prefetch_tried.add("A2")
+        resp = await client.post("/api/thumbnails", json={"content_ids": ["A2"]})
+        assert resp.json()["pending"] == []
+
+    async def test_retry_all_puts_failed_ones_back_in_a_running_prefetch(self, client, tmp_data_dir):
+        server._thumb_prefetch_running = True
+        server._thumb_prefetch_tried.add("A2")
+        resp = await client.post("/api/thumbnails/retry", json={"content_ids": ["A2"]})
+        assert resp.json() == {"scheduled": 1}
+        assert server._thumb_prefetch_wanted == ["A2"]
+        assert "A2" in server._thumb_prefetch_in_progress
+
+    async def test_nothing_stays_pending_after_the_run(self, monkeypatch, tmp_data_dir):
+        order = []
+        # A2 fails; the page then asks for it again during the same run.
+        self._fake_tv(monkeypatch, order, fail={"A2"},
+                      on_call=lambda cid: cid == "A3" and server._want_thumbnails(["A2"]))
+        server._thumb_prefetch_running = True
+        await server._prefetch_thumbnails(["A1", "A2", "A3"])
+        assert order == ["A1", "A2", "A3"]
+        assert server._thumb_prefetch_in_progress == set()
+        assert server._thumb_prefetch_wanted == []
+        assert server._thumb_prefetch_running is False
+
+
 class TestThumbnailDiag:
     async def test_diag_returns_expected_fields(self, client, tmp_data_dir):
         resp = await client.get("/api/thumbnails/diag")

@@ -234,6 +234,14 @@ class TestV2Completion:
         years = js_source.split("function computeYearBuckets(items)", 1)[1].split("\n    }\n", 1)[0]
         assert "effectiveMeta(item.content_id).year" in years
 
+    def test_thumbnails_still_queued_on_the_server_are_waited_for(self, js_source):
+        # A 600-work library takes minutes; giving up after ~24s left tiles
+        # broken even after the server had cached them.
+        batch = js_source.split("async function loadThumbnailBatch(ids, attempt = 0, waits = 0)", 1)[1].split("\n    }\n", 1)[0]
+        assert "new Set(data.pending || [])" in batch
+        assert "loadThumbnailBatch(waiting, attempt, waits + 1)" in batch
+        assert "const stillMissing = missing.filter(id => !queued.has(id));" in batch
+
     def test_enter_in_the_title_saves_the_details(self, html_source):
         # The title box is a textarea (long titles wrap) but takes no line
         # breaks: Enter saves, as it does in the other fields and did in v1.

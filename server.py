@@ -799,6 +799,37 @@ async def get_preview(content_id: str):
 # concurrent/retry requests don't spawn duplicate work.
 _thumb_prefetch_in_progress: set[str] = set()
 _thumb_prefetch_running: bool = False
+# Thumbnails the page is waiting for (the tiles on screen). A running
+# prefetch takes these next, so a large library's visible tiles don't wait
+# behind hundreds of others; the newest request goes first.
+_thumb_prefetch_wanted: list[str] = []
+# What the running prefetch has already tried: a failed one isn't wanted
+# again until the next run, so the page can show it as failed.
+_thumb_prefetch_tried: set[str] = set()
+
+
+def _want_thumbnails(content_ids: list[str]) -> None:
+    """Move these to the front of the running prefetch, in the given order."""
+    for cid in reversed(content_ids):
+        if cid in _thumb_prefetch_tried:
+            continue
+        if cid in _thumb_prefetch_wanted:
+            _thumb_prefetch_wanted.remove(cid)
+        _thumb_prefetch_wanted.append(cid)
+        _thumb_prefetch_in_progress.add(cid)
+
+
+def _next_prefetch_id(queue: list[str]) -> str | None:
+    """The next thumbnail to fetch: one the page wants, else the queue's next."""
+    while _thumb_prefetch_wanted:
+        cid = _thumb_prefetch_wanted.pop()
+        if cid in queue:
+            queue.remove(cid)
+            return cid
+        if cid not in _thumb_prefetch_tried and not _get_cached_thumbnail(cid):
+            return cid  # asked for after this prefetch started
+        _thumb_prefetch_in_progress.discard(cid)  # nothing to wait for
+    return queue.pop(0) if queue else None
 
 # Circuit breaker for get_thumbnail_list — if the batch call fails, skip
 # it for a cooldown period so retries return the cache instantly.
@@ -829,10 +860,13 @@ async def _prefetch_thumbnails(content_ids: list[str], *, source: str = "fallbac
     fetched = 0
     failed_ids: list[str] = []  # IDs that failed (included in retries)
     remaining_ids: list[str] = []  # unattempted + failed IDs for retry
+    queue = list(content_ids)
+    _thumb_prefetch_tried.clear()
     try:
-        for i, cid in enumerate(content_ids):
+        while True:
             if consecutive_failures >= _PREFETCH_MAX_FAILURES:
-                unattempted = content_ids[i:]
+                unattempted = queue + [c for c in _thumb_prefetch_wanted if c not in _thumb_prefetch_tried]
+                _thumb_prefetch_wanted.clear()
                 remaining_ids = failed_ids + unattempted
                 log.warning(
                     "Background prefetch aborting after %d consecutive failures "
@@ -846,6 +880,13 @@ async def _prefetch_thumbnails(content_ids: list[str], *, source: str = "fallbac
                 for remaining in remaining_ids:
                     _thumb_prefetch_in_progress.discard(remaining)
                 break
+            cid = _next_prefetch_id(queue)
+            if cid is None:
+                break
+            _thumb_prefetch_tried.add(cid)
+            if _get_cached_thumbnail(cid):  # arrived some other way meanwhile
+                _thumb_prefetch_in_progress.discard(cid)
+                continue
             try:
                 data = await _tv_op(
                     lambda art, _cid=cid: _fetch_thumbnail(art, _cid),
@@ -868,6 +909,9 @@ async def _prefetch_thumbnails(content_ids: list[str], *, source: str = "fallbac
                 _thumb_prefetch_in_progress.discard(cid)
     finally:
         _thumb_prefetch_running = False
+        for cid in _thumb_prefetch_wanted:  # none left to fetch them
+            _thumb_prefetch_in_progress.discard(cid)
+        _thumb_prefetch_wanted.clear()
         if fetched:
             log.info("Background prefetch completed: %d thumbnails cached", fetched)
         else:
@@ -993,13 +1037,19 @@ async def get_thumbnails_batch(body: dict):
                 cid for cid in missing
                 if cid not in encoded and cid not in _thumb_prefetch_in_progress
             ]
-            if to_prefetch and not _thumb_prefetch_running:
+            if _thumb_prefetch_running:
+                # Already fetching (often the whole library at startup):
+                # put the ones on screen next instead of last.
+                _want_thumbnails([cid for cid in missing if cid not in encoded])
+            elif to_prefetch:
                 _thumb_prefetch_running = True  # set BEFORE create_task to prevent races
                 _thumb_prefetch_in_progress.update(to_prefetch)
                 asyncio.create_task(_prefetch_thumbnails(to_prefetch))
 
     still_missing = [c for c in missing if c not in encoded]
-    return {"thumbnails": encoded, "missing": still_missing, "fallback": fallback}
+    # "pending": still queued in the background prefetch, so worth waiting for.
+    pending = [c for c in still_missing if c in _thumb_prefetch_in_progress]
+    return {"thumbnails": encoded, "missing": still_missing, "fallback": fallback, "pending": pending}
 
 
 @app.post("/api/thumbnails/retry")
@@ -1024,6 +1074,12 @@ async def retry_thumbnails(body: dict):
             _thumb_prefetch_in_progress.update(to_prefetch)
             asyncio.create_task(_prefetch_thumbnails(to_prefetch))
             return {"scheduled": len(to_prefetch)}
+        if _thumb_prefetch_running:
+            # Asked for again by hand: try them next, even ones this run failed.
+            uncached = [cid for cid in content_ids if not _get_cached_thumbnail(cid)]
+            _thumb_prefetch_tried.difference_update(uncached)
+            _want_thumbnails(uncached)
+            return {"scheduled": len(uncached)}
     return {"scheduled": 0}
 
 
