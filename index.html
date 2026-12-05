@@ -3778,15 +3778,24 @@
       renderGrid();
     }
 
-    async function createCollection() {
+    // From the selection bar's "Add to collection" menu, the new collection
+    // gets the selected works.
+    async function createCollection(withSelection = false) {
+      const n = withSelection ? selectedIds.size : 0;
       const name = await ask({
         label: 'New collection', headline: 'new collection', pop: 'var(--sg-ochre)',
-        body: 'A collection is a set of works you can filter by, or keep in step with a Drive folder.',
+        body: n
+          ? `The ${n === 1 ? 'work' : `${n} works`} you selected go${n === 1 ? 'es' : ''} into it.`
+          : 'A collection is a set of works you can filter by, or keep in step with a Drive folder.',
         act: 'Create', input: { label: 'Collection name', placeholder: 'Winter rotation' },
       });
       if (!name) return;
       try {
-        await api('/collections', { method: 'POST', body: { name } });
+        const col = await api('/collections', { method: 'POST', body: { name } });
+        if (n && col?.id) {
+          await addSelectedToCollection(col.id);
+          return;
+        }
         await loadCollections();
         toast('Made ' + name, 'success');
       } catch (e) {
@@ -3802,7 +3811,7 @@
             `<button role="menuitem" onclick="addSelectedToCollection('${esc(c.id)}')">${esc(c.name)}</button>`).join('')
         : '<span style="padding:8px 10px;color:var(--sg-muted)">No collections yet</span>') +
         '<span class="rule" aria-hidden="true"></span>' +
-        '<button class="add" role="menuitem" onclick="closeMenus(); createCollection()">+ New collection</button>';
+        '<button class="add" role="menuitem" onclick="closeMenus(); createCollection(true)">+ New collection</button>';
       toggleMenu('collectionDropdownMenu', e.currentTarget);
     }
 

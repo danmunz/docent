@@ -207,6 +207,13 @@ class TestV2Completion:
         # The confirm says the works themselves are kept.
         assert "on the Frame and in Docent" in delete
 
+    def test_new_collection_from_a_selection_holds_it(self, js_source):
+        # "Add to collection → + New collection" puts the selected works in it.
+        menu = js_source.split("function toggleCollectionDropdown(e)", 1)[1].split("\n    }\n", 1)[0]
+        assert "createCollection(true)" in menu
+        create = js_source.split("async function createCollection(withSelection = false)", 1)[1].split("\n    }\n", 1)[0]
+        assert "await addSelectedToCollection(col.id)" in create
+
     def test_enter_in_the_title_saves_the_details(self, html_source):
         # The title box is a textarea (long titles wrap) but takes no line
         # breaks: Enter saves, as it does in the other fields and did in v1.
