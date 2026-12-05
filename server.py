@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 # Keep in step with pyproject.toml (a test checks).
-__version__ = "2.0.1"
+__version__ = "2.0.2"
 
 import asyncio
 import base64
