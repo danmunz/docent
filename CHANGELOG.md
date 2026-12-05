@@ -3,7 +3,7 @@
 What changed in each Docent release. Older releases are described on the
 [GitHub releases page](https://github.com/danmunz/docent/releases).
 
-## Unreleased
+## 2.0.1
 
 ### Fixed
 
