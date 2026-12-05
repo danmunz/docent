@@ -1,7 +1,7 @@
 services:
   docent:
-    build: .
-    # image: ghcr.io/danmunz/docent:latest  # use this once images are published
+    image: ghcr.io/danmunz/docent:latest
+    # build: .  # build from this checkout instead of pulling the published image
     network_mode: host  # required for TV WebSocket discovery on LAN
     volumes:
       - docent-data:/data
