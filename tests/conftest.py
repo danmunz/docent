@@ -44,7 +44,7 @@ def tmp_data_dir(tmp_path, monkeypatch):
     monkeypatch.setattr(server, "_thumb_prefetch_running", False)
     monkeypatch.setattr(server, "_thumb_prefetch_wanted", [])
     monkeypatch.setattr(server, "_thumb_prefetch_tried", set())
-    monkeypatch.setattr(server, "_batch_thumb_last_failure", 0)
+    monkeypatch.setattr(server, "_batch_thumb_last_failure", None)
     monkeypatch.setattr(server, "_tv_lock", asyncio.Lock())
 
     return tmp_path

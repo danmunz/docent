@@ -770,7 +770,7 @@ class TestThumbnailBatchFallback:
         data = resp.json()
         assert data["scheduled"] == 1
         # Circuit breaker should be reset
-        assert server._batch_thumb_last_failure == 0
+        assert server._batch_thumb_last_failure is None
 
 
 class TestPrefetchTimeout:
@@ -1060,3 +1060,19 @@ async def test_drive_key_stays_out_of_the_log(caplog):
     caplog.set_level(logging.INFO)
     assert await server._drive_get_folder_name("folder123", "AIzaSECRETKEY") == "Prints"
     assert "AIzaSECRETKEY" not in caplog.text
+
+
+async def test_thumbnail_batch_is_tried_right_after_boot(client, mock_tv, monkeypatch):
+    """time.monotonic() counts from boot on Linux. Docent started by a home
+    server at boot must still try the TV's batch call, not act as though
+    it failed a moment ago."""
+    import time
+
+    monkeypatch.setattr(time, "monotonic", lambda: 5.0)
+    mock_tv.get_thumbnail_list.return_value = {"ART001.jpg": b"\xff\xd8\xff\xe0thumb1"}
+    data = (await client.post("/api/thumbnails", json={"content_ids": ["ART001"]})).json()
+    assert data["fallback"] is False
+    assert "ART001" in data["thumbnails"]
+    diag = (await client.get("/api/thumbnails/diag")).json()
+    assert diag["circuit_breaker_active"] is False
+    assert diag["circuit_breaker_seconds_remaining"] == 0

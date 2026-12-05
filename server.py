@@ -838,11 +838,21 @@ def _next_prefetch_id(queue: list[str]) -> str | None:
 
 # Circuit breaker for get_thumbnail_list — if the batch call fails, skip
 # it for a cooldown period so retries return the cache instantly.
-_batch_thumb_last_failure: float = 0
+# None means it hasn't failed. Not 0: time.monotonic() counts from boot on
+# Linux, so a home server that started Docent at boot would look as though
+# the call had just failed.
+_batch_thumb_last_failure: float | None = None
 _BATCH_THUMB_COOLDOWN = 60  # seconds
 _PREFETCH_INTER_DELAY = 0.5  # seconds between successful fetches
 _PREFETCH_BACKOFF = 2  # multiplier for consecutive failure delays
 _PREFETCH_MAX_FAILURES = 5  # abort after this many consecutive failures
+
+
+def _batch_thumb_cooldown_left() -> float:
+    """Seconds before the batch thumbnail call is tried again (0: try it now)."""
+    if _batch_thumb_last_failure is None:
+        return 0.0
+    return max(0.0, _BATCH_THUMB_COOLDOWN - (time.monotonic() - _batch_thumb_last_failure))
 _PREFETCH_RETRY_COOLDOWN = 300  # seconds before auto-retrying a failed prefetch
 
 
@@ -1012,8 +1022,7 @@ async def get_thumbnails_batch(body: dict):
         # entirely and serve what we have from cache.  This prevents the
         # endpoint from blocking 8-60s on a call that will definitely fail,
         # which is what was causing the 69-131s response times.
-        since_last_failure = time.monotonic() - _batch_thumb_last_failure
-        skip_batch = since_last_failure < _BATCH_THUMB_COOLDOWN
+        skip_batch = _batch_thumb_cooldown_left() > 0
 
         if skip_batch:
             fallback = True
@@ -1065,7 +1074,7 @@ async def retry_thumbnails(body: dict):
     TV again instead of serving stale circuit-breaker results.
     """
     global _batch_thumb_last_failure, _thumb_prefetch_running
-    _batch_thumb_last_failure = 0
+    _batch_thumb_last_failure = None
 
     content_ids = body.get("content_ids", [])
     if content_ids:
@@ -1093,14 +1102,14 @@ async def thumbnails_diag():
     """Lightweight diagnostic snapshot — no TV connection required."""
     cached_count = sum(1 for _ in THUMB_DIR.glob("*.jpg")) if THUMB_DIR.exists() else 0
     total_artworks = len(_art_cache) if _art_cache else 0
-    since_failure = time.monotonic() - _batch_thumb_last_failure
+    cooldown_left = _batch_thumb_cooldown_left()
     return {
         "cached_thumbnails": cached_count,
         "total_artworks": total_artworks,
         "prefetch_running": _thumb_prefetch_running,
         "prefetch_in_progress_count": len(_thumb_prefetch_in_progress),
-        "circuit_breaker_active": since_failure < _BATCH_THUMB_COOLDOWN,
-        "circuit_breaker_seconds_remaining": max(0, int(_BATCH_THUMB_COOLDOWN - since_failure)),
+        "circuit_breaker_active": cooldown_left > 0,
+        "circuit_breaker_seconds_remaining": int(cooldown_left),
     }
 
 
