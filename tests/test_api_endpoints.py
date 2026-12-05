@@ -910,6 +910,15 @@ class TestUserMeta:
         assert saved["ID1"]["user_meta"] == {"artist": "Me"}
         assert saved["ID2"]["title"] == "IMG_0042"
 
+    async def test_emptying_a_hand_title_with_nothing_to_restore_drops_it(self, client, tmp_data_dir):
+        # No analysis title and no file name: the emptied title must not linger.
+        (tmp_data_dir / "artwork_meta.json").write_text(json.dumps({"artwork": {"ID3": {}}}))
+        await client.put("/api/artwork-meta/ID3", json={"user_meta": {"title": "Mine", "year": "1999"}})
+        await client.put("/api/artwork-meta/ID3", json={"user_meta": {"title": "", "year": "1999"}})
+        saved = server._load_artwork_meta()["artwork"]["ID3"]
+        assert "title" not in saved
+        assert saved["user_meta"] == {"year": "1999"}
+
     async def test_an_edit_without_a_hand_title_leaves_the_title_alone(self, client, tmp_data_dir):
         # A title renamed in v1 (no user_meta) is kept when only the artist changes.
         meta = {"artwork": {"ID1": {"title": "Renamed in v1", "ai_meta": {"title": "Nighthawks"}}}}

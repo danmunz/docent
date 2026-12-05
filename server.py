@@ -1519,6 +1519,8 @@ async def update_artwork_meta(content_id: str, body: dict):
                             or Path(entry.get("original_filename") or "").stem)
                 if restored:
                     entry["title"] = restored
+                else:  # nothing to go back to: don't keep the emptied title
+                    entry.pop("title", None)
         for key, value in body.items():
             if key not in _ALLOWED_META_KEYS:
                 continue
