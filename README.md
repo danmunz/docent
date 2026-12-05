@@ -25,11 +25,13 @@ Docent is a local web app that puts art on your TV. Drop an image in, press **Sh
 
 - **One-click display** — browse your gallery and press **Show on the Frame** to put any artwork on your TV. No Samsung app needed
 - Drag-and-drop upload in three steps (review, crop, send) with a 16:9 crop editor that suggests a crop and warns when a picture is too small to look sharp — images go straight to your TV's storage
-- Collection mosaic with lazy-loaded thumbnails, a details drawer with a wall label for each work, a full screen view that shows the work bare or in its matte, and keyboard navigation
+- Collection mosaic with lazy-loaded thumbnails, a details drawer with a wall label for each work, a full screen view that shows the work bare or in its matte, and keyboard navigation (arrow keys move between tiles)
 - Favorites, and details you can edit by hand (title, artist, year, medium, note) that a later re-analysis never overwrites
+- **Look up again** for any selection of works, with a time and cost estimate first
 - Automatic year grouping with adaptive bucketing and a sticky group navigation bar
-- Matte selection (shadow box, modern, panoramic) and bulk operations
-- Collections for organizing artwork into named groups
+- Matte selection (shadow box, modern, panoramic) and bulk operations. New work goes up without a matte unless you choose one, and Docent remembers your choice
+- Collections for organizing artwork into named groups, which you can rename or delete from the collection menu
+- Add to Home Screen on a phone or tablet
 - A tab icon that takes the colour of the artwork on the Frame
 - AI art analysis — two-stage pipeline using Google Vision for identification and Claude or OpenAI for rich analysis (artist, title, year, medium, movement, mood)
 - Wikipedia integration — every metadata field (artist, school, medium, year, title) links to Wikipedia; group headers when sorted by artist or movement become entry points too
@@ -99,7 +101,7 @@ Configure everything in **Settings** (in the header):
 - **Descriptions and moods** — choose Claude or OpenAI, pick a model, enter your API key, and turn on analysis of new uploads
 - **Catch up** — analyze every work that has not been looked up yet, or re-analyze the whole collection, with a time and cost estimate first
 
-Artwork is analyzed on upload (if analysis of new uploads is on), or by hand with **Look it up** in the details drawer. If you edit a work's details, your edits stay in place through any later re-analysis; empty a field to go back to Docent's version.
+Artwork is analyzed on upload (if analysis of new uploads is on), by hand with **Look it up** in the details drawer, or for several works at once: select them and choose **Look up again**. If you edit a work's details, your edits stay in place through any later re-analysis; empty a field to go back to Docent's version.
 
 ### Models and Costs
 
@@ -133,6 +135,7 @@ When you sort the collection by Artist, School, Medium, or Year, the group heade
 |-----|--------|
 | `Escape` | Close the open dialog, full screen view, crop editor, or details drawer (innermost first) |
 | `Left` / `Right` | Move between artworks in the details drawer or full screen view |
+| Arrow keys | Move between tiles in the collection; `Enter` opens one |
 | `S` | Toggle selection mode |
 | `R` | Refresh artwork grid |
 | `Delete` / `Backspace` | Remove the selected artwork from the Frame, after asking (in selection mode) |
@@ -163,6 +166,22 @@ Copy `.env.example` to `.env` and edit:
 
 API keys for Claude, OpenAI, and Google Vision are managed through the Settings modal in the browser — not via environment variables or config files. Settings are stored locally in `ai_config.json` (auto-created, git-ignored).
 
+## Troubleshooting
+
+### Docent can't reach the TV after its IP address changes
+
+Your router may give the Frame a new IP address after a reboot or when its lease runs out, and Docent then can't find it.
+
+1. On the TV, find its current address: **Settings → General → Network → Network Status**.
+2. Quick fix: put that address in `DOCENT_TV_IP` in your `.env` (or the `-e DOCENT_TV_IP=` of your Docker command) and restart Docent.
+3. Lasting fix: in your router's admin page, reserve that address for the TV. Routers call this a *DHCP reservation*, *address reservation* or *static lease*. [How-To Geek has a walkthrough](https://www.howtogeek.com/662002/how-to-assign-static-ip-addresses-in-your-router/).
+
+If the TV is asleep rather than moved, set `DOCENT_TV_MAC` so Docent can wake it.
+
+### The TV never asks to allow Docent
+
+The first connection shows a prompt on the TV. If you missed it or chose Deny, find the device list on the TV (usually **Settings → General → External Device Manager → Device Connection Manager → Device List**; the names vary a little by model year), allow Docent there, and reload the page.
+
 ## Project Structure
 
 ```
@@ -171,12 +190,13 @@ docent/
   server.py          # FastAPI backend — TV control, AI pipeline, Drive sync
   index.html         # Single-page frontend (vanilla HTML/CSS/JS)
   assets/            # Logo, fonts, and sample artwork
-  tests/             # 90 integration tests, run via pre-commit hook
+  tests/             # 200+ tests, run via pre-commit hook
+  CHANGELOG.md       # What changed in each release
   pyproject.toml     # Dependencies and project metadata
   .env.example       # Environment variable template
 ```
 
-Data files are auto-created on first run and git-ignored: `.tv-token`, `ai_config.json`, `api_usage.json`, `drive_sync.json`, `artwork_meta.json`, `collections.json`.
+Data files are auto-created on first run and git-ignored: `.tv-token`, `ai_config.json`, `api_usage.json`, `drive_sync.json`, `artwork_meta.json`, `collections.json`, `atmosphere_history.json`. Docent keeps a `.bak` copy of each JSON file from before its last save.
 
 ## Docker
 
@@ -190,7 +210,7 @@ docker run -d --network host -e DOCENT_TV_IP=192.168.1.XXX -v docent-data:/data 
 
 Open **http://localhost:8000** in your browser. Replace `192.168.1.XXX` with your Frame TV's IP address.
 
-**Docker Compose** (if you prefer):
+**Docker Compose** (if you prefer; the compose file uses the published image, or uncomment `build: .` to build from source):
 
 ```bash
 git clone https://github.com/danmunz/docent.git
@@ -202,6 +222,8 @@ docker compose up -d
 
 `--network host` is recommended so the server can reach your TV on the local network. Data (artwork metadata, caches, TV token) persists in the `docent-data` volume.
 
+**Upgrading:** `latest` follows the newest release, so `docker pull ghcr.io/danmunz/docent:latest` and recreating the container moves you to it. Your data volume carries over. To stay on a version, use its tag, for example `ghcr.io/danmunz/docent:1.5.2`. See [CHANGELOG.md](CHANGELOG.md) for what changed.
+
 The image includes a `HEALTHCHECK` that polls `/health` every 30 seconds. Container orchestrators (Docker, Portainer, Unraid) will automatically mark the container unhealthy if data files are corrupt or the data directory is unwritable.
 
 ## Development
@@ -211,7 +233,7 @@ The image includes a `HEALTHCHECK` that polls `/health` every 30 seconds. Contai
 uv run python3 server.py
 
 # Run tests
-uv run python3 -m pytest
+PYTHONPATH=. uv run pytest -x -q
 
 # Install with test dependencies
 uv pip install -e ".[test]"
