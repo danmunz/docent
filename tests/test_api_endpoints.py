@@ -653,11 +653,14 @@ class TestHealth:
         assert data["data_files"]["collections"] == "missing"
 
     async def test_health_reports_the_package_version(self, client):
-        import tomllib
+        import re
         from pathlib import Path
 
-        pyproject = tomllib.loads((Path(__file__).resolve().parent.parent / "pyproject.toml").read_text())
-        assert server.__version__ == pyproject["project"]["version"]
+        # A regex rather than tomllib, which needs Python 3.11 (pyproject allows 3.10).
+        pyproject = (Path(__file__).resolve().parent.parent / "pyproject.toml").read_text()
+        match = re.search(r'^version = "([^"]+)"', pyproject, re.MULTILINE)
+        assert match, "no version line in pyproject.toml"
+        assert server.__version__ == match.group(1)
         resp = await client.get("/health")
         assert resp.json()["version"] == server.__version__
 
