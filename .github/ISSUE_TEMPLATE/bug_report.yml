@@ -1,0 +1,73 @@
+name: Bug report
+description: Something in Docent doesn't work the way it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time. Frames differ a lot by model year, so the TV details below are what usually lets a bug get fixed.
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what you saw instead. Screenshots help.
+      placeholder: |
+        1. Opened Docent and chose ...
+        2. ...
+        Expected: ...
+        Instead: ...
+    validations:
+      required: true
+
+  - type: input
+    id: docent-version
+    attributes:
+      label: Docent version
+      description: Open `http://<your-docent-address>:8000/health` and copy the `version` value.
+      placeholder: "2.0.0"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: install
+    attributes:
+      label: How do you run Docent?
+      options:
+        - Docent.command (double-click, macOS)
+        - Command line (uv run python3 server.py)
+        - Docker
+        - Unraid, Synology or another home server app
+        - Something else (say below)
+    validations:
+      required: true
+
+  - type: input
+    id: tv-model
+    attributes:
+      label: Frame model and year
+      description: The model code is on the back of the TV, or in Settings → Support → About This TV.
+      placeholder: "QN55LS03B, 2022"
+    validations:
+      required: true
+
+  - type: input
+    id: art-api
+    attributes:
+      label: Art API version
+      description: With the TV on, open `http://<your-docent-address>:8000/api/info` and copy the `api_version` value.
+      placeholder: "4.3.4.0"
+
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and device
+      placeholder: "Safari on iPhone 15, Chrome on Windows 11, ..."
+
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: |
+        The text Docent printed around the time of the problem: the Terminal window for Docent.command or the command line, or `docker logs docent` for Docker. Docent never prints API keys in full, but look it over before posting.
+      render: text
