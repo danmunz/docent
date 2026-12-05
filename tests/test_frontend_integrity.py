@@ -207,6 +207,13 @@ class TestV2Completion:
         # The confirm says the works themselves are kept.
         assert "on the Frame and in Docent" in delete
 
+    def test_enter_in_the_title_saves_the_details(self, html_source):
+        # The title box is a textarea (long titles wrap) but takes no line
+        # breaks: Enter saves, as it does in the other fields and did in v1.
+        title = html_source.split('id="editTitle"', 1)[1].split("</textarea>", 1)[0]
+        assert "this.form.requestSubmit()" in title
+        assert 'onsubmit="saveDetailEdits(event)"' in html_source
+
     def test_tiles_shrink_on_a_tablet(self, html_source):
         # A portrait tablet keeps more than one column at the default size.
         assert html_source.count("calc(var(--thumb-size) * var(--thumb-scale, 1))") == 2

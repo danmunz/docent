@@ -1323,7 +1323,7 @@
       <form class="detail-edit" id="detailEdit" hidden onsubmit="saveDetailEdits(event)">
         <span class="detail-sub">Edit details</span>
         <label>Title
-          <textarea class="sg-input sg-serif detail-edit-title" id="editTitle" rows="2" maxlength="200" onkeydown="if (event.key === 'Enter') event.preventDefault()"></textarea>
+          <textarea class="sg-input sg-serif detail-edit-title" id="editTitle" rows="2" maxlength="200" onkeydown="if (event.key === 'Enter') { event.preventDefault(); this.form.requestSubmit(); }"></textarea>
         </label>
         <label>Artist
           <input class="sg-input" id="editArtist" type="text" maxlength="200" autocomplete="off">
