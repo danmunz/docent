@@ -310,7 +310,8 @@ def _wake_tv() -> None:
         log.debug("WoL send failed: %s", e)
 
 
-async def _tv_op(fn, *, attempts: int = TV_CONNECT_ATTEMPTS, timeout: float | None = None):
+async def _tv_op(fn, *, attempts: int = TV_CONNECT_ATTEMPTS, timeout: float | None = None,
+                 fresh: bool = False):
     """Run a blocking TV operation off the event loop, reliably.
 
     Reuses a persistent TV/art WebSocket connection, running ``fn(art)`` on
@@ -331,12 +332,17 @@ async def _tv_op(fn, *, attempts: int = TV_CONNECT_ATTEMPTS, timeout: float | No
 
     Pass ``attempts=1`` for non-idempotent calls like uploads (so a lost
     response can't trigger a duplicate), with a larger ``timeout`` to allow
-    the data transfer.
+    the data transfer. Pass ``fresh=True`` with it: a single attempt can't
+    recover from a socket the TV has already dropped (a 2022 Frame on art
+    API 2.03 drops an idle one in under 20 s), so the call starts on a new
+    connection. Nothing has been sent at that point, so it can't duplicate.
     """
     if timeout is None:
         timeout = TV_TIMEOUT + 8
 
     def _job():
+        if fresh:
+            _close_tv_connection()
         art = _ensure_tv_connection()
         return fn(art)
 
@@ -1101,10 +1107,17 @@ async def upload_art(
     # Push to the TV off the event loop so this (often slow) call doesn't
     # freeze the rest of the app.
     log.info("Uploading %s (%dx%d, ext=%s, matte=%s)", original_name, w, h, ext, matte)
-    content_id = await _tv_op(
-        lambda art: art.upload(data, matte=matte, file_type=ext),
-        attempts=1, timeout=120,
-    )
+    try:
+        content_id = await _tv_op(
+            lambda art: art.upload(data, matte=matte, file_type=ext),
+            attempts=1, timeout=120, fresh=True,
+        )
+    except ResponseError as e:
+        log.warning("TV refused upload of %s: %s", original_name, e)
+        raise HTTPException(422, "The TV refused this picture")
+    except Exception as e:
+        log.warning("Upload of %s failed: %s: %s", original_name, type(e).__name__, e)
+        raise HTTPException(502, "Cannot reach TV — is it on and connected?")
     _invalidate_art_cache()
 
     analysis_img = img.copy()
@@ -2539,7 +2552,7 @@ async def run_drive_sync(sync_id: str):
                 matte = "none"
                 content_id = await _tv_op(
                     lambda art: art.upload(image_data, matte=matte, file_type=ext),
-                    attempts=1, timeout=120,
+                    attempts=1, timeout=120, fresh=True,
                 )
 
                 _invalidate_art_cache()
