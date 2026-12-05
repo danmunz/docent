@@ -21,3 +21,13 @@ collections.json
 
 # IDE / tools
 .playwright-mcp/
+atmosphere_history.json
+
+# Backups Docent writes beside its data files
+*.bak
+*.corrupt.*
+*.tmp
+
+# OS and local tooling
+.DS_Store
+.claude/
