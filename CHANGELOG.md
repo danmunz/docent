@@ -67,13 +67,16 @@ comes along as it is: there is no migration step, and you can go back to
   of art at the default size instead of one.
 - `/health`, the API description and the package all report the same
   version.
+- Google Vision no longer puts a work's title in the artist field when its
+  best guess is a generic word like "artwork". Thanks to
+  [@Nitrowolf](https://github.com/Nitrowolf) for spotting it (#103).
 
 ### Under the hood
 
 - One helper masks API keys wherever they are shown (#26).
 - Runtime files (backups, caches, history) stay out of git and out of the
   Docker image.
-- 212 tests, including ones that load a v1.5 data folder and check that v2
+- 216 tests, including ones that load a v1.5 data folder and check that v2
   reads it unchanged and only ever adds to it.
 
 ### Upgrading from 1.5

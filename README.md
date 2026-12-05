@@ -34,11 +34,11 @@ Docent is a local web app that puts art on your TV. Drop an image in, press **Sh
 - Add to Home Screen on a phone or tablet
 - A tab icon that takes the colour of the artwork on the Frame
 - AI art analysis — two-stage pipeline using Google Vision for identification and Claude or OpenAI for rich analysis (artist, title, year, medium, movement, mood)
-- Wikipedia integration — every metadata field (artist, school, medium, year, title) links to Wikipedia; group headers when sorted by artist or movement become entry points too
+- Wikipedia links — the artist in the details drawer, the group headers when sorted by artist, movement, medium or year, and each pick in Atmosphere
 - Atmosphere — weather-aware recommendations that present three curated picks matched to local conditions, with poetic curator's notes and a variety engine that avoids repeats
 - Google Drive sync — import artwork from a shared folder
-- Art Mode toggle, brightness/color temperature controls, and slideshow configuration
-- API usage tracking with per-model token counts and cost estimates
+- Art Mode toggle in the header
+- A monthly estimate of AI calls, tokens and cost in Settings
 - Health check endpoint (`/health`) for Docker and monitoring — returns data file integrity, directory writability, and uptime
 - Silkscreen design: a paper ground, ink keylines, and pigment colour fields drawn from the artwork itself, with Archivo headlines and Newsreader wall labels
 - One-click `Docent.command` launcher with guided setup for non-technical users
