@@ -1076,3 +1076,29 @@ async def test_thumbnail_batch_is_tried_right_after_boot(client, mock_tv, monkey
     diag = (await client.get("/api/thumbnails/diag")).json()
     assert diag["circuit_breaker_active"] is False
     assert diag["circuit_breaker_seconds_remaining"] == 0
+
+
+async def test_cancelling_a_tv_call_is_not_lost(monkeypatch):
+    """On Python 3.10 and 3.11, asyncio.wait_for drops a cancellation that
+    lands as the awaited call finishes (cpython gh-86296). A cancelled
+    background prefetch then carried on into its five-minute retry sleep, so
+    stopping Docent could hang for minutes."""
+    import asyncio
+    import threading
+    import time
+    from unittest.mock import MagicMock
+
+    monkeypatch.setattr(server, "_ensure_tv_connection", lambda: MagicMock())
+    ran = threading.Event()
+
+    def job(art):
+        ran.set()
+        return "done"
+
+    task = asyncio.create_task(server._tv_op(job, attempts=1, timeout=5))
+    while not ran.is_set():
+        await asyncio.sleep(0)
+    time.sleep(0.05)  # hold the loop: the call has finished before the cancel is seen
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task

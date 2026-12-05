@@ -315,6 +315,27 @@ def _wake_tv() -> None:
         log.debug("WoL send failed: %s", e)
 
 
+async def _await_tv_job(job: Future, timeout: float):
+    """Wait for a worker job, giving up after ``timeout`` seconds.
+
+    asyncio.wait rather than asyncio.wait_for: on Python 3.10 and 3.11,
+    wait_for drops a cancellation that arrives just as the job finishes
+    (cpython gh-86296), and a cancelled background prefetch then went on to
+    its five-minute retry sleep. As with wait_for, a timeout or cancellation
+    cancels the job if the worker hasn't started it yet.
+    """
+    fut = asyncio.wrap_future(job)
+    try:
+        done, _ = await asyncio.wait({fut}, timeout=timeout)
+    except asyncio.CancelledError:
+        fut.cancel()
+        raise
+    if not done:
+        fut.cancel()
+        raise asyncio.TimeoutError()
+    return fut.result()
+
+
 async def _tv_op(fn, *, attempts: int = TV_CONNECT_ATTEMPTS, timeout: float | None = None,
                  fresh: bool = False):
     """Run a blocking TV operation off the event loop, reliably.
@@ -355,9 +376,7 @@ async def _tv_op(fn, *, attempts: int = TV_CONNECT_ATTEMPTS, timeout: float | No
     for attempt in range(attempts):
         async with _tv_lock:
             try:
-                result = await asyncio.wait_for(
-                    asyncio.wrap_future(_submit_tv_job(_job)), timeout=timeout
-                )
+                result = await _await_tv_job(_submit_tv_job(_job), timeout)
                 global _tv_last_used
                 _tv_last_used = time.monotonic()
                 return result

@@ -99,6 +99,9 @@ comes along as it is: there is no migration step, and you can go back to
   On a machine that had booted less than a minute earlier, such as a home
   server starting Docent at boot, Docent skipped the TV's batch thumbnail
   request as though it had just failed, and fetched them one at a time.
+- On Python 3.10 and 3.11, a background thumbnail fetch could miss being
+  stopped and wait five minutes before giving up, which could hold up
+  quitting Docent.
 - Docent no longer writes your Google Drive API key into its log. The key
   appeared there in full whenever a Drive sync ran. If you use Drive sync and
   have kept or shared old logs, consider making a new key.
@@ -108,7 +111,7 @@ comes along as it is: there is no migration step, and you can go back to
 - One helper masks API keys wherever they are shown (#26).
 - Runtime files (backups, caches, history) stay out of git and out of the
   Docker image.
-- 240 tests, including ones that load a v1.5 data folder and check that v2
+- 241 tests, including ones that load a v1.5 data folder and check that v2
   reads it unchanged and only ever adds to it.
 
 ### Upgrading from 1.5
