@@ -1752,8 +1752,9 @@
         if (timer) clearTimeout(timer);
         if (!res.ok) {
           if (res.status === 502) updateTvStatus(false);
-          const err = await res.text();
-          throw new Error(err);
+          const err = new Error(await res.text());
+          err.status = res.status;
+          throw err;
         }
         if (res.headers.get('content-type')?.includes('json')) return res.json();
         return res;
@@ -1854,6 +1855,28 @@
 
     function hideLoading() {
       document.getElementById('loadingOverlay')?.remove();
+    }
+
+    // Show a work on the Frame. The server tries the TV up to three times,
+    // 18 s each, and before each retry checks whether the TV already
+    // switched, so it can take about a minute. The page waits past that:
+    // giving up at the default 30 s left the server still trying, and a
+    // second click queued behind the first (the same mismatch as #67).
+    const SHOW_TIMEOUT_MS = 90000;
+    async function showOnFrame(id, onSlow) {
+      const slow = onSlow ? setTimeout(onSlow, 20000) : null;
+      try {
+        await api('/select', { method: 'POST', body: { content_id: id }, timeout: SHOW_TIMEOUT_MS });
+      } finally {
+        clearTimeout(slow);
+      }
+    }
+
+    // A 504 means the Frame never answered but may well have switched, so
+    // say that plainly instead of calling it a failure.
+    function toastShowError(e, lead) {
+      if (e.status === 504) toast(_extractError(e), 'info', 6000);
+      else toast(lead + ' ' + _extractError(e), 'error');
     }
 
     // --- Zoom ---
@@ -2702,7 +2725,7 @@
       const btn = document.getElementById('heroShowBtn');
       btn.disabled = true;
       try {
-        await api('/select', { method: 'POST', body: { content_id: id } });
+        await showOnFrame(id);
         currentId = id;
         heroHeldId = null;
         heroPreviewId = null;
@@ -2714,7 +2737,7 @@
         main.classList.add('sending');
         toast('Now showing: ' + artInfo(id).title, 'success');
       } catch (e) {
-        toast('Could not reach the TV. ' + _extractError(e), 'error');
+        toastShowError(e, 'Could not reach the TV.');
       } finally {
         btn.disabled = false;
       }
@@ -3596,14 +3619,17 @@
       const id = detailItem.content_id;
       try {
         showLoading('Sending it to the Frame…');
-        await api('/select', { method: 'POST', body: { content_id: id } });
+        await showOnFrame(id, () => {
+          const msg = document.querySelector('#loadingOverlay span');
+          if (msg) msg.textContent = 'The Frame is slow to answer. Still trying…';
+        });
         currentId = id;
         renderGrid();
         renderHero();
         if (detailItem?.content_id === id) renderDetail();
         toast('Now showing: ' + artInfo(id).title, 'success');
       } catch (e) {
-        toast('The Frame did not take it. ' + _extractError(e), 'error');
+        toastShowError(e, 'The Frame did not take it.');
       } finally {
         hideLoading();
       }
@@ -5586,13 +5612,13 @@
       b.disabled = true;
       b.textContent = 'Sending…';
       try {
-        await api('/select', { method: 'POST', body: { content_id: rec.content_id } });
+        await showOnFrame(rec.content_id, () => { b.textContent = 'Still trying…'; });
         currentId = rec.content_id;
         renderGrid();
         renderHero();
         toast('Now showing: ' + (rec.artwork_title || artInfo(rec.content_id).title), 'success');
       } catch (e) {
-        toast('The Frame did not take it. ' + _extractError(e), 'error');
+        toastShowError(e, 'The Frame did not take it.');
       } finally {
         b.disabled = false;
         paintAtmosphereButtons();

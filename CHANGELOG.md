@@ -3,6 +3,19 @@
 What changed in each Docent release. Older releases are described on the
 [GitHub releases page](https://github.com/danmunz/docent/releases).
 
+## 2.0.1
+
+### Fixed
+
+- **Show on the Frame no longer times out when the TV has already switched.**
+  A Frame can put the work up and never answer the request, as a 2022 Frame
+  did a minute after a batch of uploads. Docent now asks the TV what it is
+  showing before trying again, and counts it done if the work is up. The page
+  waits as long as Docent keeps trying, instead of giving up at 30 seconds
+  and letting a second click queue behind the first. A TV that never answers
+  gets a plain "It may have switched anyway — look at the TV" note rather than
+  an error, and a TV Docent can't reach says so.
+
 ## 2.0.0
 
 Docent 2 is a new design and a set of things people asked for. Your data

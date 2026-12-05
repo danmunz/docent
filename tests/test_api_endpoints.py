@@ -568,8 +568,24 @@ class TestAtmosphere:
         assert len(history["recommendations"]) == 3
         assert all("timestamp" in r for r in history["recommendations"])
 
+    @respx.mock
     async def test_no_analyzed_artwork_400(self, client, seed_ai_config):
+        # Weather is looked up before the artwork check. Without a mock this
+        # called the real weather services, and a slow reply in CI made it
+        # answer 502 instead.
         seed_ai_config(claude={"api_key": "sk-ant-test-key-1234ZgAA"})
+        respx.get("https://api.open-meteo.com/v1/forecast").mock(
+            return_value=httpx.Response(200, json={
+                "current": {
+                    "temperature_2m": 18.5,
+                    "relative_humidity_2m": 65,
+                    "weather_code": 0,
+                    "is_day": 0,
+                    "wind_speed_10m": 5.2,
+                },
+                "current_units": {"temperature_2m": "°C", "wind_speed_10m": "km/h"},
+            })
+        )
         resp = await client.post("/api/atmosphere", json={"lat": 40.7, "lng": -74.0})
         assert resp.status_code == 400
 
