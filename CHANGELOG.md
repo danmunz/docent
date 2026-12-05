@@ -3,6 +3,17 @@
 What changed in each Docent release. Older releases are described on the
 [GitHub releases page](https://github.com/danmunz/docent/releases).
 
+## 2.0.2
+
+### Fixed
+
+- **A retry of Show on the Frame always sends the work again when it needs
+  to.** In 2.0.1, if the Frame didn't answer Docent's "what's showing?" check,
+  the retry stopped there without resending, and the last retry could do the
+  same. Now an unanswered check makes the next retry send the work, and a
+  check the TV rejects no longer shows up as "The TV refused the request."
+- The README now covers a slow or silent Show under Troubleshooting.
+
 ## 2.0.1
 
 ### Fixed
