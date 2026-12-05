@@ -1533,6 +1533,14 @@ _RETIRED_CLAUDE_MODELS = {
 }
 
 
+_KEYED_PROVIDERS = ("claude", "openai", "google_vision")
+
+
+def _mask_key(key: str) -> str:
+    """Show only an API key's last four characters, so the page can tell keys apart."""
+    return "..." + key[-4:] if len(key) > 4 else "****"
+
+
 def _load_ai_config() -> dict:
     defaults = {"provider": "claude", "auto_analyze": False, "opus_fallback": False, "use_google_vision": True, "claude": {"api_key": "", "model": "claude-sonnet-5"}, "openai": {"api_key": "", "model": "gpt-4.1"}, "google_vision": {"api_key": ""}}
     saved = _safe_load_json(AI_CONFIG_FILE, lambda: None)
@@ -1558,18 +1566,9 @@ def _save_ai_config(data: dict) -> None:
 async def get_ai_config():
     config = _load_ai_config()
     masked = dict(config)
-    if masked.get("claude", {}).get("api_key"):
-        key = masked["claude"]["api_key"]
-        masked["claude"] = dict(masked["claude"])
-        masked["claude"]["api_key"] = "..." + key[-4:] if len(key) > 4 else "****"
-    if masked.get("openai", {}).get("api_key"):
-        key = masked["openai"]["api_key"]
-        masked["openai"] = dict(masked["openai"])
-        masked["openai"]["api_key"] = "..." + key[-4:] if len(key) > 4 else "****"
-    if masked.get("google_vision", {}).get("api_key"):
-        key = masked["google_vision"]["api_key"]
-        masked["google_vision"] = dict(masked["google_vision"])
-        masked["google_vision"]["api_key"] = "..." + key[-4:] if len(key) > 4 else "****"
+    for provider in _KEYED_PROVIDERS:
+        if masked.get(provider, {}).get("api_key"):
+            masked[provider] = {**masked[provider], "api_key": _mask_key(masked[provider]["api_key"])}
     return masked
 
 
@@ -2397,8 +2396,7 @@ async def list_drive_syncs():
     data = _load_drive_sync()
     masked = dict(data)
     if masked.get("api_key"):
-        key = masked["api_key"]
-        masked["api_key"] = "..." + key[-4:] if len(key) > 4 else "****"
+        masked["api_key"] = _mask_key(masked["api_key"])
     return masked
 
 

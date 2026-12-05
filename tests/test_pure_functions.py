@@ -190,3 +190,9 @@ class TestBuildAnalysisPrompt:
         assert "Google reverse-image search" in prompt
         assert "The Starry Night" in prompt
         assert "Vincent van Gogh" in prompt
+
+
+def test_mask_key():
+    assert server._mask_key("example-key-1234") == "...1234"
+    assert server._mask_key("abcd") == "****"
+    assert server._mask_key("") == "****"
