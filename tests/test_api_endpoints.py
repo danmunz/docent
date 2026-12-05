@@ -1048,3 +1048,15 @@ async def test_atmosphere_cards_use_the_clean_title(client):
     on its own line, so its heading uses the details' title."""
     html = (await client.get("/")).text
     assert "const title = info.title || rec.artwork_title;" in html
+
+
+@respx.mock
+async def test_drive_key_stays_out_of_the_log(caplog):
+    """The Drive API takes its key as a URL parameter, and httpx logs every
+    request URL at INFO. People paste this log into bug reports."""
+    import logging
+
+    respx.get("https://www.googleapis.com/drive/v3/files/folder123").respond(json={"name": "Prints"})
+    caplog.set_level(logging.INFO)
+    assert await server._drive_get_folder_name("folder123", "AIzaSECRETKEY") == "Prints"
+    assert "AIzaSECRETKEY" not in caplog.text

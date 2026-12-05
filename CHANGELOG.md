@@ -95,13 +95,16 @@ comes along as it is: there is no migration step, and you can go back to
   phones.
 - "+ New collection" in the selection bar's menu puts the selected works in
   the new collection.
+- Docent no longer writes your Google Drive API key into its log. The key
+  appeared there in full whenever a Drive sync ran. If you use Drive sync and
+  have kept or shared old logs, consider making a new key.
 
 ### Under the hood
 
 - One helper masks API keys wherever they are shown (#26).
 - Runtime files (backups, caches, history) stay out of git and out of the
   Docker image.
-- 238 tests, including ones that load a v1.5 data folder and check that v2
+- 239 tests, including ones that load a v1.5 data folder and check that v2
   reads it unchanged and only ever adds to it.
 
 ### Upgrading from 1.5

@@ -96,6 +96,11 @@ logging.basicConfig(
     datefmt="%Y-%m-%d %H:%M:%S",
 )
 log = logging.getLogger("docent")
+# httpx logs every request URL at INFO (and httpcore more at DEBUG). The Drive
+# API takes its key as a URL parameter, and people paste this log into bug
+# reports, so those two only speak up for warnings.
+logging.getLogger("httpx").setLevel(logging.WARNING)
+logging.getLogger("httpcore").setLevel(logging.WARNING)
 
 _art_cache: list[dict] | None = None
 _current_id_cache: str | None = None
