@@ -174,6 +174,12 @@ class TestV2Completion:
         assert '<input type="hidden" id="uploadMatte" value="none">' in html_source
         assert ": 'none';" in js_source.split("let uploadMatteType", 1)[1].split("\n", 1)[0]
 
+    def test_selection_can_be_looked_up(self, html_source, js_source):
+        # #88
+        assert 'onclick="lookUpSelected()"' in html_source
+        fn = js_source.split("async function lookUpSelected()", 1)[1].split("\n    }\n", 1)[0]
+        assert "body: { content_ids: ids, force: true }" in fn
+
     def test_arrow_keys_move_between_tiles(self, js_source):
         # #30
         assert "moveCardFocus(e.target, e.key)" in js_source

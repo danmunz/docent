@@ -1256,6 +1256,7 @@
         <button class="sg-light-btn" onclick="toggleCollectionDropdown(event)" aria-haspopup="menu">Add to collection</button>
         <div class="sg-popmenu collection-dropdown-menu" id="collectionDropdownMenu" role="menu"></div>
       </div>
+      <button id="btnLookUpSelected" onclick="lookUpSelected()">Look up again</button>
       <button id="btnDeleteSelected" onclick="deleteSelected()">Remove from Frame</button>
     </div>
   </section>
@@ -3187,12 +3188,15 @@
       renderGrid();
     }
 
+    let _lookUpRunning = false;
+
     function updateSelectionInfo() {
       const info = document.getElementById('selectionInfo');
       if (!selectMode) { info.textContent = ''; return; }
       const n = selectedIds.size;
       info.textContent = n ? `${n} selected` : 'Pick works to select them';
       document.querySelectorAll('#selectionBar button').forEach(b => { b.disabled = !n; });
+      document.getElementById('btnLookUpSelected').disabled = !n || _lookUpRunning;
     }
 
     function toggleFavOnly() {
@@ -3598,6 +3602,54 @@
         toast('Failed: ' + e.message, 'error');
       } finally {
         hideLoading();
+      }
+    }
+
+    // Look up the selected works again (#88): the same batch request Settings
+    // uses, scoped to the selection. The selection stays, so a partial failure
+    // can be retried as it is.
+    async function lookUpSelected() {
+      if (!selectedIds.size || _lookUpRunning || _batchRunning) return;
+      const ids = [...selectedIds];
+      const n = ids.length;
+      let cfg = null;
+      try { cfg = await api('/ai/config'); } catch { /* the server checks too */ }
+      if (cfg && !cfg[cfg.provider || 'claude']?.api_key) {
+        toast('Add a Claude or OpenAI key in Settings and Docent can look these up.', 'error');
+        openSettings();
+        return;
+      }
+      let cost = '';
+      try {
+        const est = await api(`/ai/estimate?count=${n}`);
+        cost = ` It takes ${aboutMinutes(est.estimated_minutes)} and costs about $${est.estimated_cost_usd.toFixed(2)} with ${modelName(est.model)}.`;
+      } catch { /* the estimate is a courtesy */ }
+      const ok = await ask({
+        label: 'Look them up', headline: n === 1 ? 'look it up again?' : `look up ${n} again?`,
+        pop: 'var(--sg-ultra)', ink: 'var(--sg-white)',
+        body: `Docent reads ${n === 1 ? 'it' : 'each one'} again and rewrites the title and note, except what you edited by hand.${cost}`,
+        act: n === 1 ? 'Look it up' : `Look up ${n}`, thumbs: ids.slice(0, 3).map(thumbSrc),
+      });
+      if (!ok) return;
+      const btn = document.getElementById('btnLookUpSelected');
+      _lookUpRunning = true;
+      btn.textContent = 'Looking up…';
+      updateSelectionInfo();
+      toast(`Looking up ${n}. It keeps going while this tab is open.`, 'info');
+      try {
+        const r = await api('/ai/analyze-batch', { method: 'POST', body: { content_ids: ids, force: true }, timeout: 1800000 });
+        await loadArtworkMeta();
+        renderGrid();
+        if (detailItem) renderDetail();
+        if (r.failed && !r.analyzed) toast(`Docent could not look ${n === 1 ? 'it' : 'them'} up. Open ${n === 1 ? 'it' : 'one'} to see why.`, 'error', 6000);
+        else if (r.failed) toast(`Looked up ${r.analyzed}. ${r.failed} could not be looked up; open one to see why.`, 'error', 6000);
+        else toast(`Looked up ${r.analyzed}`, 'success');
+      } catch (e) {
+        toast('The look-up stopped. ' + _extractError(e), 'error');
+      } finally {
+        _lookUpRunning = false;
+        btn.textContent = 'Look up again';
+        updateSelectionInfo();
       }
     }
 
@@ -4857,7 +4909,7 @@
       if (!c.total) return;
       try {
         const est = await api(`/ai/estimate?count=${c.total}`);
-        all.textContent = `Re-analyzing all ${est.count} takes about ${est.estimated_minutes} minutes and costs about $${est.estimated_cost_usd.toFixed(2)} with ${modelName(est.model)}.`;
+        all.textContent = `Re-analyzing all ${est.count} takes ${aboutMinutes(est.estimated_minutes)} and costs about $${est.estimated_cost_usd.toFixed(2)} with ${modelName(est.model)}.`;
       } catch (err) { console.debug('AI estimate failed:', err); }
     }
 
@@ -5022,6 +5074,13 @@
     }
 
     // --- What Docent looked up ---
+
+    // 0.4 reads as "under a minute", 12.3 as "about 12 minutes".
+    function aboutMinutes(m) {
+      if (!(m >= 1)) return 'under a minute';
+      const n = Math.round(m);
+      return `about ${n} minute${n === 1 ? '' : 's'}`;
+    }
 
     // "claude-sonnet-4-20250514" reads as "Claude Sonnet 4"; "gpt-4o" as "GPT-4o".
     function modelName(m) {

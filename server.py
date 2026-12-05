@@ -2271,6 +2271,7 @@ async def analyze_batch(body: dict):
             await asyncio.sleep(1)
         except Exception as e:
             log.warning("AI analysis failed for %s: %s", cid, e)
+            await _record_analysis_failure(cid, e)
             failed += 1
 
     return {"analyzed": analyzed, "skipped": skipped, "failed": failed, "total": len(content_ids)}
@@ -2316,12 +2317,18 @@ async def _analyze_artwork_background(content_id: str):
         log.info("Auto-analyzed %s", content_id)
     except Exception as e:
         log.warning("Auto-analyze failed for %s: %s", content_id, e)
-        async with _meta_lock:
-            meta = _load_artwork_meta()
-            if content_id in meta.get("artwork", {}):
-                meta["artwork"][content_id]["ai_failed"] = True
-                meta["artwork"][content_id]["ai_error"] = str(e)[:200]
-                _save_artwork_meta(meta)
+        await _record_analysis_failure(content_id, e)
+
+
+async def _record_analysis_failure(content_id: str, error: Exception) -> None:
+    """Note on the work why it couldn't be looked up, so its details can say."""
+    reason = error.detail if isinstance(error, HTTPException) else str(error)
+    async with _meta_lock:
+        meta = _load_artwork_meta()
+        if content_id in meta.get("artwork", {}):
+            meta["artwork"][content_id]["ai_failed"] = True
+            meta["artwork"][content_id]["ai_error"] = str(reason)[:200]
+            _save_artwork_meta(meta)
 
 
 # --- Google Drive sync ---

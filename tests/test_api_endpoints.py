@@ -275,6 +275,38 @@ CLAUDE_RESPONSE = {
 
 
 class TestAnalyze:
+    async def test_batch_records_why_a_work_failed(self, client, tmp_data_dir, monkeypatch):
+        """A failed look-up in a batch is noted on the work, as auto-analysis does (#88)."""
+        (tmp_data_dir / "artwork_meta.json").write_text(json.dumps({"artwork": {"A1": {"title": "One"}}}))
+
+        async def fail(content_id):
+            raise server.HTTPException(400, "Claude API key not configured")
+
+        monkeypatch.setattr(server, "_analyze_artwork", fail)
+        resp = await client.post("/api/ai/analyze-batch", json={"content_ids": ["A1"], "force": True})
+        assert resp.json()["failed"] == 1
+        entry = json.loads((tmp_data_dir / "artwork_meta.json").read_text())["artwork"]["A1"]
+        assert entry["ai_failed"] is True
+        assert entry["ai_error"] == "Claude API key not configured"
+
+    async def test_reanalysis_replaces_the_previous_answer(self, client, tmp_data_dir, monkeypatch, seed_ai_config):
+        """Looking a work up again overwrites the old analysis and title (#71)."""
+        seed_ai_config(claude={"api_key": "test-key-for-claude-1234"})
+        (tmp_data_dir / ".cache" / "thumbnails" / "A1.jpg").write_bytes(b"\xff\xd8\xff\xe0fake")
+        (tmp_data_dir / "artwork_meta.json").write_text(json.dumps({"artwork": {"A1": {
+            "title": "Aeneas and the Sibyl - J. M. W. Turner",
+            "ai_meta": {"title": "Aeneas and the Sibyl", "artist": "J. M. W. Turner"},
+        }}}))
+
+        async def answer(api_key, model, image_data, prompt):
+            return {"title": "The Rape of Proserpine", "artist": "J. M. W. Turner", "confidence": "high"}
+
+        monkeypatch.setattr(server, "_call_claude_vision", answer)
+        resp = await client.post("/api/ai/analyze/A1")
+        assert resp.json()["title"] == "The Rape of Proserpine - J. M. W. Turner"
+        entry = json.loads((tmp_data_dir / "artwork_meta.json").read_text())["artwork"]["A1"]
+        assert entry["ai_meta"]["title"] == "The Rape of Proserpine"
+
     async def test_no_image_404(self, client, seed_ai_config):
         seed_ai_config(claude={"api_key": "sk-ant-test-key-1234ZgAA"})
         resp = await client.post("/api/ai/analyze/MISSING")
