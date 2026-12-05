@@ -1141,7 +1141,42 @@ async def select_art(body: dict):
     if not content_id:
         raise HTTPException(400, "content_id required")
     _validate_content_id(content_id)
-    await _tv_op(lambda art: art.select_image(content_id, show=True))
+    tries = {"n": 0}
+
+    def _select(art):
+        # Only called once a connection is open, so a try that counts here
+        # reached the TV; one that times out connecting never gets this far.
+        # A Frame can switch to the work and still never answer the request
+        # (seen on a 2022 Frame, art API 2.03, a minute after a batch of
+        # uploads). Before sending it again, ask what the TV is showing: if
+        # it already took the work, that's the answer. The per-attempt
+        # timeout stays at TV_TIMEOUT + 8 — shortening it made thumbnails
+        # fail every time (#67).
+        tries["n"] += 1
+        if tries["n"] > 1:
+            current = art.get_current()
+            if isinstance(current, dict) and current.get("content_id") == content_id:
+                log.info("Select %s: the TV had already switched", content_id)
+                return
+        art.select_image(content_id, show=True)
+
+    try:
+        await _tv_op(_select)
+    except ResponseError as e:
+        log.warning("TV refused to show %s: %s", content_id, e)
+        raise HTTPException(422, "The TV refused the request.")
+    except (asyncio.TimeoutError, TimeoutError) as e:
+        if not tries["n"]:
+            # Timed out connecting: the request never reached the TV.
+            log.warning("Could not show %s: %s", content_id, e or type(e).__name__)
+            raise HTTPException(502, "Cannot reach TV — is it on and connected?")
+        log.warning("TV never answered the request to show %s", content_id)
+        raise HTTPException(
+            504, "The Frame didn't answer in time. It may have switched anyway — look at the TV."
+        )
+    except Exception as e:
+        log.warning("Could not show %s: %s", content_id, e)
+        raise HTTPException(502, "Cannot reach TV — is it on and connected?")
     _current_id_cache = content_id
     return {"ok": True, "content_id": content_id}
 
