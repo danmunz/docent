@@ -32,6 +32,20 @@ def test_title_found_but_not_artist_is_partial():
     assert ev.grade(exp, {"title": "Nighthawks", "artist": "Unknown"}) == "partial"
 
 
+def test_made_up_title_is_wrong_when_none_is_findable():
+    exp = {"title": None, "artist": "Steve Johnson", "keywords": []}
+    assert ev.grade(exp, {"title": "Imaginary Masterpiece", "artist": "Steve Johnson"}) == "wrong"
+    no_web = {"title": None, "artist": None, "keywords": []}
+    assert ev.grade(no_web, {"title": "Imaginary Masterpiece", "artist": "Unknown"}) == "wrong"
+
+
+def test_each_answer_is_matched_to_its_own_field():
+    exp = {"title": None, "artist": "Steve Johnson", "keywords": []}
+    assert ev.grade(exp, {"title": "Steve Johnson", "artist": "Unknown"}) != "correct"
+    exp = {"title": "Nighthawks", "artist": None, "keywords": []}
+    assert ev.grade(exp, {"title": "Unknown", "artist": "Unknown", "description": "Nighthawks"}) == "empty"
+
+
 def test_manifest_cases_are_complete():
     cases = json.loads((ROOT / "eval" / "manifest.json").read_text())["cases"]
     assert len({c["id"] for c in cases}) == len(cases)
