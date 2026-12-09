@@ -3429,6 +3429,7 @@ async def _call_claude_look_harder(api_key: str, model: str, image_b64: str, pro
     totals = {"input_tokens": 0, "output_tokens": 0, "web_search_requests": 0}
     current: dict | None = None
     last: list[dict] = []
+    fetches = 0
     try:
         async with httpx.AsyncClient(timeout=httpx.Timeout(180.0, connect=15.0)) as client:
             for _ in range(_LOOK_MAX_CONTINUATIONS + 1):
@@ -3443,6 +3444,19 @@ async def _call_claude_look_harder(api_key: str, model: str, image_b64: str, pro
                     break
                 # Send the paused turn back as it was; the API resumes it.
                 body["messages"].append({"role": "assistant", "content": last})
+                # Each request gets its own max_uses, so the budget is kept
+                # across them (Codex on #117): what is left, and once either
+                # tool is used up, no more tools. Tools are switched off with
+                # tool_choice, not removed, so the paused blocks still match.
+                fetches += sum(1 for b in last if b.get("type") == "server_tool_use" and b.get("name") == "web_fetch")
+                searched = max(totals["web_search_requests"], sum(
+                    1 for m in body["messages"] if m["role"] == "assistant" for b in m["content"]
+                    if b.get("type") == "server_tool_use" and b.get("name") == "web_search"))
+                left = {"web_search": _LOOK_MAX_SEARCHES - searched, "web_fetch": _LOOK_MAX_FETCHES - fetches}
+                if min(left.values()) <= 0:
+                    body["tool_choice"] = {"type": "none"}
+                else:
+                    body["tools"] = [{**t, "max_uses": left[t["name"]]} for t in body["tools"]]
     finally:
         if current:  # stopped mid-stream: count what the stream had reported
             for k in totals:

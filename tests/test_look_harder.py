@@ -182,6 +182,24 @@ class TestSearch:
                                            "input": {"query": "water lilies pond"}}
 
     @respx.mock
+    async def test_a_paused_turn_gets_only_the_searches_left(self, client, work):
+        claude = respx.post(CLAUDE).mock(side_effect=[
+            streamed(claude_stream(None, stop_reason="pause_turn", searches=3)),
+            streamed(claude_stream(None, stop_reason="pause_turn", searches=2)),
+            streamed(claude_stream(FOUND, searches=0)),
+        ])
+        await client.post(f"/api/ai/look-harder/{work}", json={})
+        await finished(client, work)
+        first, second, third = (json.loads(c.request.content) for c in claude.calls)
+        assert {t["name"]: t["max_uses"] for t in first["tools"]} == {"web_search": 5, "web_fetch": 6}
+        assert "tool_choice" not in first
+        assert {t["name"]: t["max_uses"] for t in second["tools"]} == {"web_search": 2, "web_fetch": 5}
+        assert "tool_choice" not in second
+        # Five searches used: the turn finishes without tools, which stay declared.
+        assert third["tool_choice"] == {"type": "none"}
+        assert [t["name"] for t in third["tools"]] == ["web_search", "web_fetch"]
+
+    @respx.mock
     async def test_unparseable_answer_is_an_error_not_a_miss(self, client, work):
         respx.post(CLAUDE).mock(return_value=streamed(claude_stream(None, text="I could not decide.")))
         await client.post(f"/api/ai/look-harder/{work}", json={})
