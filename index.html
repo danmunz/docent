@@ -5424,7 +5424,7 @@
         for (const j of jobs) {
           lookJobs[j.content_id] = j;
           // One that finished while the page loaded: take its saved result.
-          if (j.state !== 'running') changed = lookTakeResult(j) || changed;
+          if (j.state !== 'running') changed = lookTakeResult(j, true) || changed;
         }
         if (changed) { renderGrid(); if (detailItem && lookJobs[detailItem.content_id]) renderDetail(); }
         if (jobs.some(j => j.state === 'running')) lookSchedulePoll();
@@ -5706,10 +5706,16 @@
     }
 
     // Copy a finished search's saved result into the page's metadata, as the
-    // server saved it. True if anything changed.
-    function lookTakeResult(job) {
+    // server saved it. True if anything changed. onlyIfNewer: on load, when the
+    // metadata may already hold this result or a later lookup.
+    function lookTakeResult(job, onlyIfNewer = false) {
       if (!job.ai_meta) return false;
       const m = artworkMeta[job.content_id] = artworkMeta[job.content_id] || {};
+      if (onlyIfNewer) {
+        const at = job.ai_meta.look_harder?.at || '';
+        const have = [m.ai_meta?.analyzed_at, m.ai_meta?.look_harder?.at].filter(Boolean).sort().pop() || '';
+        if (!at || at <= have) return false;
+      }
       const before = JSON.stringify([m.ai_meta, m.ai_failed, m.title]);
       m.ai_meta = job.ai_meta; delete m.ai_failed; delete m.ai_error;
       if (job.state === 'found' && job.title && !m.user_meta?.title) m.title = job.title;

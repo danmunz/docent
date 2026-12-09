@@ -302,10 +302,13 @@ class TestLookHarder:
         assert opener.index("lookPaintExits()") > opener.index("panel.classList.add('active')")
 
     def test_a_result_clears_an_old_lookup_failure(self, js_source):
-        take = js_source.split("function lookTakeResult(job) {", 1)[1].split("\n    }\n", 1)[0]
+        take = js_source.split("function lookTakeResult(job, onlyIfNewer = false) {", 1)[1].split("\n    }\n", 1)[0]
         assert "m.ai_meta = job.ai_meta; delete m.ai_failed; delete m.ai_error;" in take
         assert "lookTakeResult(job);" in js_source.split("function lookFinished(job) {", 1)[1]
 
     def test_a_search_that_finished_during_load_is_applied(self, js_source):
         init = js_source.split("async function lookInit() {", 1)[1].split("\n    }\n", 1)[0]
-        assert "if (j.state !== 'running') changed = lookTakeResult(j) || changed;" in init
+        assert "if (j.state !== 'running') changed = lookTakeResult(j, true) || changed;" in init
+        # ...but never over a later lookup (Look it up again after the search).
+        take = js_source.split("function lookTakeResult(job, onlyIfNewer = false) {", 1)[1].split("\n    }\n", 1)[0]
+        assert "if (!at || at <= have) return false;" in take
