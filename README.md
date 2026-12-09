@@ -28,6 +28,7 @@ Docent is a local web app that puts art on your TV. Drop an image in, press **Sh
 - Collection mosaic with lazy-loaded thumbnails, a details drawer with a wall label for each work, a full screen view that shows the work bare or in its matte, and keyboard navigation (arrow keys move between tiles)
 - Favorites, and details you can edit by hand (title, artist, year, medium, note) that a later re-analysis never overwrites
 - **Look up again** for any selection of works, with a time and cost estimate first
+- **Look harder** when a lookup misses: Docent searches the web for that one work (Claude only), starting from a link if you have one
 - Automatic year grouping with adaptive bucketing and a sticky group navigation bar
 - Matte selection (shadow box, modern, panoramic) and bulk operations. New work goes up without a matte unless you choose one, and Docent remembers your choice
 - Collections for organizing artwork into named groups, which you can rename or delete from the collection menu
@@ -38,7 +39,7 @@ Docent is a local web app that puts art on your TV. Drop an image in, press **Sh
 - Atmosphere — weather-aware recommendations that present three curated picks matched to local conditions, with poetic curator's notes and a variety engine that avoids repeats
 - Google Drive sync — import artwork from a shared folder
 - Art Mode toggle in the header
-- A monthly estimate of AI calls, tokens and cost in Settings
+- A monthly estimate of AI calls, tokens, web searches and cost in Settings
 - Health check endpoint (`/health`) for Docker and monitoring — returns data file integrity, directory writability, and uptime
 - Silkscreen design: a paper ground, ink keylines, and pigment colour fields drawn from the artwork itself, with Archivo headlines and Newsreader wall labels
 - One-click `Docent.command` launcher with guided setup for non-technical users
@@ -105,6 +106,14 @@ Configure everything in **Settings** (in the header):
 - **Catch up** — analyze every work that has not been looked up yet, or re-analyze the whole collection, with a time and cost estimate first
 
 Artwork is analyzed on upload (if analysis of new uploads is on), by hand with **Look it up** in the details drawer, or for several works at once: select them and choose **Look up again**. If you edit a work's details, your edits stay in place through any later re-analysis; empty a field to go back to Docent's version.
+
+### Look harder
+
+When a lookup can't name a work, the upload summary and the details drawer offer **Look harder**. Docent then has Claude search the web for that one work, with Anthropic's web search and web fetch tools: at most 5 searches and 6 pages, comparing what it finds with the picture before it names anything. If you know where the picture came from, paste the link into **Where did it come from?** and Docent reads that page first (a direct link to the picture's file goes through Google Vision, when it's on). The link is saved with the work and read again whenever the work is looked up later.
+
+A search takes one to four minutes. It runs on Docent's server, so it finishes even if you close the page, and **Stop looking** ends it at once without changing the work. While it runs, Done and Close wait for it. A search that finds nothing keeps the work as it was. Look harder needs the Claude provider; with OpenAI it isn't offered.
+
+In testing with Sonnet 4.6, a search cost 11 to 15 cents: about 5 cents for the web searches (Anthropic bills $10 per 1,000) and the rest in tokens, since the pages it reads become part of the input. That is about ten times an ordinary lookup, which is why Docent waits to be asked instead of searching on its own. Searches are counted in the monthly estimate in Settings.
 
 ### Models and Costs
 
@@ -175,7 +184,7 @@ Docent has no password. Anyone who can open its page can show, change and remove
 
 - **Don't expose port 8000 to the internet.** Don't forward it on your router, and don't put it behind a public reverse proxy or tunnel unless you add your own sign-in in front of it.
 - **To use Docent away from home,** connect to your home network over a VPN such as [Tailscale](https://tailscale.com) or WireGuard instead of opening a port.
-- **Docent visits public web pages.** With Google Vision on, Docent's server fetches a few of the public pages where an uploaded picture appears, identifying itself as Docent. It only fetches http(s) pages on public addresses, never your home network or the TV, and treats their text as evidence, not instructions.
+- **Docent visits public web pages.** With Google Vision on, Docent's server fetches a few of the public pages where an uploaded picture appears, and the link you give Look harder, identifying itself as Docent. It only fetches http(s) pages on public addresses, never your home network or the TV, and treats their text as evidence, not instructions. Look harder's own searches and page reads run on Anthropic's servers.
 - **On a network you share** (guest Wi-Fi, a dorm, an office), everyone on it can reach Docent. Set `DOCENT_HOST=127.0.0.1` to keep it to the computer it runs on; phones and other computers then can't open it.
 
 ## Troubleshooting
@@ -264,6 +273,8 @@ A pre-commit hook runs the full test suite and blocks commits that contain secre
 ```bash
 uv run python scripts/eval_lookup.py --variants current,uncropped-vision
 ```
+
+The `look-harder` variant runs each lookup and then a Look harder search, and reports its searches, time and cost apart from the first lookup's.
 
 Results go to `eval/results/` and downloads to `eval/.cache/` (both git-ignored).
 
