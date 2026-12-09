@@ -99,6 +99,14 @@ class TestExtract:
         assert text.index("Image text: a blue harbour") < text.index("Name: The Right Work")
         assert "Caption: Harbour at dawn" in text
 
+    def test_caption_before_its_image_is_kept(self):
+        html = ('<title>Gallery</title><figure><figcaption>Harbour at Dawn by Ada Lane</figcaption>'
+                '<img src="https://cdn.example/a.jpg"></figure>'
+                '<figure><figcaption>Something else</figcaption><img src="https://cdn.example/b.jpg"></figure>')
+        text = server._extract_page_evidence(html, ["https://cdn.example/a.jpg"])
+        assert "Caption: Harbour at Dawn by Ada Lane" in text
+        assert "Something else" not in text
+
     def test_long_json_ld_description_is_clipped(self):
         item = {"@type": "VisualArtwork", "name": "Work", "description": "word " * 300}
         html = f'<script type="application/ld+json">{json.dumps(item)}</script>'
