@@ -52,3 +52,12 @@ def test_manifest_cases_are_complete():
     for c in cases:
         assert ("content_id" in c) != ("image_url" in c), c["id"]
         assert set(c["expected"]) >= {"title", "artist", "keywords"}, c["id"]
+
+
+def test_output_stem_never_reuses_an_earlier_runs_files(tmp_path):
+    output_stem = ev.output_stem
+    assert output_stem(tmp_path, "20261209-1530-current") == "20261209-1530-current"
+    (tmp_path / "20261209-1530-current.csv").write_text("x")
+    assert output_stem(tmp_path, "20261209-1530-current") == "20261209-1530-current-2"
+    (tmp_path / "20261209-1530-current-2.md").write_text("x")
+    assert output_stem(tmp_path, "20261209-1530-current") == "20261209-1530-current-3"

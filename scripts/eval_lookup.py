@@ -66,6 +66,16 @@ def _matches(expected: str, got: str | None) -> bool:
     return bool(want) and want <= _words(got)
 
 
+def output_stem(out_dir: Path, stem: str) -> str:
+    """A file name stem no earlier run has used, so a run never overwrites
+    results already paid for: stem, then stem-2, stem-3, ..."""
+    candidate, n = stem, 1
+    while (out_dir / f"{candidate}.csv").exists() or (out_dir / f"{candidate}.md").exists():
+        n += 1
+        candidate = f"{stem}-{n}"
+    return candidate
+
+
 def grade(expected: dict, ai: dict) -> str:
     """correct | partial | empty | wrong, for one answer.
 
@@ -298,13 +308,14 @@ async def main() -> int:
                 print(f"{variant:>16}  {case['id']:<12} {row['result']:<8} {row.get('title', '')!s:.40} | {row.get('artist', '')}")
 
             fields = ["id", "group"] + sorted({k for r in rows for k in r})
-            with open(out_dir / f"{stamp}-{variant}.csv", "w", newline="") as f:
+            stem = output_stem(out_dir, f"{stamp}-{variant}")
+            with open(out_dir / f"{stem}.csv", "x", newline="") as f:
                 w = csv.DictWriter(f, fieldnames=fields)
                 w.writeheader()
                 for c, r in zip(cases, rows):
                     w.writerow({"id": c["id"], "group": c.get("group", ""), **r})
-            (out_dir / f"{stamp}-{variant}.md").write_text(summarize(variant, cases, rows))
-            print(f"Wrote eval/results/{stamp}-{variant}.csv and .md")
+            (out_dir / f"{stem}.md").write_text(summarize(variant, cases, rows))
+            print(f"Wrote eval/results/{stem}.csv and .md")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)  # it holds a copy of the API keys
     return 0
