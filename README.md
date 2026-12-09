@@ -255,6 +255,16 @@ uv pip install -e ".[test]"
 
 A pre-commit hook runs the full test suite and blocks commits that contain secret files (`.env`, `ai_config.json`, `.tv-token`) or API key patterns.
 
+### Measuring lookups
+
+`scripts/eval_lookup.py` runs the real analysis pipeline on the pictures listed in `eval/manifest.json` and grades each answer (correct, partial, empty or wrong) against what a person could find. It uses your AI keys in a throwaway data folder, so your collection is never touched, but it calls paid APIs and downloads pictures, so it asks before it starts:
+
+```bash
+uv run python scripts/eval_lookup.py --variants current,uncropped-vision
+```
+
+Results go to `eval/results/` and downloads to `eval/.cache/` (both git-ignored).
+
 ## Credits
 
 Built on:
