@@ -242,6 +242,34 @@ def summarize(variant: str, cases: list[dict], rows: list[dict]) -> str:
     return "\n".join(lines) + "\n"
 
 
+VARIANTS = ("current", "uncropped-vision")
+
+
+async def run_case(server, variant: str, case: dict, cache: Path, real_data: Path, gv_key: str) -> dict:
+    from PIL import Image
+    original = None
+    if case.get("image_url"):
+        original = _fetch_image(case, cache)
+        upload = _jpeg(_crop_16x9(Image.open(io.BytesIO(original))), (1280, 720))
+    else:
+        upload = (real_data / ".cache" / "originals" / f"{case['content_id']}.jpg").read_bytes()
+    if variant == "current":
+        return await run_current(server, case, upload)
+    return await run_uncropped_vision(server, case, original, gv_key)
+
+
+def write_results(out_dir: Path, stem: str, variant: str, cases: list[dict], rows: list[dict]) -> None:
+    fields = ["id", "group"] + sorted({k for r in rows for k in r})
+    stem = output_stem(out_dir, stem)
+    with open(out_dir / f"{stem}.csv", "x", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=fields)
+        w.writeheader()
+        for c, r in zip(cases, rows):
+            w.writerow({"id": c["id"], "group": c.get("group", ""), **r})
+    (out_dir / f"{stem}.md").write_text(summarize(variant, cases, rows))
+    print(f"Wrote eval/results/{stem}.csv and .md")
+
+
 async def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--manifest", default=str(EVAL_DIR / "manifest.json"))
@@ -290,32 +318,23 @@ async def main() -> int:
         gv_key = json.loads(config_file.read_text()).get("google_vision", {}).get("api_key", "")
 
         for variant in variants:
+            if variant not in VARIANTS:
+                raise SystemExit(f"unknown variant {variant}")
             rows = []
-            for case in cases:
-                original = None
-                if case.get("image_url"):
-                    original = _fetch_image(case, cache)
-                    upload = _jpeg(_crop_16x9(Image.open(io.BytesIO(original))), (1280, 720))
-                else:
-                    upload = (real_data / ".cache" / "originals" / f"{case['content_id']}.jpg").read_bytes()
-                if variant == "current":
-                    row = await run_current(server, case, upload)
-                elif variant == "uncropped-vision":
-                    row = await run_uncropped_vision(server, case, original, gv_key)
-                else:
-                    raise SystemExit(f"unknown variant {variant}")
-                rows.append(row)
-                print(f"{variant:>16}  {case['id']:<12} {row['result']:<8} {row.get('title', '')!s:.40} | {row.get('artist', '')}")
-
-            fields = ["id", "group"] + sorted({k for r in rows for k in r})
-            stem = output_stem(out_dir, f"{stamp}-{variant}")
-            with open(out_dir / f"{stem}.csv", "x", newline="") as f:
-                w = csv.DictWriter(f, fieldnames=fields)
-                w.writeheader()
-                for c, r in zip(cases, rows):
-                    w.writerow({"id": c["id"], "group": c.get("group", ""), **r})
-            (out_dir / f"{stem}.md").write_text(summarize(variant, cases, rows))
-            print(f"Wrote eval/results/{stem}.csv and .md")
+            try:
+                for case in cases:
+                    # One case that can't run (a missing original, a failed
+                    # download, an API error) is an error row, not the end of
+                    # the run: the cases before it are already paid for.
+                    try:
+                        row = await run_case(server, variant, case, cache, real_data, gv_key)
+                    except Exception as e:
+                        row = {"result": "error", "error": f"{type(e).__name__}: {e}"}
+                    rows.append(row)
+                    print(f"{variant:>16}  {case['id']:<12} {row['result']:<8} {row.get('title', '')!s:.40} | {row.get('artist', '')}")
+            finally:
+                if rows:  # also after Ctrl-C: keep what was done
+                    write_results(out_dir, f"{stamp}-{variant}", variant, cases[:len(rows)], rows)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)  # it holds a copy of the API keys
     return 0
