@@ -321,6 +321,22 @@ class TestAnalyze:
         entry = json.loads((tmp_data_dir / "artwork_meta.json").read_text())["artwork"]["A1"]
         assert entry["ai_meta"]["title"] == "The Rape of Proserpine"
 
+    async def test_photographer_credit_is_saved(self, client, tmp_data_dir, monkeypatch, seed_ai_config):
+        """#110: the photographer a stock-photo filename names is kept as a credit."""
+        seed_ai_config(claude={"api_key": "test-key-for-claude-1234"})
+        (tmp_data_dir / ".cache" / "thumbnails" / "A2.jpg").write_bytes(b"\xff\xd8\xff\xe0fake")
+        (tmp_data_dir / "artwork_meta.json").write_text(json.dumps({"artwork": {"A2": {
+            "original_filename": "steve-a-johnson-LOnPLLM4rpQ-unsplash_cropped.jpg"}}}))
+
+        async def answer(api_key, model, image_data, prompt):
+            return {"title": "Untitled", "artist": "Unknown", "confidence": "low"}
+
+        monkeypatch.setattr(server, "_call_claude_vision", answer)
+        await client.post("/api/ai/analyze/A2")
+        entry = json.loads((tmp_data_dir / "artwork_meta.json").read_text())["artwork"]["A2"]
+        assert entry["credit"] == {"name": "Steve A Johnson", "role": "photographer", "site": "Unsplash"}
+        assert "credit" not in entry["ai_meta"]
+
     async def test_no_image_404(self, client, seed_ai_config):
         seed_ai_config(claude={"api_key": "sk-ant-test-key-1234ZgAA"})
         resp = await client.post("/api/ai/analyze/MISSING")
