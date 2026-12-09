@@ -69,25 +69,27 @@ def _matches(expected: str, got: str | None) -> bool:
 
 
 def grade(expected: dict, ai: dict) -> str:
-    """correct | partial | empty | wrong, for one answer."""
+    """correct | partial | empty | wrong, for one answer.
+
+    Title is checked against the title and artist against the artist. A
+    title or artist given where none is findable (expected null) is wrong.
+    """
     title, artist = ai.get("title"), ai.get("artist")
     desc = ai.get("description", "")
     exp_title, exp_artist = expected.get("title"), expected.get("artist")
     keywords = expected.get("keywords", [])
 
-    wrong = (
-        (_known(artist) and (exp_artist is None or not _matches(exp_artist, artist)))
-        or (_known(title) and exp_title is not None and not _matches(exp_title, title))
-    )
-    if wrong:
+    def wrong(exp, got):
+        return _known(got) and (exp is None or not _matches(exp, got))
+
+    if wrong(exp_title, title) or wrong(exp_artist, artist):
         return "wrong"
-    wanted = [x for x in (exp_title, exp_artist) if x]
-    hits = [x for x in wanted if _matches(x, title) or _matches(x, artist)]
+    wanted = [(exp_title, title), (exp_artist, artist)]
+    wanted = [(e, g) for e, g in wanted if e]
+    hits = [e for e, g in wanted if _matches(e, g)]
     kw_hits = [k for k in keywords if k.lower() in desc.lower()]
-    if wanted and len(hits) == len(wanted) and len(kw_hits) == len(keywords):
-        return "correct"
-    if not wanted and not _known(title) and not _known(artist) and len(kw_hits) == len(keywords):
-        return "correct"  # nothing to find, and Docent made nothing up
+    if len(hits) == len(wanted) and len(kw_hits) == len(keywords):
+        return "correct"  # also: nothing to find, and Docent made nothing up
     if hits or kw_hits:
         return "partial"
     return "empty"
@@ -255,7 +257,9 @@ async def main() -> int:
     for c in cases:
         c.setdefault("filename", Path(urlparse(c.get("image_url", "")).path).name or f"{c['id']}.jpg")
 
-    real_data = ROOT
+    # Where this Docent keeps its keys and pictures (Docker: /data), read
+    # before DOCENT_DATA_DIR is pointed at the throwaway folder.
+    real_data = Path(os.environ.get("DOCENT_DATA_DIR") or ROOT)
     config_file = real_data / "ai_config.json"
     if not config_file.exists():
         print("No ai_config.json: set up Docent's AI keys first.")
