@@ -5420,7 +5420,13 @@
       try { lookSetAllowed(await api('/ai/config')); } catch (err) { console.debug('Look harder config check failed:', err); }
       try {
         const { jobs } = await api('/ai/look-harder');
-        for (const j of jobs) lookJobs[j.content_id] = j;
+        let changed = false;
+        for (const j of jobs) {
+          lookJobs[j.content_id] = j;
+          // One that finished while the page loaded: take its saved result.
+          if (j.state !== 'running') changed = lookTakeResult(j) || changed;
+        }
+        if (changed) { renderGrid(); if (detailItem && lookJobs[detailItem.content_id]) renderDetail(); }
         if (jobs.some(j => j.state === 'running')) lookSchedulePoll();
       } catch (err) { console.debug('Look harder jobs load failed:', err); }
     }
@@ -5699,11 +5705,20 @@
       if (!prev || prev.state !== job.state || prev.stage !== job.stage || prev.pages !== job.pages) lookRepaint(cid);
     }
 
+    // Copy a finished search's saved result into the page's metadata, as the
+    // server saved it. True if anything changed.
+    function lookTakeResult(job) {
+      if (!job.ai_meta) return false;
+      const m = artworkMeta[job.content_id] = artworkMeta[job.content_id] || {};
+      const before = JSON.stringify([m.ai_meta, m.ai_failed, m.title]);
+      m.ai_meta = job.ai_meta; delete m.ai_failed; delete m.ai_error;
+      if (job.state === 'found' && job.title && !m.user_meta?.title) m.title = job.title;
+      return JSON.stringify([m.ai_meta, m.ai_failed, m.title]) !== before;
+    }
+
     function lookFinished(job) {
       const cid = job.content_id;
-      const m = artworkMeta[cid] = artworkMeta[cid] || {};
-      if (job.ai_meta) { m.ai_meta = job.ai_meta; delete m.ai_failed; delete m.ai_error; }  // as the server saved it
-      if (job.state === 'found' && job.title && !m.user_meta?.title) m.title = job.title;
+      lookTakeResult(job);
 
       const name = lookName(cid);
       const work = lookWork(job.ai_meta).text;
