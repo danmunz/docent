@@ -13,6 +13,8 @@ is never touched.
 
 Variants:
   current           the pipeline as it is on this branch
+  no-pages          the same, without reading the pages Vision finds (#107),
+                    to compare against current
   uncropped-vision  Vision only: the 16:9 crop Docent sends today vs. the whole
                     picture (#111). Needs cases with an image_url.
 
@@ -143,7 +145,7 @@ def _cost(server, usage_before: dict, usage_after: dict) -> float:
     return total
 
 
-async def run_current(server, case: dict, image: bytes) -> dict:
+async def run_current(server, case: dict, image: bytes, read_pages: bool = True) -> dict:
     """The whole pipeline on one case, as a fresh upload."""
     cid = f"EVAL_{case['id']}"
     (server.ORIGINALS_DIR / f"{cid}.jpg").write_bytes(image)
@@ -159,6 +161,11 @@ async def run_current(server, case: dict, image: bytes) -> dict:
         return seen["web"]
 
     server._call_google_vision = spy
+    real_reader = getattr(server, "_read_matching_pages", None)
+    if not read_pages and real_reader:
+        async def no_pages(web):
+            return [], []
+        server._read_matching_pages = no_pages
     usage_before = server._load_api_usage()
     start = time.monotonic()
     try:
@@ -168,6 +175,8 @@ async def run_current(server, case: dict, image: bytes) -> dict:
         ai, error = {}, f"{type(e).__name__}: {e}"
     finally:
         server._call_google_vision = real_vision
+        if real_reader:
+            server._read_matching_pages = real_reader
     seconds = time.monotonic() - start
     web = seen.get("web")
     sources = ai.get("sources") or []
@@ -216,7 +225,7 @@ def summarize(variant: str, cases: list[dict], rows: list[dict]) -> str:
         counts[r["result"]] = counts.get(r["result"], 0) + 1
     lines.append("| Result | Cases |\n|---|---|")
     lines += [f"| {k} | {v} |" for k, v in sorted(counts.items())]
-    if variant == "current":
+    if variant in ("current", "no-pages"):
         found = [r for r in rows if r.get("source_returned") is not None]
         if found:
             lines.append(f"\nVision returned the source page for {sum(bool(r['source_returned']) for r in found)} of {len(found)} cases with a known source.")
@@ -252,7 +261,8 @@ async def main() -> int:
         print("No ai_config.json: set up Docent's AI keys first.")
         return 1
     downloads = sum(1 for c in cases if c.get("image_url") and not list((EVAL_DIR / ".cache").glob(f"{c['id']}.*")))
-    calls = {"current": "1 Vision + 1-2 model calls", "uncropped-vision": "2 Vision calls"}
+    calls = {"current": "1 Vision + 1-2 model calls", "no-pages": "1 Vision + 1-2 model calls",
+             "uncropped-vision": "2 Vision calls"}
     print(f"{len(cases)} cases; per case: " + "; ".join(f"{v}: {calls.get(v, '?')}" for v in variants))
     print(f"{downloads} images to download into eval/.cache/.")
     if not args.yes and input("Go ahead? [y/N] ").strip().lower() != "y":
@@ -284,8 +294,8 @@ async def main() -> int:
                     upload = _jpeg(_crop_16x9(Image.open(io.BytesIO(original))), (1280, 720))
                 else:
                     upload = (real_data / ".cache" / "originals" / f"{case['content_id']}.jpg").read_bytes()
-                if variant == "current":
-                    row = await run_current(server, case, upload)
+                if variant in ("current", "no-pages"):
+                    row = await run_current(server, case, upload, read_pages=variant == "current")
                 elif variant == "uncropped-vision":
                     row = await run_uncropped_vision(server, case, original, gv_key)
                 else:
