@@ -49,16 +49,24 @@ class TestParseAiResponse:
 
 class TestExtractIdentification:
     def test_empty_dict(self):
-        title, artist, score = server._extract_identification({})
+        title, artist, score, _ = server._extract_identification({})
         assert title == ""
         assert artist == ""
         assert score == 0.0
 
     def test_best_guess_labels_only(self):
-        web = {"bestGuessLabels": [{"label": "The Starry Night"}]}
-        title, artist, score = server._extract_identification(web)
+        web = {"bestGuessLabels": [{"label": "The Starry Night"}],
+               "pagesWithMatchingImages": [{"pageTitle": "The Starry Night print", "url": "https://shop.example/1"}]}
+        title, artist, score, strength = server._extract_identification(web)
         assert title == "The Starry Night"
         assert artist == ""
+        assert strength == "weak"
+
+    def test_best_guess_no_page_mentions_is_dropped(self):
+        # #108: MY_F0147, an abstract photo, got "beltracchi fälschungen".
+        web = {"bestGuessLabels": [{"label": "beltracchi fälschungen"}],
+               "pagesWithMatchingImages": [{"pageTitle": "Abstract wall art for sale", "url": "https://shop.example/2"}]}
+        assert server._extract_identification(web)[0] == ""
 
     def test_museum_page_by_pattern(self):
         web = {
@@ -67,9 +75,10 @@ class TestExtractIdentification:
                 "url": "https://artic.edu/artworks/12345",
             }],
         }
-        title, artist, _ = server._extract_identification(web)
+        title, artist, _, strength = server._extract_identification(web)
         assert title == "The Cornell Farm"
         assert artist == "Edward Hicks"
+        assert strength == "strong"
 
     def test_wikipedia_pattern(self):
         web = {
@@ -78,7 +87,7 @@ class TestExtractIdentification:
                 "url": "https://en.wikipedia.org/wiki/Nighthawks",
             }],
         }
-        title, artist, _ = server._extract_identification(web)
+        title, artist, _, _ = server._extract_identification(web)
         assert title == "Nighthawks"
         assert artist == "Edward Hopper"
 
@@ -89,17 +98,18 @@ class TestExtractIdentification:
                 "url": "https://randomsite.com/art",
             }],
         }
-        title, artist, _ = server._extract_identification(web)
+        title, artist, _, _ = server._extract_identification(web)
         assert artist == ""
 
     def test_entity_fallback_for_artist(self):
         web = {
             "bestGuessLabels": [{"label": "The Starry Night"}],
+            "pagesWithMatchingImages": [{"pageTitle": "The Starry Night poster", "url": "https://x.example/"}],
             "webEntities": [
                 {"description": "Vincent van Gogh", "score": 1.2},
             ],
         }
-        title, artist, _ = server._extract_identification(web)
+        title, artist, _, _ = server._extract_identification(web)
         assert title == "The Starry Night"
         assert artist == "Vincent van Gogh"
 
@@ -112,7 +122,7 @@ class TestExtractIdentification:
                 {"description": "Claude Monet", "score": 0.8},
             ],
         }
-        _, artist, _ = server._extract_identification(web)
+        _, artist, _, _ = server._extract_identification(web)
         assert artist == "Claude Monet"
 
     def test_museum_entities_filtered(self):
@@ -122,8 +132,9 @@ class TestExtractIdentification:
                 {"description": "National Gallery of Art", "score": 1.5},
                 {"description": "Rembrandt", "score": 0.7},
             ],
+            "pagesWithMatchingImages": [{"pageTitle": "The Night Watch, Rembrandt", "url": "https://x.example/"}],
         }
-        _, artist, _ = server._extract_identification(web)
+        _, artist, _, _ = server._extract_identification(web)
         assert artist == "Rembrandt"
 
     def test_low_score_entities_skipped(self):
@@ -133,7 +144,7 @@ class TestExtractIdentification:
                 {"description": "J.M.W. Turner", "score": 0.3},
             ],
         }
-        _, artist, _ = server._extract_identification(web)
+        _, artist, _, _ = server._extract_identification(web)
         assert artist == ""
 
     def test_generic_best_guess_does_not_become_the_title(self):
@@ -146,7 +157,7 @@ class TestExtractIdentification:
                 {"description": "Painting", "score": 0.6},
             ],
         }
-        title, artist, _ = server._extract_identification(web)
+        title, artist, _, _ = server._extract_identification(web)
         assert title == "Sunset on the Seine at Lavacourt, Winter Effect"
         assert artist == "Claude Monet"
 
@@ -164,7 +175,12 @@ class TestExtractIdentification:
                 {"description": "Bridge over a Pond of Water Lilies", "score": 0.9},
             ],
         }
-        title, artist, _ = server._extract_identification(web)
+        # With no page naming it, the best guess is no title, but it still
+        # isn't taken for the artist.
+        title, artist, _, _ = server._extract_identification(web)
+        assert (title, artist) == ("Bridge over a Pond of Water Lilies", "")
+        web["pagesWithMatchingImages"] = [{"pageTitle": "Monet, Water Lilies", "url": "https://x.example/"}]
+        title, artist, _, _ = server._extract_identification(web)
         assert title == "Water Lilies"
         assert artist == ""
 
@@ -176,8 +192,67 @@ class TestExtractIdentification:
 
     def test_entities_alone_give_a_hint(self):
         web = {"webEntities": [{"description": "Edward Hopper", "score": 0.9}]}
-        title, artist, _ = server._extract_identification(web)
-        assert (title, artist) == ("", "Edward Hopper")
+        title, artist, _, strength = server._extract_identification(web)
+        assert (title, artist, strength) == ("", "Edward Hopper", "weak")
+
+    # #108: what Vision returned for five Unsplash uploads (MY_F0144 to F0148).
+    UNSPLASH_CASES = {
+        "F0144": {"bestGuessLabels": [{"label": "art"}],
+                  "webEntities": [{"description": "Drawing", "score": 0.7}]},
+        "F0145": {"webEntities": [{"description": "Acrylic Paint", "score": 0.6}]},
+        "F0146": {"bestGuessLabels": [{"label": "Abstract art"}],
+                  "webEntities": [{"description": "Contemporary art", "score": 0.6}]},
+        "F0147": {"bestGuessLabels": [{"label": "beltracchi fälschungen"}],
+                  "webEntities": [{"description": "Abstract art", "score": 0.6}]},
+        "F0148": {"webEntities": [{"description": "Drawing", "score": 0.7}],
+                  "pagesWithMatchingImages": [{
+                      "pageTitle": "Woman illustration painting - Free Photo on Unsplash",
+                      "url": "https://unsplash.com/photos/woman-illustration-painting-Wa9ilX9XYOI"}]},
+    }
+
+    def test_category_words_never_become_hints(self):
+        for name, web in self.UNSPLASH_CASES.items():
+            title, artist, _, strength = server._extract_identification(web)
+            assert (title, artist, strength) == ("", "", ""), name
+
+    def test_titles_may_hold_category_words(self):
+        web = {"bestGuessLabels": [{"label": "Portrait of Dr. Gachet"}],
+               "pagesWithMatchingImages": [{"pageTitle": "Portrait of Dr. Gachet - Van Gogh", "url": "https://x.example/"}]}
+        assert server._extract_identification(web)[0] == "Portrait of Dr. Gachet"
+
+    def test_one_word_name_needs_a_page_that_says_it(self):
+        entity = {"webEntities": [{"description": "Banksy", "score": 0.9}]}
+        assert server._extract_identification(entity)[1] == ""
+        backed = dict(entity, pagesWithMatchingImages=[{"pageTitle": "Girl with Balloon by Banksy", "url": "https://x.example/"}])
+        assert server._extract_identification(backed)[1] == "Banksy"
+
+    def test_names_holding_category_words_are_not_artists(self):
+        for desc in ("Abstract Expressionism", "Oil Paint", "Street Art Mural"):
+            web = {"webEntities": [{"description": desc, "score": 0.9}]}
+            assert server._extract_identification(web)[1] == "", desc
+
+
+class TestVisionRaw:
+    def test_keeps_the_useful_parts(self):
+        raw = server._vision_raw({
+            "bestGuessLabels": [{"label": "art"}],
+            "webEntities": [{"description": "Drawing", "score": 0.7123}],
+            "pagesWithMatchingImages": [{"url": "https://unsplash.com/p", "pageTitle": "Woman"}],
+            "fullMatchingImages": [{}, {}],
+            "partialMatchingImages": [{}],
+        })
+        assert raw == {"best_guess": "art", "entities": [["Drawing", 0.71]],
+                       "pages": [["https://unsplash.com/p", "Woman"]],
+                       "full_matches": 2, "partial_matches": 1}
+
+    def test_stays_small(self):
+        long = "x" * 500
+        raw = server._vision_raw({
+            "bestGuessLabels": [{"label": long}],
+            "webEntities": [{"description": long, "score": 1}] * 20,
+            "pagesWithMatchingImages": [{"url": "https://e.com/" + long, "pageTitle": long}] * 20,
+        })
+        assert len(json.dumps(raw).encode()) <= 1024
 
 
 # ---------------------------------------------------------------------------
@@ -224,6 +299,18 @@ class TestBuildAnalysisPrompt:
         (tmp_data_dir / "artwork_meta.json").write_text(json.dumps(meta))
         prompt = server._build_analysis_prompt("thumbnail", "TEST001")
         assert "full_landscape_" not in prompt
+
+    def test_weak_vision_hint_is_worded_as_a_mention(self):
+        prompt = server._build_analysis_prompt(
+            "thumbnail", "TEST001", vision_artist="Steve Johnson", vision_strength="weak",
+        )
+        assert "results mention: Steve Johnson" in prompt
+        assert "often unrelated" in prompt
+        assert "strong context" not in prompt
+
+    def test_no_vision_hint_without_one(self):
+        prompt = server._build_analysis_prompt("thumbnail", "TEST001", vision_strength="")
+        assert "reverse-image" not in prompt
 
     def test_vision_hint_included(self):
         prompt = server._build_analysis_prompt(
