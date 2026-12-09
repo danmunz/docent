@@ -3187,7 +3187,8 @@ async def _fetch_link(url: str) -> dict:
             try:
                 async with client.stream(
                     "GET", url,
-                    headers={"User-Agent": _PAGE_USER_AGENT, "Accept": "text/html,image/*;q=0.9,*/*;q=0.5"},
+                    headers={"User-Agent": _PAGE_USER_AGENT, "Accept": "text/html,image/*;q=0.9,*/*;q=0.5",
+                             "Accept-Encoding": "gzip, deflate, identity"},
                     timeout=_LINK_TIMEOUT, follow_redirects=False,
                 ) as resp:
                     if resp.status_code in (301, 302, 303, 307, 308) and resp.headers.get("location"):
@@ -3196,21 +3197,22 @@ async def _fetch_link(url: str) -> dict:
                     if resp.status_code != 200:
                         return {"url": url, "status": "failed", "reason": f"HTTP {resp.status_code}"}
                     ctype = resp.headers.get("content-type", "").lower()
+                    # Read raw and inflate with a cap, as for Vision's pages.
                     if "html" in ctype:
-                        body = bytearray()
-                        async for chunk in resp.aiter_bytes():
-                            body += chunk
-                            if len(body) >= _PAGE_MAX_BYTES:
-                                break
-                        html = bytes(body[:_PAGE_MAX_BYTES]).decode(resp.encoding or "utf-8", errors="replace")
+                        try:
+                            body = await _read_capped(resp, _PAGE_MAX_BYTES)
+                        except _UnreadableEncoding:
+                            return {"url": url, "status": "failed", "reason": "unreadable compression"}
+                        html = body.decode(resp.encoding or "utf-8", errors="replace")
                         return {"url": url, "status": "fetched", "kind": "page", "html": html}
                     if ctype.startswith("image/"):
-                        body = bytearray()
-                        async for chunk in resp.aiter_bytes():
-                            body += chunk
-                            if len(body) > _LINK_MAX_IMAGE_BYTES:
-                                return {"url": url, "status": "failed", "reason": "picture too large"}
-                        return {"url": url, "status": "fetched", "kind": "image", "data": bytes(body)}
+                        try:
+                            data = await _read_capped(resp, _LINK_MAX_IMAGE_BYTES + 1)
+                        except _UnreadableEncoding:
+                            return {"url": url, "status": "failed", "reason": "unreadable compression"}
+                        if len(data) > _LINK_MAX_IMAGE_BYTES:
+                            return {"url": url, "status": "failed", "reason": "picture too large"}
+                        return {"url": url, "status": "fetched", "kind": "image", "data": data}
                     return {"url": url, "status": "failed", "reason": "not a web page or a picture"}
             except httpx.TimeoutException:
                 return {"url": url, "status": "failed", "reason": "timed out"}

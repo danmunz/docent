@@ -336,6 +336,26 @@ class TestLinks:
         assert "source_url" not in server._load_artwork_meta()["artwork"][work]
 
 
+class TestFetchLink:
+    @respx.mock
+    async def test_a_compressed_page_is_capped_before_it_is_inflated(self, monkeypatch):
+        import gzip
+        monkeypatch.setattr(server, "_PAGE_MAX_BYTES", 500)
+        respx.get("https://musee.example/x").mock(return_value=httpx.Response(
+            200, headers={"content-type": "text/html", "content-encoding": "gzip"},
+            content=gzip.compress(("<title>Lilies</title>" + "x" * 3_000_000).encode())))
+        got = await server._fetch_link("https://musee.example/x")
+        assert got["status"] == "fetched" and len(got["html"]) == 500
+
+    @respx.mock
+    async def test_a_picture_over_the_cap_is_refused(self, monkeypatch):
+        monkeypatch.setattr(server, "_LINK_MAX_IMAGE_BYTES", 100)
+        respx.get("https://img.example/x").mock(return_value=httpx.Response(
+            200, headers={"content-type": "image/jpeg"}, content=b"\xff" * 500))
+        got = await server._fetch_link("https://img.example/x")
+        assert got == {"url": "https://img.example/x", "status": "failed", "reason": "picture too large"}
+
+
 # --- providers and setup ----------------------------------------------------------
 
 class TestSetup:
