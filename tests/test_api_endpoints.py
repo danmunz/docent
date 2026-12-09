@@ -360,6 +360,9 @@ class TestAnalyze:
                 "responses": [{"webDetection": {
                     "bestGuessLabels": [{"label": "The Starry Night"}],
                     "webEntities": [{"description": "Vincent van Gogh", "score": 1.5}],
+                    "pagesWithMatchingImages": [{
+                        "pageTitle": "The Starry Night (Vincent van Gogh) - Wikipedia",
+                        "url": "https://en.wikipedia.org/wiki/The_Starry_Night"}],
                 }}],
             })
         )
@@ -369,7 +372,36 @@ class TestAnalyze:
 
         resp = await client.post("/api/ai/analyze/ART002")
         assert resp.status_code == 200
-        assert resp.json()["ai_meta"]["vision_identified"] is True
+        ai = resp.json()["ai_meta"]
+        assert ai["vision_identified"] is True
+        assert ai["vision_hint"] == "strong"
+        assert ai["vision_raw"]["pages"][0][0].startswith("https://en.wikipedia.org/")
+
+    @respx.mock
+    async def test_entity_only_hint_is_weak(self, client, seed_ai_config, tmp_data_dir):
+        """#108: an entity hint is passed on as a mention, not "identified by Vision"."""
+        seed_ai_config(
+            use_google_vision=True,
+            claude={"api_key": "test-key-for-claude-1234"},
+            google_vision={"api_key": "AIza-test-gv-key"},
+        )
+        (tmp_data_dir / ".cache" / "thumbnails" / "ART003.jpg").write_bytes(b"\xff\xd8\xff\xe0fake-jpeg")
+        respx.post("https://vision.googleapis.com/v1/images:annotate").mock(
+            return_value=httpx.Response(200, json={"responses": [{"webDetection": {
+                "webEntities": [{"description": "Edward Hopper", "score": 0.9}],
+                "pagesWithMatchingImages": [{"pageTitle": "Edward Hopper prints", "url": "https://shop.example/"}],
+            }}]})
+        )
+        claude = respx.post("https://api.anthropic.com/v1/messages").mock(
+            return_value=httpx.Response(200, json=CLAUDE_RESPONSE)
+        )
+
+        resp = await client.post("/api/ai/analyze/ART003")
+        ai = resp.json()["ai_meta"]
+        assert ai["vision_identified"] is False
+        assert ai["vision_hint"] == "weak"
+        sent = json.loads(claude.calls.last.request.content)["messages"][0]["content"][1]["text"]
+        assert "results mention: Edward Hopper" in sent
 
 
 # ---------------------------------------------------------------------------

@@ -1970,7 +1970,8 @@ _HASH_FILENAME_RE = re.compile(r"^full_landscape_[0-9a-f]+$")
 
 
 def _build_analysis_prompt(image_source: str, content_id: str,
-                           vision_title: str = "", vision_artist: str = "") -> str:
+                           vision_title: str = "", vision_artist: str = "",
+                           vision_strength: str = "strong") -> str:
     parts = []
     if "original" in image_source:
         parts.append("You are viewing a high-resolution image.")
@@ -1990,7 +1991,16 @@ def _build_analysis_prompt(image_source: str, content_id: str,
             "visual evidence."
         )
 
-    if vision_title or vision_artist:
+    if (vision_title or vision_artist) and vision_strength == "weak":
+        # Entities and best guesses are often unrelated to the picture (#108).
+        mentioned = ", ".join(
+            x for x in (f'"{vision_title}"' if vision_title else "", vision_artist) if x
+        )
+        parts.append(
+            f"\nGoogle reverse-image search results mention: {mentioned}. "
+            "These are often unrelated; ignore them unless the image supports them."
+        )
+    elif vision_title or vision_artist:
         hint = "Google reverse-image search identified this artwork as"
         if vision_title and vision_artist:
             hint += f": \"{vision_title}\" by {vision_artist}."
@@ -2061,18 +2071,20 @@ async def _analyze_artwork(content_id: str) -> dict:
 
     vision_title = ""
     vision_artist = ""
-    vision_used = False
+    vision_strength = ""
+    vision_raw = None
     vision_error = ""
     gv_key = config.get("google_vision", {}).get("api_key", "")
     if config.get("use_google_vision") and gv_key:
         try:
             web = await _call_google_vision(gv_key, image_data)
             if web:
-                vision_title, vision_artist, score = _extract_identification(web)
-                vision_used = bool(vision_title or vision_artist)
-                if vision_used:
-                    log.info("Vision identified %s: '%s' by '%s' (score %.2f)",
-                             content_id, vision_title, vision_artist, score)
+                vision_title, vision_artist, score, vision_strength = _extract_identification(web)
+                vision_raw = _vision_raw(web)
+                log.info("Vision for %s: %s", content_id, json.dumps(vision_raw, ensure_ascii=False))
+                if vision_strength:
+                    log.info("Vision hint (%s) for %s: '%s' by '%s' (score %.2f)",
+                             vision_strength, content_id, vision_title, vision_artist, score)
         except VisionApiError as e:
             log.warning("Google Vision failed for %s: [%s] %s", content_id, e.status, e.message)
             vision_error = e.status
@@ -2090,6 +2102,7 @@ async def _analyze_artwork(content_id: str) -> dict:
     user_prompt = _build_analysis_prompt(
         image_source, content_id,
         vision_title=vision_title, vision_artist=vision_artist,
+        vision_strength=vision_strength,
     )
 
     if provider == "openai":
@@ -2145,7 +2158,11 @@ async def _analyze_artwork(content_id: str) -> dict:
         "analyzed_at": datetime.now(timezone.utc).isoformat(),
         "provider": provider,
         "model": model,
-        "vision_identified": vision_used,
+        # Shown as "identified by Google Vision", so only a museum or
+        # Wikipedia match counts; weaker hints are recorded in vision_hint.
+        "vision_identified": vision_strength == "strong",
+        "vision_hint": vision_strength or None,
+        "vision_raw": vision_raw,
         "vision_error": vision_error or None,
     }
 
@@ -2359,6 +2376,32 @@ _GENERIC_TERMS = frozenset((
     "work of art", "visual arts", "modern art", "art painting",
     "picture", "picture frame", "image", "photograph",
     "style", "font", "text", "graphics", "design", "pattern",
+    # Media, genres, movements and techniques that Vision returns as web
+    # entities for almost any picture, seen on real uploads (#108).
+    "drawing", "acrylic paint", "acrylic painting", "abstract art",
+    "contemporary art", "graffiti", "texture", "watercolor painting",
+    "street art", "still life", "landscape", "portrait", "mural", "sketch",
+    "visual art", "fine art", "art exhibition", "art museum", "abstract painting",
+))
+# Single words that, anywhere in an entity, mark it as a category and not a
+# person: "Acrylic Paint", "Contemporary art", "Abstract expressionism" (#108).
+_CATEGORY_WORDS = frozenset((
+    "art", "arts", "artwork", "artist", "artists", "painting", "paintings",
+    "paint", "paints", "acrylic", "oil", "oils", "watercolor", "watercolour",
+    "gouache", "pastel", "charcoal", "ink", "pencil", "drawing", "drawings",
+    "sketch", "illustration", "illustrations", "print", "prints",
+    "printmaking", "poster", "photograph", "photography", "photo", "canvas",
+    "texture", "textures", "pattern", "design", "graphic", "graphics",
+    "abstract", "contemporary", "modern", "mural", "murals", "graffiti",
+    "landscape", "portrait", "visual", "style", "font", "text", "image",
+    "images", "picture", "frame", "wall", "wallpaper", "background", "color",
+    "colour", "collage", "sculpture", "mosaic", "decor", "decoration",
+    "interior", "vector", "stock", "aesthetic", "museum", "gallery",
+))
+# Lowercase words allowed inside a person's name.
+_NAME_PARTICLES = frozenset((
+    "van", "von", "de", "da", "di", "del", "der", "den", "la", "le", "du",
+    "y", "the", "of", "ter", "ten",
 ))
 # Words that turn up in titles ("Sunset on the Seine at Lavacourt") but
 # hardly ever in an artist's name.
@@ -2371,16 +2414,72 @@ def _looks_like_title(text: str) -> bool:
     return "," in text or len(words) >= 6 or any(w in _TITLE_WORDS for w in words)
 
 
-def _extract_identification(web: dict) -> tuple[str, str, float]:
+def _category_word(word: str) -> bool:
+    return word in _CATEGORY_WORDS or word.endswith("ism")
+
+
+def _is_category(text: str) -> bool:
+    """True when text as a whole names a kind of picture (#108).
+
+    "Abstract art" and "Acrylic Paint" are categories; "Portrait of Dr.
+    Gachet" is not, though it holds a category word, because titles do.
+    """
+    t = text.lower().strip()
+    if t in _GENERIC_TERMS:
+        return True
+    words = [w for w in re.findall(r"[^\W\d_]+", t) if w not in _NAME_PARTICLES and w not in ("a", "an", "and")]
+    return bool(words) and all(_category_word(w) for w in words)
+
+
+def _in_page_titles(text: str, web: dict) -> bool:
+    """True when text appears in the title of a page holding the image."""
+    needle = text.lower().strip()
+    if not needle:
+        return False
+    pattern = re.compile(r"(?<!\w)" + re.escape(needle) + r"(?!\w)")
+    return any(
+        pattern.search(p.get("pageTitle", "").lower())
+        for p in web.get("pagesWithMatchingImages", [])
+    )
+
+
+def _looks_like_person_name(text: str, web: dict) -> bool:
+    """True when a Vision web entity could be an artist's name (#108).
+
+    1 to 4 words, no digits, no category word, and named in the title of a
+    page holding the image. The page check also catches categories in other
+    languages, such as "Dipinto Astratto" (Italian for "abstract painting"),
+    which Vision returned for an Unsplash photo.
+    """
+    words = text.split()
+    if not 1 <= len(words) <= 4 or any(ch.isdigit() for ch in text):
+        return False
+    if any(_category_word(w) for w in re.findall(r"[^\W\d_]+", text.lower())):
+        return False
+    if not any(w.lower() not in _NAME_PARTICLES for w in words):
+        return False
+    return _in_page_titles(text, web)
+
+
+def _extract_identification(web: dict) -> tuple[str, str, float, str]:
+    """Pull a title and artist hint from Vision's web detection.
+
+    Returns (title, artist, score, strength). strength is "strong" when the
+    hint came from a museum or Wikipedia page, "weak" when it came only from
+    web entities or the best guess, and "" when there is no hint (#108).
+    """
     title = ""
     artist = ""
     score = 0.0
+    strength = ""
 
     labels = web.get("bestGuessLabels", [])
-    if labels:
-        guess = labels[0].get("label", "").strip()
-        # A best guess of "artwork" or "painting" names nothing (#103).
-        if guess.lower() not in _GENERIC_TERMS:
+    guess = labels[0].get("label", "").strip() if labels else ""
+    if guess:
+        # A best guess of "artwork" or "painting" names nothing (#103), and
+        # one that no matching page mentions is usually noise, such as
+        # "beltracchi fälschungen" for an abstract photo (#108).
+        if guess and not _is_category(guess) and _in_page_titles(guess, web):
             title = guess
 
     entities = web.get("webEntities", [])
@@ -2400,6 +2499,7 @@ def _extract_identification(web: dict) -> tuple[str, str, float]:
             if not title:
                 title = parts[0].strip().split(" | ")[0].split(" - ")[0].strip()
             artist = parts[1].strip().split(" | ")[0].split(" - ")[0].split(",")[0].strip()
+            strength = "strong"
             break
         if " - Wikipedia" in page_title:
             wiki_title = page_title.replace(" - Wikipedia", "").strip()
@@ -2408,6 +2508,7 @@ def _extract_identification(web: dict) -> tuple[str, str, float]:
                 if not title:
                     title = m.group(1).strip()
                 artist = m.group(2).strip()
+                strength = "strong"
                 break
 
     if not artist:
@@ -2418,20 +2519,50 @@ def _extract_identification(web: dict) -> tuple[str, str, float]:
             desc = e.get("description", "").strip()
             if not desc or e.get("score", 0) < 0.5:
                 continue
-            if desc.lower() in _GENERIC_TERMS:
+            if _is_category(desc):
                 continue
             if any(w in desc.lower() for w in ("museum", "gallery", "institute")):
                 continue
-            if title and desc.lower() == title.lower():
+            # The work's own name (as title or best guess) is never its artist.
+            if desc.lower() in (title.lower(), guess.lower()):
                 continue
             if _looks_like_title(desc):
                 if not title:
                     title = desc
                 continue
+            if not _looks_like_person_name(desc, web):
+                continue
             artist = desc
             break
 
-    return title, artist, score
+    if not strength and (title or artist):
+        strength = "weak"
+    return title, artist, score, strength
+
+
+def _vision_raw(web: dict, limit: int = 1024) -> dict:
+    """A small record of what Vision returned, kept on the work (#108).
+
+    Enough to tell why a lookup failed from artwork_meta.json alone, capped at
+    about `limit` bytes of JSON.
+    """
+    labels = web.get("bestGuessLabels", [])
+    raw = {
+        "best_guess": (labels[0].get("label", "") if labels else "")[:80],
+        "entities": [
+            [e.get("description", "")[:60], round(e.get("score", 0), 2)]
+            for e in web.get("webEntities", [])[:5]
+        ],
+        "pages": [
+            [p.get("url", "")[:120], p.get("pageTitle", "")[:80]]
+            for p in web.get("pagesWithMatchingImages", [])[:5]
+        ],
+        "full_matches": len(web.get("fullMatchingImages", [])),
+        "partial_matches": len(web.get("partialMatchingImages", [])),
+    }
+    while len(json.dumps(raw, ensure_ascii=False).encode()) > limit and (raw["pages"] or raw["entities"]):
+        (raw["pages"] or raw["entities"]).pop()
+    return raw
 
 
 @app.post("/api/ai/analyze/{content_id}")

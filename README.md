@@ -92,7 +92,7 @@ A sample artwork is included in `assets/sample/` — drag it into the upload zon
 
 Docent's analysis pipeline has two stages:
 
-1. **Google Vision** (optional) — reverse-image searches museum databases and art sites to identify the painting. Free for 1,000 images/month. Results are passed as context to Stage 2.
+1. **Google Vision** (optional) — reverse-image searches museum databases and art sites to identify the painting. Free for 1,000 images/month. Results are passed as context to Stage 2, graded by where they came from: a match on a museum or Wikipedia page is passed as strong context and shown as "identified by Google Vision", while a title or artist Vision only associates with the image is passed as a weak mention, and only if the title of a page holding the image names it. Category labels such as "Drawing" or "Abstract art" are never passed as a title or artist. What Vision returned is kept with each work (`vision_raw` in `artwork_meta.json`) so a failed lookup can be diagnosed.
 2. **Claude or OpenAI** — analyzes the artwork image (with Vision hints when available) and returns artist, title, year, medium, art movement, mood, and a description.
 
 Configure everything in **Settings** (in the header):
