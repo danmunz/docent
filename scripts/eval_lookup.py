@@ -270,6 +270,15 @@ def write_results(out_dir: Path, stem: str, variant: str, cases: list[dict], row
     print(f"Wrote eval/results/{stem}.csv and .md")
 
 
+def load_env(path: Path) -> None:
+    """Load the project's .env without overriding what the shell exported."""
+    try:
+        from dotenv import load_dotenv
+    except ImportError:
+        return
+    load_dotenv(path, override=False)
+
+
 async def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--manifest", default=str(EVAL_DIR / "manifest.json"))
@@ -287,7 +296,9 @@ async def main() -> int:
         c.setdefault("filename", Path(urlparse(c.get("image_url", "")).path).name or f"{c['id']}.jpg")
 
     # Where this Docent keeps its keys and pictures (Docker: /data), read
-    # before DOCENT_DATA_DIR is pointed at the throwaway folder.
+    # before DOCENT_DATA_DIR is pointed at the throwaway folder. Load .env
+    # first, as the server does, since DOCENT_DATA_DIR may be set there.
+    load_env(ROOT / ".env")
     real_data = Path(os.environ.get("DOCENT_DATA_DIR") or ROOT)
     config_file = real_data / "ai_config.json"
     if not config_file.exists():

@@ -70,3 +70,13 @@ def test_results_are_written_for_the_cases_that_ran(tmp_path):
     csv_text = (tmp_path / "20261209-1530-current.csv").read_text()
     assert "FileNotFoundError: B.jpg" in csv_text and "Nighthawks" in csv_text
     assert "| error | 1 |" in (tmp_path / "20261209-1530-current.md").read_text()
+
+
+def test_data_dir_can_come_from_dotenv(tmp_path, monkeypatch):
+    monkeypatch.delenv("DOCENT_DATA_DIR", raising=False)
+    env = tmp_path / ".env"
+    env.write_text(f"DOCENT_DATA_DIR={tmp_path / 'data'}\n")
+    ev.load_env(env)
+    import os
+    assert os.environ["DOCENT_DATA_DIR"] == str(tmp_path / "data")
+    monkeypatch.delenv("DOCENT_DATA_DIR")
