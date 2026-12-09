@@ -5702,7 +5702,7 @@
     function lookFinished(job) {
       const cid = job.content_id;
       const m = artworkMeta[cid] = artworkMeta[cid] || {};
-      if (job.ai_meta) m.ai_meta = job.ai_meta;
+      if (job.ai_meta) { m.ai_meta = job.ai_meta; delete m.ai_failed; delete m.ai_error; }  // as the server saved it
       if (job.state === 'found' && job.title && !m.user_meta?.title) m.title = job.title;
 
       const name = lookName(cid);

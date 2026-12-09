@@ -300,3 +300,7 @@ class TestLookHarder:
     def test_opening_details_marks_the_exits_for_a_running_search(self, js_source):
         opener = js_source.split("function openDetail(id) {", 1)[1].split("\n    }\n", 1)[0]
         assert opener.index("lookPaintExits()") > opener.index("panel.classList.add('active')")
+
+    def test_a_result_clears_an_old_lookup_failure(self, js_source):
+        finished = js_source.split("function lookFinished(job) {", 1)[1].split("\n    }\n", 1)[0]
+        assert "m.ai_meta = job.ai_meta; delete m.ai_failed; delete m.ai_error;" in finished
