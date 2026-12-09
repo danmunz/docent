@@ -93,6 +93,7 @@ A sample artwork is included in `assets/sample/` — drag it into the upload zon
 Docent's analysis pipeline has two stages:
 
 1. **Google Vision** (optional) — reverse-image searches museum databases and art sites to identify the painting. Free for 1,000 images/month. Results are passed as context to Stage 2, graded by where they came from: a match on a museum or Wikipedia page is passed as strong context and shown as "identified by Google Vision", while a title or artist Vision only associates with the image is passed as a weak mention, and only if the title of a page holding the image names it. Category labels such as "Drawing" or "Abstract art" are never passed as a title or artist. What Vision returned is kept with each work (`vision_raw` in `artwork_meta.json`) so a failed lookup can be diagnosed.
+   When Vision finds no museum or Wikipedia match, Docent reads up to three of the pages where the picture appears (skipping video, social and search sites, and reading shops last) and passes a short extract of each — title, caption, credit, location — to Stage 2. This adds at most about 6 seconds per picture. The pages used are saved with the work (`sources` in `artwork_meta.json`), not shown in the app yet.
 2. **Claude or OpenAI** — analyzes the artwork image (with Vision hints when available) and returns artist, title, year, medium, art movement, mood, and a description.
 
 Filenames from Unsplash and Pexels downloads name the photographer who posted the picture, who is not necessarily its artist. Docent tells the model so, and keeps the photographer as a `credit` on the work (not shown in the app yet).
@@ -174,6 +175,7 @@ Docent has no password. Anyone who can open its page can show, change and remove
 
 - **Don't expose port 8000 to the internet.** Don't forward it on your router, and don't put it behind a public reverse proxy or tunnel unless you add your own sign-in in front of it.
 - **To use Docent away from home,** connect to your home network over a VPN such as [Tailscale](https://tailscale.com) or WireGuard instead of opening a port.
+- **Docent visits public web pages.** With Google Vision on, Docent's server fetches a few of the public pages where an uploaded picture appears, identifying itself as Docent. It only fetches http(s) pages on public addresses, never your home network or the TV, and treats their text as evidence, not instructions.
 - **On a network you share** (guest Wi-Fi, a dorm, an office), everyone on it can reach Docent. Set `DOCENT_HOST=127.0.0.1` to keep it to the computer it runs on; phones and other computers then can't open it.
 
 ## Troubleshooting
