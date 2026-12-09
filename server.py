@@ -19,7 +19,7 @@ import time
 import uuid
 import ipaddress
 from html.parser import HTMLParser
-from urllib.parse import urljoin, urlparse
+from urllib.parse import parse_qsl, urljoin, urlparse
 from concurrent.futures import Future
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
@@ -2797,10 +2797,41 @@ async def _fetch_page(client: httpx.AsyncClient, url: str) -> dict:
     return {"url": url, "status": "failed", "reason": "too many redirects"}
 
 
+# Query parameters that size, crop, format or track a picture rather than name it.
+_IMAGE_SIZING_PARAMS = {
+    "w", "h", "width", "height", "fit", "crop", "q", "quality", "auto", "fm", "format",
+    "dpr", "ixlib", "ixid", "s", "sz", "size", "resize", "rect", "cs", "v", "ver",
+    "version", "t", "ts", "cache", "cb", "utm_source", "utm_medium", "utm_campaign",
+}
+# File names too common to say which picture they are on their own.
+_GENERIC_IMAGE_NAMES = {
+    "image", "img", "photo", "picture", "pic", "file", "media", "download", "index",
+    "thumb", "thumbnail", "original", "full", "large", "medium", "small", "default", "main",
+}
+
+
 def _image_key(url: str) -> str:
-    """A picture URL reduced to what identifies it across sizes and CDNs."""
-    path = urlparse(url).path.rstrip("/")
-    return path.rsplit("/", 1)[-1].lower() if path else ""
+    """A picture URL reduced to what identifies it across sizes and CDNs.
+
+    That's its file name, plus whatever query parameters name the picture
+    (``/image?id=42``) rather than size it (``?w=1080``). A generic file name
+    such as ``image`` or ``full.jpg`` also keeps its folder, so two pictures
+    don't match on the name alone.
+    """
+    parsed = urlparse(url)
+    parts = [p for p in parsed.path.lower().split("/") if p]
+    if not parts:
+        return ""
+    key = parts[-1]
+    if key.rsplit(".", 1)[0] in _GENERIC_IMAGE_NAMES and len(parts) > 1:
+        key = f"{parts[-2]}/{key}"
+    ident = sorted(
+        (k.lower(), v) for k, v in parse_qsl(parsed.query, keep_blank_values=False)
+        if k.lower() not in _IMAGE_SIZING_PARAMS
+    )
+    if ident:
+        key += "?" + "&".join(f"{k}={v}" for k, v in ident)
+    return key
 
 
 _LD_TYPES = {"creativework", "visualartwork", "imageobject", "photograph", "painting", "artwork"}
@@ -2895,6 +2926,58 @@ def _ld_text(value) -> str:
     return str(value or "")
 
 
+_LD_ABOUT_CHARS = 200
+
+
+def _clip(text: str, limit: int) -> str:
+    text = re.sub(r"\s+", " ", text or "").strip()
+    return text[: limit - 1] + "…" if len(text) > limit else text
+
+
+def _ld_image_keys(item: dict) -> set[str]:
+    """The keys of the pictures a JSON-LD item says it is about."""
+    urls: list[str] = []
+
+    def collect(value):
+        if isinstance(value, str):
+            urls.append(value)
+        elif isinstance(value, list):
+            for v in value:
+                collect(v)
+        elif isinstance(value, dict):
+            collect(value.get("contentUrl") or value.get("url"))
+
+    for field in ("contentUrl", "thumbnailUrl", "image", "associatedMedia"):
+        collect(item.get(field))
+    types = item.get("@type", [])
+    types = [types] if isinstance(types, str) else types
+    if any(str(t).lower() in ("imageobject", "photograph") for t in types):
+        collect(item.get("url"))  # an image object's url is the picture itself
+    return {k for k in map(_image_key, urls) if k}
+
+
+def _ld_items_for(blocks: list[str], image_keys: set[str]) -> list[dict]:
+    """The JSON-LD items about the matching picture.
+
+    Items that name a picture other than the match are dropped. If some item
+    names the match, only those are used; otherwise items that name no
+    picture at all (usually the page's own work) are.
+    """
+    matched, unnamed = [], []
+    for block in blocks:
+        try:
+            data = json.loads(block)
+        except ValueError:
+            continue
+        for item in _ld_items(data):
+            keys = _ld_image_keys(item)
+            if not keys:
+                unnamed.append(item)
+            elif keys & image_keys:
+                matched.append(item)
+    return matched or unnamed
+
+
 def _extract_page_evidence(html: str, image_urls: list[str]) -> str:
     """At most _PAGE_EVIDENCE_CHARS of plain text describing the picture."""
     parser = _PageEvidenceParser({k for k in map(_image_key, image_urls) if k})
@@ -2912,22 +2995,19 @@ def _extract_page_evidence(html: str, image_urls: list[str]) -> str:
 
     add("Page title", parser.title)
     add("Title", parser.meta.get("og:title", "") or parser.meta.get("twitter:title", ""))
-    for block in parser.ld_blocks:
-        try:
-            data = json.loads(block)
-        except ValueError:
-            continue
-        for item in _ld_items(data):
-            add("Name", _ld_text(item.get("name") or item.get("headline")))
-            # On photo sites this is whoever posted the picture, often not
-            # its artist; the prompt says so.
-            add("Credited to", _ld_text(item.get("creator") or item.get("author")))
-            add("Location", _ld_text(item.get("contentLocation") or item.get("locationCreated")))
-            add("About", _ld_text(item.get("description") or item.get("caption")))
+    # What sits on the matching picture itself comes before anything page-wide,
+    # so it survives the cap.
     for alt in parser.alts[:2]:
         add("Image text", alt)
     for caption in parser.captions[:2]:
         add("Caption", caption)
+    for item in _ld_items_for(parser.ld_blocks, parser.image_keys):
+        add("Name", _ld_text(item.get("name") or item.get("headline")))
+        # On photo sites this is whoever posted the picture, often not
+        # its artist; the prompt says so.
+        add("Credited to", _ld_text(item.get("creator") or item.get("author")))
+        add("Location", _ld_text(item.get("contentLocation") or item.get("locationCreated")))
+        add("About", _clip(_ld_text(item.get("description") or item.get("caption")), _LD_ABOUT_CHARS))
     add("Description", parser.meta.get("og:description", "") or parser.meta.get("description", "")
         or parser.meta.get("twitter:description", ""))
     text = "; ".join(items)

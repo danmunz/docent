@@ -71,6 +71,40 @@ class TestExtract:
         html = '<title>T</title><script type="application/ld+json">{not json</script>'
         assert server._extract_page_evidence(html, []) == "Page title: T"
 
+    def test_image_key_keeps_identifying_query_and_drops_sizing(self):
+        k = server._image_key
+        assert k("https://cdn.example/image?id=actual") != k("https://cdn.example/image?id=other")
+        assert k("https://cdn.example/image?id=actual&w=300") == k("https://cdn.example/image?id=actual")
+        assert k(IMAGE_URL + "?w=1080&q=80&ixid=abc") == k(IMAGE_URL)
+
+    def test_generic_file_name_alone_is_not_a_match(self):
+        k = server._image_key
+        assert k("https://a.example/works/123/full.jpg") != k("https://a.example/works/456/full.jpg")
+
+    def test_another_picture_on_the_page_is_not_evidence(self):
+        html = """<title>Gallery</title>
+<img src="https://cdn.example/image?id=other" alt="the other picture">"""
+        text = server._extract_page_evidence(html, ["https://cdn.example/image?id=actual"])
+        assert "other picture" not in text
+
+    def test_json_ld_about_other_pictures_is_dropped_and_match_comes_first(self):
+        other = {"@type": "VisualArtwork", "name": "Unrelated Work", "image": "https://cdn.example/b.jpg",
+                 "description": "x " * 400}
+        mine = {"@type": "VisualArtwork", "name": "The Right Work", "image": {"contentUrl": "https://cdn.example/a.jpg"}}
+        html = (f'<title>Collection</title><script type="application/ld+json">{json.dumps({"@graph": [other, mine]})}</script>'
+                '<figure><img src="https://cdn.example/a.jpg?w=600" alt="a blue harbour"><figcaption>Harbour at dawn</figcaption></figure>')
+        text = server._extract_page_evidence(html, ["https://cdn.example/a.jpg"])
+        assert "Unrelated Work" not in text
+        assert "Name: The Right Work" in text
+        assert text.index("Image text: a blue harbour") < text.index("Name: The Right Work")
+        assert "Caption: Harbour at dawn" in text
+
+    def test_long_json_ld_description_is_clipped(self):
+        item = {"@type": "VisualArtwork", "name": "Work", "description": "word " * 300}
+        html = f'<script type="application/ld+json">{json.dumps(item)}</script>'
+        about = [p for p in server._extract_page_evidence(html, []).split("; ") if p.startswith("About:")][0]
+        assert len(about) <= len("About: ") + server._LD_ABOUT_CHARS
+
 
 # --- ranking ----------------------------------------------------------------
 
