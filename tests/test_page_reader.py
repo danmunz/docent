@@ -199,6 +199,27 @@ class TestFetch:
         assert (r["status"], r["reason"]) == ("failed", reason)
 
     @respx.mock
+    async def test_compressed_page_is_inflated_only_up_to_the_cap(self, monkeypatch):
+        import gzip
+        monkeypatch.setattr(server, "_PAGE_MAX_BYTES", 1000)
+        html = "<title>Harbour</title>" + "x" * 5_000_000  # 5 MB that gzips to a few KB
+        respx.get("https://a.example/").mock(return_value=httpx.Response(
+            200, headers={"content-type": "text/html", "content-encoding": "gzip"},
+            content=gzip.compress(html.encode())))
+        async with httpx.AsyncClient() as client:
+            r = await server._fetch_page(client, "https://a.example/")
+        assert r["status"] == "fetched"
+        assert len(r["html"]) == 1000 and r["html"].startswith("<title>Harbour</title>")
+
+    @respx.mock
+    async def test_unknown_compression_is_refused(self):
+        respx.get("https://a.example/").mock(return_value=httpx.Response(
+            200, headers={"content-type": "text/html", "content-encoding": "br"}, content=b"\x0b\x02\x80"))
+        async with httpx.AsyncClient() as client:
+            r = await server._fetch_page(client, "https://a.example/")
+        assert r == {"url": "https://a.example/", "status": "failed", "reason": "unreadable compression"}
+
+    @respx.mock
     async def test_timeout(self):
         respx.get("https://a.example/").mock(side_effect=httpx.ReadTimeout("slow"))
         async with httpx.AsyncClient() as client:
