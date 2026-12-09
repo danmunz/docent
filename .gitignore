@@ -31,3 +31,7 @@ atmosphere_history.json
 # OS and local tooling
 .DS_Store
 .claude/
+
+# Lookup evaluation downloads and results (scripts/eval_lookup.py)
+eval/.cache/
+eval/results/

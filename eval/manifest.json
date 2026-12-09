@@ -1,0 +1,40 @@
+{
+  "_about": "Cases for scripts/eval_lookup.py. See its docstring for the fields. Pictures are downloaded into eval/.cache/ (git-ignored); only their URLs and the expected answers are kept here.",
+  "cases": [
+    {
+      "id": "F0144", "group": "unsplash-pexels", "content_id": "MY_F0144",
+      "filename": "krakograff-textures-Ajtbl9TvIqw-unsplash_cropped.jpg",
+      "source_match": "Ajtbl9TvIqw",
+      "expected": {"title": null, "artist": null, "keywords": ["graffiti"]},
+      "note": "Torn posters and graffiti texture; the Unsplash page names no artist."
+    },
+    {
+      "id": "F0145", "group": "unsplash-pexels", "content_id": "MY_F0145",
+      "filename": "steve-a-johnson-LOnPLLM4rpQ-unsplash_cropped.jpg",
+      "source_match": "LOnPLLM4rpQ",
+      "expected": {"title": null, "artist": "Steve Johnson", "keywords": []},
+      "note": "Abstract painting; the photographer's caption links to his own art site, stevejohnsonart.us."
+    },
+    {
+      "id": "F0146", "group": "unsplash-pexels", "content_id": "MY_F0146",
+      "filename": "steve-a-johnson-YJQeI8JLBLs-unsplash_cropped.jpg",
+      "source_match": "YJQeI8JLBLs",
+      "expected": {"title": null, "artist": "Steve Johnson", "keywords": []},
+      "note": "Unsplash page: \"Orange red and blue abstract painting\", same photographer and art site."
+    },
+    {
+      "id": "F0147", "group": "unsplash-pexels", "content_id": "MY_F0147",
+      "filename": "mayur-deshpande-zZPeoLxLRyM-unsplash_cropped.jpg",
+      "source_match": "zZPeoLxLRyM",
+      "expected": {"title": null, "artist": null, "keywords": ["Goa"]},
+      "note": "Unsplash page: \"Abstract wall painting of a culture\", Goa, India. The mural's artist isn't named."
+    },
+    {
+      "id": "F0148", "group": "unsplash-pexels", "content_id": "MY_F0148",
+      "filename": "diogo-nunes-Wa9ilX9XYOI-unsplash_cropped.jpg",
+      "source_match": "Wa9ilX9XYOI",
+      "expected": {"title": null, "artist": null, "keywords": []},
+      "note": "Unsplash page: \"Woman illustration painting\". Diogo Nunes is the photographer, not the artist."
+    }
+  ]
+}

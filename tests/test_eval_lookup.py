@@ -1,0 +1,40 @@
+"""The grading rules of scripts/eval_lookup.py (no network, no keys)."""
+
+import importlib.util
+import json
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+spec = importlib.util.spec_from_file_location("eval_lookup", ROOT / "scripts" / "eval_lookup.py")
+ev = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(ev)
+
+
+def test_known_artist_is_correct():
+    exp = {"title": None, "artist": "Steve Johnson", "keywords": []}
+    assert ev.grade(exp, {"title": "Untitled", "artist": "Steve A. Johnson"}) == "correct"
+
+
+def test_made_up_artist_is_wrong():
+    exp = {"title": None, "artist": None, "keywords": []}
+    assert ev.grade(exp, {"title": "Untitled", "artist": "Diogo Nunes"}) == "wrong"
+
+
+def test_nothing_to_find_and_nothing_made_up_is_correct():
+    exp = {"title": None, "artist": None, "keywords": ["Goa"]}
+    ai = {"title": "Untitled", "artist": "Unknown", "description": "A mural in Goa, India."}
+    assert ev.grade(exp, ai) == "correct"
+    assert ev.grade(exp, dict(ai, description="A mural.")) == "empty"
+
+
+def test_title_found_but_not_artist_is_partial():
+    exp = {"title": "Nighthawks", "artist": "Edward Hopper", "keywords": []}
+    assert ev.grade(exp, {"title": "Nighthawks", "artist": "Unknown"}) == "partial"
+
+
+def test_manifest_cases_are_complete():
+    cases = json.loads((ROOT / "eval" / "manifest.json").read_text())["cases"]
+    assert len({c["id"] for c in cases}) == len(cases)
+    for c in cases:
+        assert ("content_id" in c) != ("image_url" in c), c["id"]
+        assert set(c["expected"]) >= {"title", "artist", "keywords"}, c["id"]
