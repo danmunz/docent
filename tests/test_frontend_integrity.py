@@ -290,3 +290,13 @@ class TestLookHarder:
         # A disabled button drops focus, which then can't move on to the form.
         stop = js_source.split("async function lookStop(btn) {", 1)[1].split("\n    }\n", 1)[0]
         assert "btn.disabled" not in stop
+
+    def test_a_running_search_shows_for_a_work_with_no_lookup(self, js_source):
+        # Otherwise Close waits for a search the panel gives no way to stop.
+        render = js_source.split("function renderAiMeta(contentId) {", 1)[1].split("\n    }\n", 1)[0]
+        running = render.index("lookRunning(contentId)")
+        assert running < render.index("if (meta?.ai_failed)") and running < render.index("if (!ai) {")
+
+    def test_opening_details_marks_the_exits_for_a_running_search(self, js_source):
+        opener = js_source.split("function openDetail(id) {", 1)[1].split("\n    }\n", 1)[0]
+        assert opener.index("lookPaintExits()") > opener.index("panel.classList.add('active')")

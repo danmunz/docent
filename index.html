@@ -3401,6 +3401,7 @@
       panel.classList.add('active');
       panel.setAttribute('aria-hidden', 'false');
       document.getElementById('overlay').classList.add('active');
+      lookPaintExits();  // the panel is open now, so a running search holds it
       document.getElementById('detailCloseBtn').focus({ preventScroll: true });
     }
 
@@ -5321,6 +5322,15 @@
       const meta = artworkMeta[contentId];
       const ai = meta?.ai_meta;
 
+      // A search started from the upload summary can run for a work with no
+      // lookup yet; its tray (and Stop) must show here, since a running search
+      // holds the panel open.
+      const lookState = lookUi[lookKey('d', contentId)];
+      if (!ai && (lookRunning(contentId) || lookState?.stopped || lookState?.outcome)) {
+        section.innerHTML = detailLookTray(contentId, {}, '');
+        lookPaintExits();
+        return;
+      }
       if (meta?.ai_failed) {
         section.innerHTML = `
           <span class="ai-line warn">Docent could not look this one up: ${esc(meta.ai_error || 'no reason given')}</span>
