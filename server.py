@@ -2919,6 +2919,11 @@ class _PageEvidenceParser(HTMLParser):
         self.ld_blocks: list[str] = []
         self.alts: list[str] = []
         self.captions: list[str] = []
+        # Every figure's captions and pictures' alt text, matched or not: the
+        # fallback for a page the person gave, where the work's picture is
+        # unknown.
+        self.figure_alts: list[str] = []
+        self.figure_captions: list[str] = []
         self._in_title = False
         self._in_ld = False
         self._ld = ""
@@ -2934,7 +2939,8 @@ class _PageEvidenceParser(HTMLParser):
             self._in_title = True
         elif tag == "meta":
             key = (a.get("property") or a.get("name") or "").lower()
-            if key in ("description", "og:title", "og:description", "twitter:title", "twitter:description") and a.get("content"):
+            if key in ("description", "og:title", "og:description", "twitter:title", "twitter:description",
+                       "og:image", "twitter:image") and a.get("content"):
                 self.meta.setdefault(key, a["content"])
         elif tag == "script" and "ld+json" in a.get("type", "").lower():
             self._in_ld, self._ld = True, ""
@@ -2954,6 +2960,8 @@ class _PageEvidenceParser(HTMLParser):
                     self._figure_has_match = True
                 if a.get("alt"):
                     self.alts.append(a["alt"])
+            elif self._figure_depth and a.get("alt"):
+                self.figure_alts.append(a["alt"])
 
     def handle_endtag(self, tag):
         if tag == "title":
@@ -2971,6 +2979,8 @@ class _PageEvidenceParser(HTMLParser):
             if self._figure_depth == 0:
                 if self._figure_has_match:
                     self.captions.extend(self._figure_captions)
+                else:
+                    self.figure_captions.extend(self._figure_captions)
                 self._figure_captions = []
 
     def handle_data(self, data):
@@ -3034,14 +3044,15 @@ def _ld_image_keys(item: dict) -> set[str]:
     return {k for k in map(_image_key, urls) if k}
 
 
-def _ld_items_for(blocks: list[str], image_keys: set[str]) -> list[dict]:
+def _ld_items_for(blocks: list[str], image_keys: set[str], given: bool = False) -> list[dict]:
     """The JSON-LD items about the matching picture.
 
     Items that name a picture other than the match are dropped. If some item
     names the match, only those are used; otherwise items that name no
-    picture at all (usually the page's own work) are.
+    picture at all (usually the page's own work) are. On a page the person
+    gave, which is about the work, every item is used if none matched.
     """
-    matched, unnamed = [], []
+    matched, unnamed, other = [], [], []
     for block in blocks:
         try:
             data = json.loads(block)
@@ -3053,17 +3064,35 @@ def _ld_items_for(blocks: list[str], image_keys: set[str]) -> list[dict]:
                 unnamed.append(item)
             elif keys & image_keys:
                 matched.append(item)
-    return matched or unnamed
+            else:
+                other.append(item)
+    return matched or (unnamed + other if given else unnamed)
 
 
-def _extract_page_evidence(html: str, image_urls: list[str]) -> str:
-    """At most _PAGE_EVIDENCE_CHARS of plain text describing the picture."""
-    parser = _PageEvidenceParser({k for k in map(_image_key, image_urls) if k})
+def _parse_page(html: str, image_keys: set[str]) -> _PageEvidenceParser:
+    parser = _PageEvidenceParser(image_keys)
     try:
         parser.feed(html)
         parser.close()
     except Exception:
         pass  # a broken page still gives whatever was read before the break
+    return parser
+
+
+def _extract_page_evidence(html: str, image_urls: list[str], given: bool = False) -> str:
+    """At most _PAGE_EVIDENCE_CHARS of plain text describing the picture.
+
+    given: a page the person said the picture came from, so the picture on it
+    is unknown. The page's lead picture (og:image) stands in for the match,
+    and failing that, its figures' captions and alt text are used.
+    """
+    parser = _parse_page(html, {k for k in map(_image_key, image_urls) if k})
+    if given and not parser.image_keys:
+        lead = _image_key(parser.meta.get("og:image", "") or parser.meta.get("twitter:image", ""))
+        if lead:
+            parser = _parse_page(html, {lead})
+        if not parser.alts and not parser.captions:
+            parser.alts, parser.captions = parser.figure_alts, parser.figure_captions
     items: list[str] = []
 
     def add(label: str, text: str) -> None:
@@ -3079,7 +3108,7 @@ def _extract_page_evidence(html: str, image_urls: list[str]) -> str:
         add("Image text", alt)
     for caption in parser.captions[:2]:
         add("Caption", caption)
-    for item in _ld_items_for(parser.ld_blocks, parser.image_keys):
+    for item in _ld_items_for(parser.ld_blocks, parser.image_keys, given):
         add("Name", _ld_text(item.get("name") or item.get("headline")))
         # On photo sites this is whoever posted the picture, often not
         # its artist; the prompt says so.
@@ -3233,7 +3262,7 @@ async def _read_given_link(url: str, config: dict) -> dict:
     if fetched["status"] != "fetched":
         return fetched
     if fetched["kind"] == "page":
-        text = _extract_page_evidence(fetched["html"], [])
+        text = _extract_page_evidence(fetched["html"], [], given=True)
         return {"status": "fetched", "url": fetched["url"], "kind": "page",
                 "text": text or "The page has no title or description Docent could read."}
     lines = ["A direct link to the picture's file."]

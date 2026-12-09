@@ -374,6 +374,35 @@ class TestFetchLink:
         assert got == {"url": "https://img.example/x", "status": "failed", "reason": "picture too large"}
 
 
+class TestGivenPageEvidence:
+    """A page the person gave: the picture on it is unknown, so its lead picture stands in."""
+
+    def test_the_lead_pictures_alt_and_caption_are_kept(self):
+        html = """<html><head><title>Collection</title>
+          <meta property="og:image" content="https://cdn.museum.example/works/lilies-1906.jpg?w=1200"></head>
+          <body><img src="/img/logo.png" alt="Museum logo">
+          <figure><figcaption>Claude Monet, Water Lilies, 1906</figcaption>
+            <img src="https://cdn.museum.example/works/lilies-1906.jpg?w=600" alt="Pond with water lilies"></figure>
+          <figure><img src="/img/shop.jpg" alt="Gift shop"><figcaption>Visit the shop</figcaption></figure>
+          </body></html>"""
+        text = server._extract_page_evidence(html, [], given=True)
+        assert "Caption: Claude Monet, Water Lilies, 1906" in text
+        assert "Image text: Pond with water lilies" in text
+        assert "Gift shop" not in text and "Museum logo" not in text
+
+    def test_without_a_lead_picture_the_figures_are_used(self):
+        html = """<title>Work</title><figure><img src="/a.jpg" alt="Harbour at dawn">
+          <figcaption>Ada Lane, Harbour at Dawn</figcaption></figure>"""
+        text = server._extract_page_evidence(html, [], given=True)
+        assert "Caption: Ada Lane, Harbour at Dawn" in text and "Image text: Harbour at dawn" in text
+
+    def test_json_ld_naming_a_picture_is_kept(self):
+        ld = json.dumps({"@type": "VisualArtwork", "name": "Harbour at Dawn",
+                         "creator": {"name": "Ada Lane"}, "image": "https://x.example/files/harbour.jpg"})
+        html = f'<title>Untitled page</title><script type="application/ld+json">{ld}</script>'
+        assert "Name: Harbour at Dawn" in server._extract_page_evidence(html, [], given=True)
+        assert "Harbour at Dawn" not in server._extract_page_evidence(html, [])  # Vision's pages: unchanged
+
 # --- providers and setup ----------------------------------------------------------
 
 class TestSetup:
