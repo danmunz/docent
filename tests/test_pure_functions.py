@@ -294,6 +294,15 @@ class TestBuildAnalysisPrompt:
         prompt = server._build_analysis_prompt("thumbnail", "TEST001")
         assert "Starry Night - Van Gogh.jpg" in prompt
 
+    def test_photo_site_filename_names_the_photographer(self, tmp_data_dir):
+        # #110: MY_F0148 credited the Unsplash photographer as the artist.
+        meta = {"artwork": {"TEST001": {"original_filename": "diogo-nunes-Wa9ilX9XYOI-unsplash_cropped.jpg"}}}
+        (tmp_data_dir / "artwork_meta.json").write_text(json.dumps(meta))
+        prompt = server._build_analysis_prompt("thumbnail", "TEST001")
+        assert "Unsplash's download pattern: 'Diogo Nunes' is the photographer" in prompt
+        assert "may or may not be the artist" in prompt
+        assert "may contain artist/title information" not in prompt
+
     def test_hash_filename_suppressed(self, tmp_data_dir):
         meta = {"artwork": {"TEST001": {"original_filename": "full_landscape_abcdef1234567890abcdef1234567890.jpg"}}}
         (tmp_data_dir / "artwork_meta.json").write_text(json.dumps(meta))
@@ -320,6 +329,30 @@ class TestBuildAnalysisPrompt:
         assert "Google reverse-image search" in prompt
         assert "The Starry Night" in prompt
         assert "Vincent van Gogh" in prompt
+
+
+class TestPhotoSiteCredit:
+    def test_unsplash_downloads(self):
+        cases = {
+            "krakograff-textures-Ajtbl9TvIqw-unsplash_cropped.jpg": "Krakograff Textures",
+            "steve-a-johnson-LOnPLLM4rpQ-unsplash_cropped.jpg": "Steve A Johnson",
+            "steve-a-johnson-YJQeI8JLBLs-unsplash.jpg": "Steve A Johnson",
+            "mayur-deshpande-zZPeoLxLRyM-unsplash_cropped.jpg": "Mayur Deshpande",
+            "diogo-nunes-Wa9ilX9XYOI-unsplash (1).jpg": "Diogo Nunes",
+        }
+        for filename, name in cases.items():
+            assert server._photo_site_credit(filename) == {
+                "name": name, "role": "photographer", "site": "Unsplash"}, filename
+
+    def test_pexels_downloads(self):
+        assert server._photo_site_credit("pexels-steve-johnson-1047540.jpg")["name"] == "Steve Johnson"
+        assert server._photo_site_credit("pexels-ana-bregantin-1930237-3618545.jpg")["name"] == "Ana Bregantin"
+        assert server._photo_site_credit("pexels-photo-1047540.jpeg") is None
+
+    def test_other_filenames_name_no_one(self):
+        for filename in ("Starry Night - Van Gogh.jpg", "IMG_1234.jpg", "",
+                         "full_landscape_abcdef1234567890.jpg", "my-unsplash.jpg"):
+            assert server._photo_site_credit(filename) is None, filename
 
 
 def test_mask_key():

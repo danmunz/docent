@@ -1968,6 +1968,31 @@ AI_SYSTEM = (
 
 _HASH_FILENAME_RE = re.compile(r"^full_landscape_[0-9a-f]+$")
 
+# Stock-photo sites name downloads after the person who posted the picture,
+# who is often not its artist (#110). Unsplash: <name>-<11-char id>-unsplash;
+# Pexels: pexels-<name>-<photo id>, sometimes with the user's id before it.
+_PHOTO_SITE_PATTERNS = (
+    ("Unsplash", re.compile(r"^(?P<name>[a-z0-9]+(?:-[a-z0-9]+)*?)-[A-Za-z0-9_-]{11}-unsplash$")),
+    ("Pexels", re.compile(r"^pexels-(?P<name>[a-z0-9]+(?:-[a-z0-9]+)*?)(?:-\d+){1,2}$")),
+)
+
+
+def _photo_site_credit(filename: str) -> dict | None:
+    """The photographer a stock-photo download's filename names, if any (#110)."""
+    stem = Path(filename or "").stem
+    stem = re.sub(r"(?:_cropped|\s*\(\d+\))+$", "", stem)
+    for site, pattern in _PHOTO_SITE_PATTERNS:
+        m = pattern.match(stem)
+        if not m:
+            continue
+        slug = m.group("name")
+        # "pexels-photo-1234" names no one.
+        if not re.search(r"[a-z]", slug) or slug == "photo":
+            return None
+        name = " ".join(w.capitalize() for w in slug.split("-"))
+        return {"name": name, "role": "photographer", "site": site}
+    return None
+
 
 def _build_analysis_prompt(image_source: str, content_id: str,
                            vision_title: str = "", vision_artist: str = "",
@@ -1984,7 +2009,16 @@ def _build_analysis_prompt(image_source: str, content_id: str,
     meta = _load_artwork_meta()
     original_fn = meta.get("artwork", {}).get(content_id, {}).get("original_filename", "")
     stem = Path(original_fn).stem if original_fn else ""
-    if stem and not _HASH_FILENAME_RE.match(stem):
+    credit = _photo_site_credit(original_fn)
+    if credit:
+        parts.append(
+            f"\nThe file was uploaded as: '{original_fn}'. This filename follows "
+            f"{credit['site']}'s download pattern: '{credit['name']}' is the "
+            "photographer who posted it. The photographer may or may not be the "
+            "artist; credit them as the artist only if the image or other "
+            "evidence supports it."
+        )
+    elif stem and not _HASH_FILENAME_RE.match(stem):
         parts.append(
             f"\nThe file was uploaded as: '{original_fn}'. This may contain "
             "artist/title information — use as a hint but verify against "
@@ -2171,6 +2205,11 @@ async def _analyze_artwork(content_id: str) -> dict:
         if content_id not in meta["artwork"]:
             meta["artwork"][content_id] = {}
         meta["artwork"][content_id]["ai_meta"] = ai_meta
+        # Who posted it, when the filename says so (#110). Kept outside
+        # ai_meta, and not shown in the UI yet.
+        credit = _photo_site_credit(meta["artwork"][content_id].get("original_filename", ""))
+        if credit:
+            meta["artwork"][content_id]["credit"] = credit
         meta["artwork"][content_id].pop("ai_failed", None)
         meta["artwork"][content_id].pop("ai_error", None)
 

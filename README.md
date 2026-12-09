@@ -95,6 +95,8 @@ Docent's analysis pipeline has two stages:
 1. **Google Vision** (optional) — reverse-image searches museum databases and art sites to identify the painting. Free for 1,000 images/month. Results are passed as context to Stage 2, graded by where they came from: a match on a museum or Wikipedia page is passed as strong context and shown as "identified by Google Vision", while names Vision only associates with the image are passed as a weak mention. Category labels such as "Drawing" or "Abstract art" are never passed as a title or artist. What Vision returned is kept with each work (`vision_raw` in `artwork_meta.json`) so a failed lookup can be diagnosed.
 2. **Claude or OpenAI** — analyzes the artwork image (with Vision hints when available) and returns artist, title, year, medium, art movement, mood, and a description.
 
+Filenames from Unsplash and Pexels downloads name the photographer who posted the picture, who is not necessarily its artist. Docent tells the model so, and keeps the photographer as a `credit` on the work (not shown in the app yet).
+
 Configure everything in **Settings** (in the header):
 
 - **Recognition and cropping** — turn Google Vision on or off and enter your [Cloud Vision API key](https://console.cloud.google.com/apis/library/vision.googleapis.com)
