@@ -389,6 +389,7 @@ class TestAnalyze:
         respx.post("https://vision.googleapis.com/v1/images:annotate").mock(
             return_value=httpx.Response(200, json={"responses": [{"webDetection": {
                 "webEntities": [{"description": "Edward Hopper", "score": 0.9}],
+                "pagesWithMatchingImages": [{"pageTitle": "Edward Hopper prints", "url": "https://shop.example/"}],
             }}]})
         )
         claude = respx.post("https://api.anthropic.com/v1/messages").mock(

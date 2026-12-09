@@ -2446,21 +2446,19 @@ def _in_page_titles(text: str, web: dict) -> bool:
 def _looks_like_person_name(text: str, web: dict) -> bool:
     """True when a Vision web entity could be an artist's name (#108).
 
-    1 to 4 words, no digits, no category word. A one-word name ("Banksy",
-    "Rembrandt") must also appear in a matching page's title, because one
-    word on its own is too often a category Vision made up ("Drawing").
+    1 to 4 words, no digits, no category word, and named in the title of a
+    page holding the image. The page check also catches categories in other
+    languages, such as "Dipinto Astratto" (Italian for "abstract painting"),
+    which Vision returned for an Unsplash photo.
     """
     words = text.split()
     if not 1 <= len(words) <= 4 or any(ch.isdigit() for ch in text):
         return False
     if any(_category_word(w) for w in re.findall(r"[^\W\d_]+", text.lower())):
         return False
-    named = [w for w in words if w.lower() not in _NAME_PARTICLES]
-    if not named:
+    if not any(w.lower() not in _NAME_PARTICLES for w in words):
         return False
-    if len(named) == 1:
-        return _in_page_titles(text, web)
-    return True
+    return _in_page_titles(text, web)
 
 
 def _extract_identification(web: dict) -> tuple[str, str, float, str]:
