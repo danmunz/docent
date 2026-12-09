@@ -17,6 +17,7 @@ import tempfile
 import threading
 import time
 import uuid
+import zlib
 import ipaddress
 from html.parser import HTMLParser
 from urllib.parse import parse_qsl, urljoin, urlparse
@@ -2799,6 +2800,38 @@ async def _is_public_url(url: str) -> tuple[bool, str]:
     return True, ""
 
 
+class _UnreadableEncoding(Exception):
+    pass
+
+
+async def _read_capped(resp: httpx.Response, limit: int) -> bytes:
+    """At most `limit` bytes of a streamed body, decompressing it ourselves.
+
+    httpx inflates a whole compressed chunk before handing it over, so a small
+    gzip response could expand far past the limit in memory first. Reading the
+    raw stream and inflating with a cap keeps the limit real (Codex on #116).
+    """
+    enc = resp.headers.get("content-encoding", "").strip().lower()
+    out = bytearray()
+    if enc in ("", "identity"):
+        async for chunk in resp.aiter_raw():
+            out += chunk[: limit - len(out)]
+            if len(out) >= limit:
+                break
+        return bytes(out)
+    if enc not in ("gzip", "x-gzip", "deflate"):
+        raise _UnreadableEncoding(enc)
+    inflater = zlib.decompressobj(zlib.MAX_WBITS | 32)  # gzip or zlib header
+    try:
+        async for chunk in resp.aiter_raw():
+            out += inflater.decompress(chunk, limit - len(out))
+            if len(out) >= limit:
+                break
+    except zlib.error as e:
+        raise _UnreadableEncoding(enc) from e
+    return bytes(out)
+
+
 async def _fetch_page(client: httpx.AsyncClient, url: str) -> dict:
     """Fetch one page politely: an honest user agent, no retries, at most
     three redirects (each re-checked), HTML only, and only the first
@@ -2809,7 +2842,9 @@ async def _fetch_page(client: httpx.AsyncClient, url: str) -> dict:
             return {"url": url, "status": "failed", "reason": why}
         try:
             async with client.stream(
-                "GET", url, headers={"User-Agent": _PAGE_USER_AGENT, "Accept": "text/html"},
+                "GET", url,
+                headers={"User-Agent": _PAGE_USER_AGENT, "Accept": "text/html",
+                         "Accept-Encoding": "gzip, deflate, identity"},
                 timeout=_PAGE_TIMEOUT, follow_redirects=False,
             ) as resp:
                 if resp.status_code in (301, 302, 303, 307, 308) and resp.headers.get("location"):
@@ -2819,12 +2854,12 @@ async def _fetch_page(client: httpx.AsyncClient, url: str) -> dict:
                     return {"url": url, "status": "failed", "reason": f"HTTP {resp.status_code}"}
                 if "html" not in resp.headers.get("content-type", "").lower():
                     return {"url": url, "status": "failed", "reason": "not a web page"}
-                body = bytearray()
-                async for chunk in resp.aiter_bytes():
-                    body += chunk
-                    if len(body) >= _PAGE_MAX_BYTES:
-                        break  # the head, where the useful tags are, is in
-                html = bytes(body[:_PAGE_MAX_BYTES]).decode(resp.encoding or "utf-8", errors="replace")
+                try:
+                    # Only the start: the head, where the useful tags are, is in it.
+                    body = await _read_capped(resp, _PAGE_MAX_BYTES)
+                except _UnreadableEncoding:
+                    return {"url": url, "status": "failed", "reason": "unreadable compression"}
+                html = body.decode(resp.encoding or "utf-8", errors="replace")
                 return {"url": url, "status": "fetched", "html": html}
         except httpx.TimeoutException:
             return {"url": url, "status": "failed", "reason": "timed out"}
@@ -2889,6 +2924,7 @@ class _PageEvidenceParser(HTMLParser):
         self._ld = ""
         self._figure_depth = 0
         self._figure_has_match = False
+        self._figure_captions: list[str] = []
         self._in_caption = False
         self._caption = ""
 
@@ -2906,6 +2942,7 @@ class _PageEvidenceParser(HTMLParser):
             self._figure_depth += 1
             if self._figure_depth == 1:
                 self._figure_has_match = False
+                self._figure_captions = []
         elif tag == "figcaption":
             self._in_caption, self._caption = True, ""
         elif tag == "img":
@@ -2926,10 +2963,15 @@ class _PageEvidenceParser(HTMLParser):
             self.ld_blocks.append(self._ld)
         elif tag == "figcaption" and self._in_caption:
             self._in_caption = False
-            if self._figure_has_match and self._caption.strip():
-                self.captions.append(self._caption)
+            if self._caption.strip():
+                # Kept until the figure closes: a caption may come before its image.
+                self._figure_captions.append(self._caption)
         elif tag == "figure" and self._figure_depth:
             self._figure_depth -= 1
+            if self._figure_depth == 0:
+                if self._figure_has_match:
+                    self.captions.extend(self._figure_captions)
+                self._figure_captions = []
 
     def handle_data(self, data):
         if self._in_title:

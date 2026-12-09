@@ -99,6 +99,14 @@ class TestExtract:
         assert text.index("Image text: a blue harbour") < text.index("Name: The Right Work")
         assert "Caption: Harbour at dawn" in text
 
+    def test_caption_before_its_image_is_kept(self):
+        html = ('<title>Gallery</title><figure><figcaption>Harbour at Dawn by Ada Lane</figcaption>'
+                '<img src="https://cdn.example/a.jpg"></figure>'
+                '<figure><figcaption>Something else</figcaption><img src="https://cdn.example/b.jpg"></figure>')
+        text = server._extract_page_evidence(html, ["https://cdn.example/a.jpg"])
+        assert "Caption: Harbour at Dawn by Ada Lane" in text
+        assert "Something else" not in text
+
     def test_long_json_ld_description_is_clipped(self):
         item = {"@type": "VisualArtwork", "name": "Work", "description": "word " * 300}
         html = f'<script type="application/ld+json">{json.dumps(item)}</script>'
@@ -189,6 +197,27 @@ class TestFetch:
         async with httpx.AsyncClient() as client:
             r = await server._fetch_page(client, "https://a.example/")
         assert (r["status"], r["reason"]) == ("failed", reason)
+
+    @respx.mock
+    async def test_compressed_page_is_inflated_only_up_to_the_cap(self, monkeypatch):
+        import gzip
+        monkeypatch.setattr(server, "_PAGE_MAX_BYTES", 1000)
+        html = "<title>Harbour</title>" + "x" * 5_000_000  # 5 MB that gzips to a few KB
+        respx.get("https://a.example/").mock(return_value=httpx.Response(
+            200, headers={"content-type": "text/html", "content-encoding": "gzip"},
+            content=gzip.compress(html.encode())))
+        async with httpx.AsyncClient() as client:
+            r = await server._fetch_page(client, "https://a.example/")
+        assert r["status"] == "fetched"
+        assert len(r["html"]) == 1000 and r["html"].startswith("<title>Harbour</title>")
+
+    @respx.mock
+    async def test_unknown_compression_is_refused(self):
+        respx.get("https://a.example/").mock(return_value=httpx.Response(
+            200, headers={"content-type": "text/html", "content-encoding": "br"}, content=b"\x0b\x02\x80"))
+        async with httpx.AsyncClient() as client:
+            r = await server._fetch_page(client, "https://a.example/")
+        assert r == {"url": "https://a.example/", "status": "failed", "reason": "unreadable compression"}
 
     @respx.mock
     async def test_timeout(self):
