@@ -68,6 +68,16 @@ def _matches(expected: str, got: str | None) -> bool:
     return bool(want) and want <= _words(got)
 
 
+def output_stem(out_dir: Path, stem: str) -> str:
+    """A file name stem no earlier run has used, so a run never overwrites
+    results already paid for: stem, then stem-2, stem-3, ..."""
+    candidate, n = stem, 1
+    while (out_dir / f"{candidate}.csv").exists() or (out_dir / f"{candidate}.md").exists():
+        n += 1
+        candidate = f"{stem}-{n}"
+    return candidate
+
+
 def grade(expected: dict, ai: dict) -> str:
     """correct | partial | empty | wrong, for one answer.
 
@@ -241,6 +251,43 @@ def summarize(variant: str, cases: list[dict], rows: list[dict]) -> str:
     return "\n".join(lines) + "\n"
 
 
+VARIANTS = ("current", "no-pages", "uncropped-vision")
+
+
+async def run_case(server, variant: str, case: dict, cache: Path, real_data: Path, gv_key: str) -> dict:
+    from PIL import Image
+    original = None
+    if case.get("image_url"):
+        original = _fetch_image(case, cache)
+        upload = _jpeg(_crop_16x9(Image.open(io.BytesIO(original))), (1280, 720))
+    else:
+        upload = (real_data / ".cache" / "originals" / f"{case['content_id']}.jpg").read_bytes()
+    if variant in ("current", "no-pages"):
+        return await run_current(server, case, upload, read_pages=variant == "current")
+    return await run_uncropped_vision(server, case, original, gv_key)
+
+
+def write_results(out_dir: Path, stem: str, variant: str, cases: list[dict], rows: list[dict]) -> None:
+    fields = ["id", "group"] + sorted({k for r in rows for k in r})
+    stem = output_stem(out_dir, stem)
+    with open(out_dir / f"{stem}.csv", "x", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=fields)
+        w.writeheader()
+        for c, r in zip(cases, rows):
+            w.writerow({"id": c["id"], "group": c.get("group", ""), **r})
+    (out_dir / f"{stem}.md").write_text(summarize(variant, cases, rows))
+    print(f"Wrote eval/results/{stem}.csv and .md")
+
+
+def load_env(path: Path) -> None:
+    """Load the project's .env without overriding what the shell exported."""
+    try:
+        from dotenv import load_dotenv
+    except ImportError:
+        return
+    load_dotenv(path, override=False)
+
+
 async def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--manifest", default=str(EVAL_DIR / "manifest.json"))
@@ -258,7 +305,9 @@ async def main() -> int:
         c.setdefault("filename", Path(urlparse(c.get("image_url", "")).path).name or f"{c['id']}.jpg")
 
     # Where this Docent keeps its keys and pictures (Docker: /data), read
-    # before DOCENT_DATA_DIR is pointed at the throwaway folder.
+    # before DOCENT_DATA_DIR is pointed at the throwaway folder. Load .env
+    # first, as the server does, since DOCENT_DATA_DIR may be set there.
+    load_env(ROOT / ".env")
     real_data = Path(os.environ.get("DOCENT_DATA_DIR") or ROOT)
     config_file = real_data / "ai_config.json"
     if not config_file.exists():
@@ -290,31 +339,23 @@ async def main() -> int:
         gv_key = json.loads(config_file.read_text()).get("google_vision", {}).get("api_key", "")
 
         for variant in variants:
+            if variant not in VARIANTS:
+                raise SystemExit(f"unknown variant {variant}")
             rows = []
-            for case in cases:
-                original = None
-                if case.get("image_url"):
-                    original = _fetch_image(case, cache)
-                    upload = _jpeg(_crop_16x9(Image.open(io.BytesIO(original))), (1280, 720))
-                else:
-                    upload = (real_data / ".cache" / "originals" / f"{case['content_id']}.jpg").read_bytes()
-                if variant in ("current", "no-pages"):
-                    row = await run_current(server, case, upload, read_pages=variant == "current")
-                elif variant == "uncropped-vision":
-                    row = await run_uncropped_vision(server, case, original, gv_key)
-                else:
-                    raise SystemExit(f"unknown variant {variant}")
-                rows.append(row)
-                print(f"{variant:>16}  {case['id']:<12} {row['result']:<8} {row.get('title', '')!s:.40} | {row.get('artist', '')}")
-
-            fields = ["id", "group"] + sorted({k for r in rows for k in r})
-            with open(out_dir / f"{stamp}-{variant}.csv", "w", newline="") as f:
-                w = csv.DictWriter(f, fieldnames=fields)
-                w.writeheader()
-                for c, r in zip(cases, rows):
-                    w.writerow({"id": c["id"], "group": c.get("group", ""), **r})
-            (out_dir / f"{stamp}-{variant}.md").write_text(summarize(variant, cases, rows))
-            print(f"Wrote eval/results/{stamp}-{variant}.csv and .md")
+            try:
+                for case in cases:
+                    # One case that can't run (a missing original, a failed
+                    # download, an API error) is an error row, not the end of
+                    # the run: the cases before it are already paid for.
+                    try:
+                        row = await run_case(server, variant, case, cache, real_data, gv_key)
+                    except Exception as e:
+                        row = {"result": "error", "error": f"{type(e).__name__}: {e}"}
+                    rows.append(row)
+                    print(f"{variant:>16}  {case['id']:<12} {row['result']:<8} {row.get('title', '')!s:.40} | {row.get('artist', '')}")
+            finally:
+                if rows:  # also after Ctrl-C: keep what was done
+                    write_results(out_dir, f"{stamp}-{variant}", variant, cases[:len(rows)], rows)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)  # it holds a copy of the API keys
     return 0
