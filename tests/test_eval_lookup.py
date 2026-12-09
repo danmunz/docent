@@ -52,3 +52,21 @@ def test_manifest_cases_are_complete():
     for c in cases:
         assert ("content_id" in c) != ("image_url" in c), c["id"]
         assert set(c["expected"]) >= {"title", "artist", "keywords"}, c["id"]
+
+
+def test_output_stem_never_reuses_an_earlier_runs_files(tmp_path):
+    output_stem = ev.output_stem
+    assert output_stem(tmp_path, "20261209-1530-current") == "20261209-1530-current"
+    (tmp_path / "20261209-1530-current.csv").write_text("x")
+    assert output_stem(tmp_path, "20261209-1530-current") == "20261209-1530-current-2"
+    (tmp_path / "20261209-1530-current-2.md").write_text("x")
+    assert output_stem(tmp_path, "20261209-1530-current") == "20261209-1530-current-3"
+
+
+def test_results_are_written_for_the_cases_that_ran(tmp_path):
+    cases = [{"id": "A", "group": "museum", "expected": {}}, {"id": "B", "group": "museum", "expected": {}}]
+    rows = [{"result": "correct", "title": "Nighthawks"}, {"result": "error", "error": "FileNotFoundError: B.jpg"}]
+    ev.write_results(tmp_path, "20261209-1530-current", "current", cases, rows)
+    csv_text = (tmp_path / "20261209-1530-current.csv").read_text()
+    assert "FileNotFoundError: B.jpg" in csv_text and "Nighthawks" in csv_text
+    assert "| error | 1 |" in (tmp_path / "20261209-1530-current.md").read_text()
