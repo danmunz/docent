@@ -312,3 +312,7 @@ class TestLookHarder:
         # ...but never over a later lookup (Look it up again after the search).
         take = js_source.split("function lookTakeResult(job, onlyIfNewer = false) {", 1)[1].split("\n    }\n", 1)[0]
         assert "if (!at || at <= have) return false;" in take
+
+    def test_an_error_keeps_the_tray_for_a_work_with_no_lookup(self, js_source):
+        render = js_source.split("function renderAiMeta(contentId) {", 1)[1].split("\n    }\n", 1)[0]
+        assert "lookState?.err || lookState?.open" in render
