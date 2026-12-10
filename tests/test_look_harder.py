@@ -168,6 +168,21 @@ class TestSearch:
         assert art["ai_meta"]["look_harder"]["found"] is False
 
     @respx.mock
+    async def test_a_miss_keeps_a_lookup_that_finished_during_the_search(self, client, work):
+        async def claude_then_newer_lookup(request):
+            # Another tab's "Look it up again" lands while the search runs.
+            await server._save_ai_meta(work, {"title": "Nympheas", "artist": "Claude Monet",
+                                              "analyzed_at": "2026-12-09T12:00:00+00:00"})
+            return streamed(claude_stream(MISSED))
+        respx.post(CLAUDE).mock(side_effect=claude_then_newer_lookup)
+        await client.post(f"/api/ai/look-harder/{work}", json={})
+        job = await finished(client, work)
+        assert job["state"] == "not_found"
+        ai = server._load_artwork_meta()["artwork"][work]["ai_meta"]
+        assert ai["artist"] == "Claude Monet" and ai["look_harder"]["found"] is False
+        assert job["ai_meta"]["artist"] == "Claude Monet"
+
+    @respx.mock
     async def test_a_paused_turn_is_resumed_with_its_blocks(self, client, work):
         claude = respx.post(CLAUDE).mock(side_effect=[
             streamed(claude_stream(None, stop_reason="pause_turn", searches=1)),

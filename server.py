@@ -21,6 +21,7 @@ import zlib
 import ipaddress
 from html.parser import HTMLParser
 from urllib.parse import parse_qsl, urljoin, urlparse
+from collections.abc import Callable
 from concurrent.futures import Future
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
@@ -2283,9 +2284,12 @@ async def _analyze_artwork(content_id: str) -> dict:
     return {"ai_meta": ai_meta, "title": saved_title}
 
 
-async def _save_ai_meta(content_id: str, ai_meta: dict, source_url: str | None = None) -> str | None:
+async def _save_ai_meta(content_id: str, ai_meta: dict | Callable[[dict], dict],
+                        source_url: str | None = None) -> str | None:
     """Store an analysis on the work and update its title. Returns the title.
 
+    ai_meta may be a function of the work's current ai_meta, called under the
+    lock, for a change that must build on whatever is stored by then.
     source_url is a link the person gave (#112): kept on the work, outside
     ai_meta, so later re-analysis reuses it.
     """
@@ -2294,6 +2298,8 @@ async def _save_ai_meta(content_id: str, ai_meta: dict, source_url: str | None =
         if content_id not in meta["artwork"]:
             meta["artwork"][content_id] = {}
         art = meta["artwork"][content_id]
+        if callable(ai_meta):
+            ai_meta = ai_meta(art.get("ai_meta") or {})
         art["ai_meta"] = ai_meta
         if source_url:
             art["source_url"] = source_url
@@ -3562,7 +3568,7 @@ async def _look_harder(content_id: str, link: str, job: dict) -> None:
         "pages_read": job["pages"],
     }
     if found:
-        ai_meta = {
+        found_meta = {
             "title": title,
             "artist": artist,
             "year": parsed.get("year", "Unknown"),
@@ -3584,15 +3590,27 @@ async def _look_harder(content_id: str, link: str, job: dict) -> None:
             "look_harder": attempt,
         }
     else:
-        # A miss keeps what the first lookup found, and notes the attempt so
-        # the panel isn't offered again.
-        ai_meta = {**previous, "look_harder": attempt} if previous else {
-            "title": "Untitled", "artist": "Unknown", "description": parsed.get("description", ""),
-            "confidence": "low", "analyzed_at": attempt["at"], "provider": "claude", "model": model,
-            "look_harder": attempt,
-        }
-    saved_title = await _save_ai_meta(content_id, ai_meta, source_url=given["url"] if given else None)
-    job["ai_meta"] = ai_meta
+        found_meta = None
+    saved: dict = {}
+
+    def build(current: dict) -> dict:
+        if found_meta:
+            saved.update(found_meta)
+        elif current:
+            # A miss keeps the work's lookup as it stands now (another lookup
+            # may have finished meanwhile), and notes the attempt so the
+            # panel isn't offered again.
+            saved.update(current, look_harder=attempt)
+        else:
+            saved.update({
+                "title": "Untitled", "artist": "Unknown", "description": parsed.get("description", ""),
+                "confidence": "low", "analyzed_at": attempt["at"], "provider": "claude", "model": model,
+                "look_harder": attempt,
+            })
+        return saved
+
+    saved_title = await _save_ai_meta(content_id, build, source_url=given["url"] if given else None)
+    job["ai_meta"] = saved
     job["title"] = saved_title
     log.info("Look harder for %s: %s after %d searches, %d pages", content_id,
              "found" if found else "not found", job["searches"], job["pages"])
