@@ -17,6 +17,9 @@ Variants:
                     to compare against current
   uncropped-vision  Vision only: the 16:9 crop Docent sends today vs. the whole
                     picture (#111). Needs cases with an image_url.
+  look-harder       the current lookup, then a web search without a link, as
+                    the Look harder button does (#112). Its cost includes web
+                    searches; the first lookup's cost is reported apart.
 
 Each manifest case has:
   id            short name
@@ -143,10 +146,15 @@ def _source_found(web: dict | None, case: dict) -> bool | None:
 
 
 def _cost(server, usage_before: dict, usage_after: dict) -> float:
-    def by_model(u):
+    def month_of(u):
         month = max(u.get("monthly", {}) or {"": {}})
-        return u.get("monthly", {}).get(month, {}).get("by_model", {})
+        return u.get("monthly", {}).get(month, {})
+
+    def by_model(u):
+        return month_of(u).get("by_model", {})
     before, after, total = by_model(usage_before), by_model(usage_after), 0.0
+    searches = month_of(usage_after).get("web_searches", 0) - month_of(usage_before).get("web_searches", 0)
+    total += searches * getattr(server, "WEB_SEARCH_PRICE_USD", 0.01)
     for model, stats in after.items():
         price = server.MODEL_PRICING.get(model)
         if not price:
@@ -211,6 +219,36 @@ async def run_current(server, case: dict, image: bytes, read_pages: bool = True)
     }
 
 
+async def run_look_harder(server, case: dict, image: bytes) -> dict:
+    """The current lookup, then Look harder without a link (#112)."""
+    first = await run_current(server, case, image)
+    cid = f"EVAL_{case['id']}"
+    job = {"content_id": cid, "state": "running", "stage": "search", "with_link": False, "link": None,
+           "searches": 0, "pages": 0, "read_urls": []}
+    usage_before = server._load_api_usage()
+    start = time.monotonic()
+    try:
+        await server._look_harder(cid, "", job)
+        ai, error = server._load_artwork_meta()["artwork"][cid].get("ai_meta") or {}, ""
+    except Exception as e:
+        ai, error = {}, f"{type(e).__name__}: {e}"
+    return {
+        "first_result": first["result"],
+        "first_cost_usd": first["cost_usd"],
+        "first_seconds": first["seconds"],
+        "result": grade(case["expected"], ai) if ai else "error",
+        "state": job.get("state", ""),
+        "title": ai.get("title", ""),
+        "artist": ai.get("artist", ""),
+        "searches": job["searches"],
+        "pages_read": job["pages"],
+        "seconds": round(time.monotonic() - start, 1),
+        "cost_usd": round(_cost(server, usage_before, server._load_api_usage()), 4),
+        "description": ai.get("description", "")[:200],
+        "error": error or (job.get("message") or ""),
+    }
+
+
 async def run_uncropped_vision(server, case: dict, original: bytes | None, key: str) -> dict:
     """Vision's web detection on the crop and on the whole picture (#111)."""
     if original is None:
@@ -237,6 +275,19 @@ def summarize(variant: str, cases: list[dict], rows: list[dict]) -> str:
         counts[r["result"]] = counts.get(r["result"], 0) + 1
     lines.append("| Result | Cases |\n|---|---|")
     lines += [f"| {k} | {v} |" for k, v in sorted(counts.items())]
+    if variant == "look-harder":
+        secs = sorted(r["seconds"] for r in rows if "seconds" in r)
+        costs = sorted(r.get("cost_usd", 0) for r in rows)
+        searches = [r.get("searches", 0) for r in rows]
+        if secs:
+            lines.append(
+                f"\nLook harder: median {secs[len(secs) // 2]}s, longest {secs[-1]}s; "
+                f"median cost ${costs[len(costs) // 2]:.3f}, highest ${costs[-1]:.3f}, "
+                f"${sum(costs):.3f} in all; {sum(searches)} web searches "
+                f"({sum(searches) / len(searches):.1f} a lookup)."
+            )
+            improved = sum(1 for r in rows if r.get("first_result") != "correct" and r["result"] == "correct")
+            lines.append(f"Found by looking harder after the first lookup missed: {improved}.")
     if variant in ("current", "no-pages"):
         found = [r for r in rows if r.get("source_returned") is not None]
         if found:
@@ -251,7 +302,7 @@ def summarize(variant: str, cases: list[dict], rows: list[dict]) -> str:
     return "\n".join(lines) + "\n"
 
 
-VARIANTS = ("current", "no-pages", "uncropped-vision")
+VARIANTS = ("current", "no-pages", "look-harder", "uncropped-vision")
 
 
 async def run_case(server, variant: str, case: dict, cache: Path, real_data: Path, gv_key: str) -> dict:
@@ -264,6 +315,8 @@ async def run_case(server, variant: str, case: dict, cache: Path, real_data: Pat
         upload = (real_data / ".cache" / "originals" / f"{case['content_id']}.jpg").read_bytes()
     if variant in ("current", "no-pages"):
         return await run_current(server, case, upload, read_pages=variant == "current")
+    if variant == "look-harder":
+        return await run_look_harder(server, case, upload)
     return await run_uncropped_vision(server, case, original, gv_key)
 
 
@@ -315,7 +368,8 @@ async def main() -> int:
         return 1
     downloads = sum(1 for c in cases if c.get("image_url") and not list((EVAL_DIR / ".cache").glob(f"{c['id']}.*")))
     calls = {"current": "1 Vision + 1-2 model calls", "no-pages": "1 Vision + 1-2 model calls",
-             "uncropped-vision": "2 Vision calls"}
+             "uncropped-vision": "2 Vision calls",
+             "look-harder": "the current lookup, then 1 streamed Claude search (at most 5 web searches)"}
     print(f"{len(cases)} cases; per case: " + "; ".join(f"{v}: {calls.get(v, '?')}" for v in variants))
     print(f"{downloads} images to download into eval/.cache/.")
     if not args.yes and input("Go ahead? [y/N] ").strip().lower() != "y":

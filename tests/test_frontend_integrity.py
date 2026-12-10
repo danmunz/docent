@@ -260,3 +260,59 @@ class TestV2Completion:
         # A portrait tablet keeps more than one column at the default size.
         assert html_source.count("calc(var(--thumb-size) * var(--thumb-scale, 1))") == 2
         assert "@media (max-width: 900px) { :root { --thumb-scale: .7; } }" in html_source
+
+
+class TestLookHarder:
+    """Look harder (#112): hidden without Claude, and the ways out wait for a search."""
+
+    def test_only_offered_with_claude(self, js_source):
+        assert "lookAllowed = !!cfg && (cfg.provider || 'claude') === 'claude' && !!cfg.claude?.api_key;" in js_source
+        controls = js_source.split("function lookControls(", 1)[1].split("\n    }\n", 1)[0]
+        assert "if (lookAllowed && (mode === 'idle' || mode === 'open'))" in controls
+
+    def test_names_and_links_are_escaped(self, js_source):
+        line = js_source.split("function uploadLookLineInner(", 1)[1].split("\n    }\n", 1)[0]
+        assert "`<strong>${esc(u.name)}</strong>`" in line
+        controls = js_source.split("function lookControls(", 1)[1].split("\n    }\n", 1)[0]
+        assert 'value="${esc(ui.link)}"' in controls
+        assert "${esc(ui.err)}" in controls
+
+    def test_exits_wait_while_a_search_runs(self, html_source, js_source):
+        assert 'onclick="requestCloseDetail()" aria-label="Close details"' in html_source
+        assert 'id="overlay" onclick="requestCloseDetail()"' in html_source
+        nav = js_source.split("function navigateDetail(direction) {", 1)[1].split("\n    }\n", 1)[0]
+        assert "if (lookDetailBusy()) { lookNudge('d'); return; }" in nav
+        toggle = js_source.split("function toggleUploadDrawer() {", 1)[1].split("\n    }\n", 1)[0]
+        assert "if (lookUploadBusy()) { lookNudge('u'); return; }" in toggle
+        assert 'id="upDoneBtn" onclick="uploadDoneClick()"' in js_source
+
+    def test_stop_keeps_focus_on_the_button(self, js_source):
+        # A disabled button drops focus, which then can't move on to the form.
+        stop = js_source.split("async function lookStop(btn) {", 1)[1].split("\n    }\n", 1)[0]
+        assert "btn.disabled" not in stop
+
+    def test_a_running_search_shows_for_a_work_with_no_lookup(self, js_source):
+        # Otherwise Close waits for a search the panel gives no way to stop.
+        render = js_source.split("function renderAiMeta(contentId) {", 1)[1].split("\n    }\n", 1)[0]
+        running = render.index("lookRunning(contentId)")
+        assert running < render.index("if (meta?.ai_failed)") and running < render.index("if (!ai) {")
+
+    def test_opening_details_marks_the_exits_for_a_running_search(self, js_source):
+        opener = js_source.split("function openDetail(id) {", 1)[1].split("\n    }\n", 1)[0]
+        assert opener.index("lookPaintExits()") > opener.index("panel.classList.add('active')")
+
+    def test_a_result_clears_an_old_lookup_failure(self, js_source):
+        take = js_source.split("function lookTakeResult(job, onlyIfNewer = false) {", 1)[1].split("\n    }\n", 1)[0]
+        assert "m.ai_meta = job.ai_meta; delete m.ai_failed; delete m.ai_error;" in take
+        assert "lookTakeResult(job);" in js_source.split("function lookFinished(job) {", 1)[1]
+
+    def test_a_search_that_finished_during_load_is_applied(self, js_source):
+        init = js_source.split("async function lookInit() {", 1)[1].split("\n    }\n", 1)[0]
+        assert "if (j.state !== 'running') changed = lookTakeResult(j, true) || changed;" in init
+        # ...but never over a later lookup (Look it up again after the search).
+        take = js_source.split("function lookTakeResult(job, onlyIfNewer = false) {", 1)[1].split("\n    }\n", 1)[0]
+        assert "if (!at || at <= have) return false;" in take
+
+    def test_an_error_keeps_the_tray_for_a_work_with_no_lookup(self, js_source):
+        render = js_source.split("function renderAiMeta(contentId) {", 1)[1].split("\n    }\n", 1)[0]
+        assert "lookState?.err || lookState?.open" in render
