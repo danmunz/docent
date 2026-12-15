@@ -607,6 +607,12 @@ def _refresh_art_cache(art) -> dict:
     current = art.get_current()
     current_id = current.get("content_id") if isinstance(current, dict) else None
 
+    # The TV lists Samsung Art Store works it has no picture or title for. Mark
+    # them, so the page can tuck them away instead of showing black tiles.
+    for item in items:
+        if item.get("content_type") == "server" and item["content_id"] not in cached_on_disk:
+            item["no_picture"] = True
+
     new_ids_set = set()
     for item in items:
         cid = item["content_id"]

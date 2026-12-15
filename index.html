@@ -1286,7 +1286,7 @@
     <span>Coded with ❤️ by <a href="https://github.com/danmunz" target="_blank" rel="noopener">@danmunz</a>
       · <a href="https://buymeacoffee.com/danmunz" target="_blank" rel="noopener">Buy me a coffee</a>
       · <a href="https://github.com/sponsors/danmunz" target="_blank" rel="noopener">Sponsor me on GitHub</a></span>
-    <span><span id="shownCount"></span> · <button onclick="refreshArt()">Check the TV again</button></span>
+    <span><button id="storeToggle" onclick="toggleStore()" hidden></button> <span id="shownCount"></span> · <button onclick="refreshArt()">Check the TV again</button></span>
   </footer>
   </div></div>
   </main>
@@ -1659,6 +1659,21 @@
   <script src="/assets/js/smartcrop.js"></script>
   <script>
     let artItems = [];
+    // Samsung Art Store works come without a picture or title, so they stay out
+    // of the collection unless asked for (or on the Frame now).
+    let allItems = [];
+    let showStore = storeGet('docent-show-store') === '1';
+    function setArtItems(data) {
+      allItems = data.items || [];
+      artItems = showStore ? allItems : allItems.filter(a => !a.no_picture || a.content_id === data.current_id);
+    }
+    function toggleStore() {
+      showStore = !showStore;
+      storeSet('docent-show-store', showStore ? '1' : '0');
+      setArtItems({ items: allItems, current_id: currentId });
+      updateArtworkCount();
+      renderGrid();
+    }
     let currentId = null;
     let selectedIds = new Set();
     let selectMode = false;
@@ -2199,6 +2214,7 @@
       const meta = artworkMeta[item.content_id];
       if (meta?.title) return meta.title;
       const category = item.category_id || '';
+      if (/^SAM-/.test(item.content_id)) return item.content_type === 'preinstall' ? 'Built into the Frame' : 'Samsung Art Store';
       return category.startsWith('MY-') ? 'My Photo' : (category || 'Unknown');
     }
 
@@ -2211,7 +2227,7 @@
     }
 
     function wikiAnchor(term, type = 'direct') {
-      if (!term || /^(Unknown|N\/A|My Photo)$/i.test(term)) return term || 'Unknown';
+      if (!term || /^(Unknown|N\/A|My Photo|Samsung Art Store|Built into the Frame)$/i.test(term)) return term || 'Unknown';
       const safe = term.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
       const cleaned = wikiClean(term);
       let url;
@@ -2273,7 +2289,7 @@
 
       try {
         const data = await api('/art');
-        artItems = data.items || [];
+        setArtItems(data);
         currentId = data.current_id;
         if (data.stale) toast('Showing cached data — TV unreachable', 'info');
         updateVibesSortOption();
@@ -2290,7 +2306,7 @@
       const grid = document.getElementById('artGrid');
       try {
         const data = await api('/art/refresh', { method: 'POST' });
-        artItems = data.items || [];
+        setArtItems(data);
         currentId = data.current_id;
         const newCount = data.new_ids?.length || 0;
         const removedCount = data.removed_ids?.length || 0;
@@ -2453,7 +2469,7 @@
     // keeps untitled/placeholder works ("Unknown", "My Photo") out of Try Next.
     function heroHasRealTitle(id) {
       const t = artInfo(id).title;
-      return !!t && t !== 'Unknown' && t !== 'My Photo';
+      return !!t && t !== 'Unknown' && t !== 'My Photo' && t !== 'Samsung Art Store' && t !== 'Built into the Frame';
     }
 
     // "Like this": two from the same school (or one plus the same medium), one
@@ -2886,6 +2902,10 @@
       document.getElementById('collectionCount').textContent = items.length;
       document.getElementById('shownCount').textContent = seen.size
         ? `${items.length} of ${seen.size} shown` : '';
+      const store = new Set(allItems.filter(a => a.no_picture && (showStore || !seen.has(a.content_id))).map(a => a.content_id)).size;
+      const storeBtn = document.getElementById('storeToggle');
+      storeBtn.hidden = !store;
+      storeBtn.textContent = showStore ? 'Hide Samsung Art Store works' : `Show ${store} Samsung Art Store works without pictures`;
 
       if (!items.length) {
         const [msg, sub] = favOnly
