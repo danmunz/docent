@@ -377,6 +377,21 @@ class TestLinks:
         assert "own page on that site" not in sent_prompt(claude)
 
     @respx.mock
+    async def test_an_unreadable_saved_link_falls_back_to_the_photo_page(self, client, work):
+        meta = server._load_artwork_meta()
+        meta["artwork"][work]["original_filename"] = "krakograff-textures-Ajtbl9TvIqw-unsplash.jpg"
+        meta["artwork"][work]["source_url"] = "https://gone.example/page"
+        server._save_artwork_meta(meta)
+        respx.get("https://gone.example/page").mock(return_value=httpx.Response(404))
+        respx.get("https://unsplash.com/photos/Ajtbl9TvIqw").mock(return_value=httpx.Response(
+            200, headers={"content-type": "text/html"}, text="<title>A wall covered in graffiti</title>"))
+        claude = respx.post(CLAUDE).mock(return_value=httpx.Response(200, json={
+            "content": [{"type": "text", "text": json.dumps(MISSED)}], "usage": {}}))
+        resp = await client.post(f"/api/ai/analyze/{work}")
+        assert resp.status_code == 200
+        assert "own page on that site: https://unsplash.com/photos/Ajtbl9TvIqw" in sent_prompt(claude)
+
+    @respx.mock
     async def test_a_direct_picture_link_goes_through_vision(self, client, work, seed_ai_config):
         seed_ai_config(claude={"api_key": "test-key-for-claude-1234"}, use_google_vision=True,
                        google_vision={"api_key": "AIza-test-gv-key"})

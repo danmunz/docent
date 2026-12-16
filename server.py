@@ -2035,10 +2035,10 @@ own right: a scene, a landscape, a texture or surface, a street or a wall
 covered with many people's graffiti and posters. When the picture is one of
 these and you can't identify an artwork it reproduces, the photograph is the
 work: use the photo's own title from its page (in title case), the
-photographer as the artist, "Photograph" as the medium (add the camera when a
-page names one, in plain words: "Photograph (Samsung Galaxy S9+)"), and the
-year it was taken or posted. Take that title only from this photo's own page,
-never from a page about a similar photo. But when the picture shows one
+photographer as the artist, "Photograph" as the medium (add the camera when
+its page names one, in plain words: "Photograph (Samsung Galaxy S9+)"), and
+the year it was taken or posted. Take that title and year only from this
+photo's own page, never from a page about a similar photo. But when the picture shows one
 artwork, such as a painting, an illustration, a poster or a single mural, the
 photographer is not its artist unless a page says they made the artwork
 itself. A photo site's credit ("Photo by ...", its creator field) only says
@@ -2239,8 +2239,7 @@ async def _analyze_artwork(content_id: str) -> dict:
     art = _load_artwork_meta().get("artwork", {}).get(content_id, {})
     given = await _read_source_page(content_id, art.get("source_url"), art.get("original_filename", ""), config)
     if given:
-        sources.insert(0, {"url": given["url"], "title": "", "status": "fetched",
-                           **({"from_filename": True} if given.get("from_filename") else {"given": True})})
+        sources.insert(0, _source_entry(given))
 
     user_prompt = _build_analysis_prompt(
         image_source, content_id,
@@ -3190,7 +3189,10 @@ def _extract_page_evidence(html: str, image_urls: list[str], given: bool = False
         add("Location", _ld_text(item.get("contentLocation") or item.get("locationCreated")))
         add("Date", _ld_text(item.get("dateCreated") or item.get("datePublished"))[:10])
         add("About", _clip(_ld_text(item.get("description") or item.get("caption")), _LD_ABOUT_CHARS))
-    add("Camera", _page_camera(html))
+    # The camera only from the picture's own page: a similar photo's page
+    # names someone else's camera.
+    if given:
+        add("Camera", _page_camera(html))
     add("Description", parser.meta.get("og:description", "") or parser.meta.get("description", "")
         or parser.meta.get("twitter:description", ""))
     text = "; ".join(items)
@@ -3365,24 +3367,30 @@ async def _read_given_link(url: str, config: dict) -> dict:
 
 async def _read_source_page(content_id: str, link: str | None, filename: str, config: dict) -> dict | None:
     """The page a picture came from, read for a lookup: the link the person
-    gave, or else the photo site page its filename names. None if neither is
-    known or readable; reading it is a bonus, never a reason to fail."""
-    url, from_filename = link, False
-    if not url:
-        url, from_filename = _photo_site_page(filename), True
-    if not url:
-        return None
-    try:
-        page = await _read_given_link(url, config)
-    except Exception as e:
-        log.warning("Reading the source page failed for %s: %s", content_id, e)
-        return None
-    if page.get("status") != "fetched":
-        log.info("Source page for %s not read: %s", content_id, page.get("reason"))
-        return None
-    if from_filename:
-        page["from_filename"] = True
-    return page
+    gave, or, if there is none or it can't be read, the photo site page its
+    filename names. None if neither is known or readable; reading it is a
+    bonus, never a reason to fail."""
+    candidates = [(url, from_filename) for url, from_filename in
+                  ((link, False), (_photo_site_page(filename), True)) if url]
+    for url, from_filename in candidates:
+        try:
+            page = await _read_given_link(url, config)
+        except Exception as e:
+            log.warning("Reading the source page failed for %s: %s", content_id, e)
+            continue
+        if page.get("status") != "fetched":
+            log.info("Source page for %s not read: %s", content_id, page.get("reason"))
+            continue
+        if from_filename:
+            page["from_filename"] = True
+        return page
+    return None
+
+
+def _source_entry(page: dict) -> dict:
+    """How a page read by _read_source_page is recorded in ai_meta.sources."""
+    return {"url": page["url"], "title": "", "status": "fetched",
+            **({"from_filename": True} if page.get("from_filename") else {"given": True})}
 
 
 def _given_link_section(given: dict) -> str:
@@ -3687,9 +3695,7 @@ async def _look_harder(content_id: str, link: str, job: dict) -> None:
             "vision_hint": previous.get("vision_hint"),
             "vision_raw": previous.get("vision_raw"),
             # Saved, not shown in the UI yet (#107, #112).
-            "sources": ([{"url": given["url"], "title": "", "status": "fetched",
-                          **({"from_filename": True} if given.get("from_filename") else {"given": True})}]
-                        if given else [])
+            "sources": ([_source_entry(given)] if given else [])
                        + read + [s for s in previous.get("sources") or [] if s.get("url") not in shown],
             "source_url": source_url,
             "look_harder": attempt,

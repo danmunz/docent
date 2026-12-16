@@ -88,6 +88,11 @@ class TestExtract:
         assert server._page_camera(two) == ""  # a related photo's camera could be taken for this one's
         assert server._page_camera("<html></html>") == ""
 
+    def test_camera_only_from_the_pictures_own_page(self):
+        html = '<title>Other photo</title><script>x={"exif":{"make":"Canon","model":"EOS R5"}}</script>'
+        assert "Camera" not in server._extract_page_evidence(html, [])
+        assert "Camera: Canon EOS R5" in server._extract_page_evidence(html, [], given=True)
+
     def test_a_repeated_field_is_not_added_twice(self):
         ld = '{"@type":"ImageObject","creator":{"name":"A B"}}'
         html = f'<script type="application/ld+json">[{ld},{ld}]</script>'
