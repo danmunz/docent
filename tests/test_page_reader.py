@@ -60,6 +60,39 @@ class TestExtract:
         assert "Image text: a mural of musicians" in text
         assert "Unrelated" not in text  # caption of another picture
 
+    def test_photo_page_keeps_its_name_credit_date_and_camera(self):
+        # The Unsplash page given for MY_F0151: the name and credit repeat the
+        # page and og titles, but are kept as labelled fields; the camera is
+        # only in the page's own data.
+        html = (
+            '<html><head><title>A wall covered in lots of colorful graffiti - Free Photo on Unsplash</title>'
+            '<meta property="og:title" content="Photo by Krakograff Textures on Unsplash">'
+            '<meta property="og:image" content="https://images.unsplash.com/photo-1738?w=1200">'
+            '</head><body><script type="application/ld+json">{"@context":"https://schema.org",'
+            '"@type":"ImageObject","creator":{"@type":"Person","name":"Krakograff Textures"},'
+            '"contentUrl":"https://images.unsplash.com/photo-1738","datePublished":"2025-02-02T13:58:07.000Z",'
+            '"name":"A wall covered in lots of colorful graffiti"}</script>'
+            '<script>window.__DATA__ = "{\\"exif\\":{\\"make\\":\\"samsung\\",\\"model\\":\\"SM-G965F\\",'
+            '\\"name\\":\\"samsung, SM-G965F\\",\\"iso\\":100}}"</script></body></html>'
+        )
+        text = server._extract_page_evidence(html, [], given=True)
+        assert "Name: A wall covered in lots of colorful graffiti" in text
+        assert "Credited to: Krakograff Textures" in text
+        assert "Date: 2025-02-02" in text
+        assert "Camera: samsung, SM-G965F" in text
+
+    def test_camera_only_when_the_page_names_one(self):
+        one = '{"exif":{"make":"Canon","model":"EOS R5"}}'
+        two = one + '{"exif":{"make":"Nikon","model":"Z6"}}'
+        assert server._page_camera(one) == "Canon EOS R5"
+        assert server._page_camera(two) == ""  # a related photo's camera could be taken for this one's
+        assert server._page_camera("<html></html>") == ""
+
+    def test_a_repeated_field_is_not_added_twice(self):
+        ld = '{"@type":"ImageObject","creator":{"name":"A B"}}'
+        html = f'<script type="application/ld+json">[{ld},{ld}]</script>'
+        assert server._extract_page_evidence(html, [], given=True).count("Credited to: A B") == 1
+
     def test_capped(self):
         html = f"<title>{'word ' * 400}</title>"
         assert len(server._extract_page_evidence(html, [])) <= server._PAGE_EVIDENCE_CHARS
@@ -299,6 +332,7 @@ class TestPrompt:
             page_evidence=[{"url": "https://unsplash.com/p", "text": "Credited to: Diogo Nunes"}],
         )
         assert "usually the photographer who posted the picture" in prompt
+        assert "for when that makes them the artist" in prompt
         assert "'Diogo Nunes', credited on these pages, is the photographer named in the filename." in prompt
 
     def test_no_pages_no_section(self):
