@@ -5,8 +5,8 @@
       "id": "F0144", "group": "unsplash-pexels", "content_id": "MY_F0144",
       "filename": "krakograff-textures-Ajtbl9TvIqw-unsplash_cropped.jpg",
       "source_match": "Ajtbl9TvIqw",
-      "expected": {"title": null, "artist": null, "keywords": ["graffiti"]},
-      "note": "Torn posters and graffiti texture; the Unsplash page names no artist."
+      "expected": {"title": "A Wall Covered in Lots of Colorful Graffiti", "artist": "Krakograff Textures", "keywords": ["graffiti"]},
+      "note": "Torn posters and graffiti on a wall that no one person made, so the photograph is the work: its Unsplash title and photographer."
     },
     {
       "id": "F0145", "group": "unsplash-pexels", "content_id": "MY_F0145",
