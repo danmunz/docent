@@ -331,7 +331,11 @@ class TestAnalyze:
         async def answer(api_key, model, image_data, prompt):
             return {"title": "Untitled", "artist": "Unknown", "confidence": "low"}
 
+        async def no_page(url):  # the photo's own Unsplash page isn't fetched in tests
+            return {"status": "failed", "reason": "offline"}
+
         monkeypatch.setattr(server, "_call_claude_vision", answer)
+        monkeypatch.setattr(server, "_fetch_link", no_page)
         await client.post("/api/ai/analyze/A2")
         entry = json.loads((tmp_data_dir / "artwork_meta.json").read_text())["artwork"]["A2"]
         assert entry["credit"] == {"name": "Steve A Johnson", "role": "photographer", "site": "Unsplash"}

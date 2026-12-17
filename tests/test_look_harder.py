@@ -327,6 +327,71 @@ class TestLinks:
                                   "given": True, "relied_on": True}
 
     @respx.mock
+    async def test_a_photo_site_download_reads_its_own_page(self, client, work):
+        # The graffiti wall from #112 testing: the filename names the photo's
+        # Unsplash page, which gives its title, photographer and camera.
+        meta = server._load_artwork_meta()
+        meta["artwork"][work]["original_filename"] = "krakograff-textures-Ajtbl9TvIqw-unsplash_cropped.jpg"
+        server._save_artwork_meta(meta)
+        respx.get("https://unsplash.com/photos/Ajtbl9TvIqw").mock(return_value=httpx.Response(
+            200, headers={"content-type": "text/html"},
+            text='<title>A wall covered in lots of colorful graffiti - Free Photo on Unsplash</title>'
+                 '<script>{"exif":{"make":"samsung","model":"SM-G965F"}}</script>'))
+        answer = {"title": "A Wall Covered in Lots of Colorful Graffiti", "artist": "Krakograff Textures",
+                  "medium": "Photograph (Samsung Galaxy S9+)", "confidence": "high",
+                  "source_url": "https://unsplash.com/photos/Ajtbl9TvIqw"}
+
+        # The first lookup reads it...
+        claude = respx.post(CLAUDE).mock(return_value=httpx.Response(200, json={
+            "content": [{"type": "text", "text": json.dumps(answer)}], "usage": {}}))
+        ai = (await client.post(f"/api/ai/analyze/{work}")).json()["ai_meta"]
+        prompt = sent_prompt(claude)
+        assert "this is the picture's own page on that site: https://unsplash.com/photos/Ajtbl9TvIqw" in prompt
+        assert "says it came from" not in prompt
+        assert "Camera: samsung SM-G965F" in prompt
+        assert ai["artist"] == "Krakograff Textures"
+        assert ai["sources"][0] == {"url": "https://unsplash.com/photos/Ajtbl9TvIqw", "title": "",
+                                  "status": "fetched", "from_filename": True, "relied_on": True}
+
+        # ...and so does Look harder, without counting it as a link given.
+        claude = respx.post(CLAUDE).mock(return_value=streamed(claude_stream(answer)))
+        await client.post(f"/api/ai/look-harder/{work}", json={})
+        job = await finished(client, work)
+        assert job["state"] == "found"
+        assert "own page on that site: https://unsplash.com/photos/Ajtbl9TvIqw" in sent_prompt(claude)
+        art = server._load_artwork_meta()["artwork"][work]
+        assert art["ai_meta"]["look_harder"]["with_link"] is False
+        assert art["ai_meta"]["source_url"] == "https://unsplash.com/photos/Ajtbl9TvIqw"
+        assert "source_url" not in art  # kept only for a link the person gave
+
+    @respx.mock
+    async def test_an_unreadable_photo_page_is_skipped(self, client, work):
+        meta = server._load_artwork_meta()
+        meta["artwork"][work]["original_filename"] = "krakograff-textures-Ajtbl9TvIqw-unsplash.jpg"
+        server._save_artwork_meta(meta)
+        respx.get("https://unsplash.com/photos/Ajtbl9TvIqw").mock(return_value=httpx.Response(403))
+        claude = respx.post(CLAUDE).mock(return_value=httpx.Response(200, json={
+            "content": [{"type": "text", "text": json.dumps(MISSED)}], "usage": {}}))
+        resp = await client.post(f"/api/ai/analyze/{work}")
+        assert resp.status_code == 200
+        assert "own page on that site" not in sent_prompt(claude)
+
+    @respx.mock
+    async def test_an_unreadable_saved_link_falls_back_to_the_photo_page(self, client, work):
+        meta = server._load_artwork_meta()
+        meta["artwork"][work]["original_filename"] = "krakograff-textures-Ajtbl9TvIqw-unsplash.jpg"
+        meta["artwork"][work]["source_url"] = "https://gone.example/page"
+        server._save_artwork_meta(meta)
+        respx.get("https://gone.example/page").mock(return_value=httpx.Response(404))
+        respx.get("https://unsplash.com/photos/Ajtbl9TvIqw").mock(return_value=httpx.Response(
+            200, headers={"content-type": "text/html"}, text="<title>A wall covered in graffiti</title>"))
+        claude = respx.post(CLAUDE).mock(return_value=httpx.Response(200, json={
+            "content": [{"type": "text", "text": json.dumps(MISSED)}], "usage": {}}))
+        resp = await client.post(f"/api/ai/analyze/{work}")
+        assert resp.status_code == 200
+        assert "own page on that site: https://unsplash.com/photos/Ajtbl9TvIqw" in sent_prompt(claude)
+
+    @respx.mock
     async def test_a_direct_picture_link_goes_through_vision(self, client, work, seed_ai_config):
         seed_ai_config(claude={"api_key": "test-key-for-claude-1234"}, use_google_vision=True,
                        google_vision={"api_key": "AIza-test-gv-key"})

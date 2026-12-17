@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 import server
 
 
@@ -310,8 +312,33 @@ class TestBuildAnalysisPrompt:
         (tmp_data_dir / "artwork_meta.json").write_text(json.dumps(meta))
         prompt = server._build_analysis_prompt("thumbnail", "TEST001")
         assert "Unsplash's download pattern: 'Diogo Nunes' is the photographer" in prompt
-        assert "may or may not be the artist" in prompt
+        assert "depends on what the picture is" in prompt
         assert "may contain artist/title information" not in prompt
+
+    @pytest.mark.parametrize("filename,page", [
+        ("krakograff-textures-Ajtbl9TvIqw-unsplash_cropped.jpg", "https://unsplash.com/photos/Ajtbl9TvIqw"),
+        ("steve-a-johnson-LOnPLLM4rpQ-unsplash (1).jpg", "https://unsplash.com/photos/LOnPLLM4rpQ"),
+        ("pexels-steve-1871505.jpg", "https://www.pexels.com/photo/1871505/"),
+        ("pexels-steve-12345-1871505.jpg", "https://www.pexels.com/photo/1871505/"),
+        ("IMG_2041.jpg", None),
+        ("", None),
+    ])
+    def test_photo_site_page_from_filename(self, filename, page):
+        assert server._photo_site_page(filename) == page
+
+    def test_prompt_says_when_a_photograph_is_the_work(self):
+        # #112 testing: an Unsplash photo of a graffiti-covered wall came back
+        # "Untitled, Unknown" though its page named the photo and photographer.
+        prompt = " ".join(server._build_analysis_prompt("thumbnail", "TEST001").split())
+        assert "the photograph is the work" in prompt
+        assert "the photographer as the artist" in prompt
+        assert '"Photograph (Samsung Galaxy S9+)"' in prompt
+        # ...but a photographer still isn't credited for someone else's artwork.
+        assert "the photographer is not its artist unless a page says they made the artwork itself" in prompt
+        assert "only says who took the photo, so it is not enough" in prompt
+        assert "never from a page about a similar photo" in prompt
+        assert "don't use it as the artwork's title" in prompt
+        assert "{photo_note}" not in prompt
 
     def test_hash_filename_suppressed(self, tmp_data_dir):
         meta = {"artwork": {"TEST001": {"original_filename": "full_landscape_abcdef1234567890abcdef1234567890.jpg"}}}
