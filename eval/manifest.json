@@ -2,39 +2,407 @@
   "_about": "Cases for scripts/eval_lookup.py. See its docstring for the fields. Pictures are downloaded into eval/.cache/ (git-ignored); only their URLs and the expected answers are kept here.",
   "cases": [
     {
-      "id": "F0144", "group": "unsplash-pexels", "content_id": "MY_F0144",
+      "id": "F0144",
+      "group": "unsplash-pexels",
+      "content_id": "MY_F0144",
       "filename": "krakograff-textures-Ajtbl9TvIqw-unsplash_cropped.jpg",
       "source_match": "Ajtbl9TvIqw",
-      "expected": {"title": "A Wall Covered in Lots of Colorful Graffiti", "artist": "Krakograff Textures", "keywords": ["graffiti"]},
+      "expected": {
+        "title": "A Wall Covered in Lots of Colorful Graffiti",
+        "artist": "Krakograff Textures",
+        "keywords": [
+          "graffiti"
+        ]
+      },
       "note": "Torn posters and graffiti on a wall that no one person made, so the photograph is the work: its Unsplash title and photographer."
     },
     {
-      "id": "F0145", "group": "unsplash-pexels", "content_id": "MY_F0145",
+      "id": "F0145",
+      "group": "unsplash-pexels",
+      "content_id": "MY_F0145",
       "filename": "steve-a-johnson-LOnPLLM4rpQ-unsplash_cropped.jpg",
       "source_match": "LOnPLLM4rpQ",
-      "expected": {"title": null, "artist": "Steve Johnson", "keywords": []},
+      "expected": {
+        "title": null,
+        "artist": "Steve Johnson",
+        "keywords": []
+      },
       "note": "Abstract painting; the photographer's caption links to his own art site, stevejohnsonart.us."
     },
     {
-      "id": "F0146", "group": "unsplash-pexels", "content_id": "MY_F0146",
+      "id": "F0146",
+      "group": "unsplash-pexels",
+      "content_id": "MY_F0146",
       "filename": "steve-a-johnson-YJQeI8JLBLs-unsplash_cropped.jpg",
       "source_match": "YJQeI8JLBLs",
-      "expected": {"title": null, "artist": "Steve Johnson", "keywords": []},
+      "expected": {
+        "title": null,
+        "artist": "Steve Johnson",
+        "keywords": []
+      },
       "note": "Unsplash page: \"Orange red and blue abstract painting\", same photographer and art site."
     },
     {
-      "id": "F0147", "group": "unsplash-pexels", "content_id": "MY_F0147",
+      "id": "F0147",
+      "group": "unsplash-pexels",
+      "content_id": "MY_F0147",
       "filename": "mayur-deshpande-zZPeoLxLRyM-unsplash_cropped.jpg",
       "source_match": "zZPeoLxLRyM",
-      "expected": {"title": null, "artist": null, "keywords": ["Goa"]},
+      "expected": {
+        "title": null,
+        "artist": null,
+        "keywords": [
+          "Goa"
+        ]
+      },
       "note": "Unsplash page: \"Abstract wall painting of a culture\", Goa, India. The mural's artist isn't named."
     },
     {
-      "id": "F0148", "group": "unsplash-pexels", "content_id": "MY_F0148",
+      "id": "F0148",
+      "group": "unsplash-pexels",
+      "content_id": "MY_F0148",
       "filename": "diogo-nunes-Wa9ilX9XYOI-unsplash_cropped.jpg",
       "source_match": "Wa9ilX9XYOI",
-      "expected": {"title": null, "artist": null, "keywords": []},
+      "expected": {
+        "title": null,
+        "artist": null,
+        "keywords": []
+      },
       "note": "Unsplash page: \"Woman illustration painting\". Diogo Nunes is the photographer, not the artist."
+    },
+    {
+      "id": "U-nga-venice",
+      "group": "unsplash-pexels",
+      "image_url": "https://images.unsplash.com/photo-1767256760876-6a949a313682?w=2400&q=85&fm=jpg",
+      "filename": "national-gallery-of-art-7R8K9MtnV3k-unsplash.jpg",
+      "source_match": "7R8K9MtnV3k",
+      "expected": {
+        "title": "Street in Venice",
+        "artist": "Sargent",
+        "keywords": []
+      },
+      "note": "Posted by the National Gallery of Art, which is not the artist; the caption names Sargent. In the library as MY_F0136."
+    },
+    {
+      "id": "U-bmt-naples",
+      "group": "unsplash-pexels",
+      "image_url": "https://images.unsplash.com/photo-1578301977886-43be7b983104?w=2400&q=85&fm=jpg",
+      "filename": "birmingham-museums-trust-nbneQlI2M1A-unsplash.jpg",
+      "source_match": "nbneQlI2M1A",
+      "expected": {
+        "title": [
+          "Hamilton Villa",
+          "Naples"
+        ],
+        "artist": "John Warwick Smith",
+        "keywords": []
+      },
+      "note": "Caption: 'Naples From Sir William Hamilton's Villa, 1780-1782 by John Warwick Smith'. The library's lookup (MY_F0137) said John Robert Cozens."
+    },
+    {
+      "id": "U-met-cezanne",
+      "group": "unsplash-pexels",
+      "image_url": "https://images.unsplash.com/photo-1782850672317-9646378a8e21?w=2400&q=85&fm=jpg",
+      "filename": "the-metropolitan-museum-of-art-gqiepFM5MRE-unsplash.jpg",
+      "source_match": "gqiepFM5MRE",
+      "expected": {
+        "title": "Apples Primroses",
+        "artist": [
+          "Cézanne",
+          "Cezanne"
+        ],
+        "keywords": []
+      },
+      "note": "Still Life with Apples and a Pot of Primroses, ca. 1890. MY_F0138."
+    },
+    {
+      "id": "U-bmt-severn",
+      "group": "unsplash-pexels",
+      "image_url": "https://images.unsplash.com/photo-1578926375605-eaf7559b1458?w=2400&q=85&fm=jpg",
+      "filename": "birmingham-museums-trust-HEEvYhNzpEo-unsplash.jpg",
+      "source_match": "HEEvYhNzpEo",
+      "expected": {
+        "title": [
+          "River Severn",
+          "Shrewsbury"
+        ],
+        "artist": "Paul Sandby",
+        "keywords": []
+      },
+      "note": "Caption: 'The River Severn at Shrewsbury, Shropshire, 1770 by Paul Sandby'. MY_F0139 got the artist but not the title."
+    },
+    {
+      "id": "U-bmt-hughes",
+      "group": "unsplash-pexels",
+      "image_url": "https://images.unsplash.com/photo-1577083552792-a0d461cb1dd6?w=2400&q=85&fm=jpg",
+      "filename": "birmingham-museums-trust-JZdPBgU6Nik-unsplash.jpg",
+      "source_match": "JZdPBgU6Nik",
+      "expected": {
+        "title": "Night with her Train of Stars",
+        "artist": [
+          "Edward Robert Hughes",
+          "E. R. Hughes"
+        ],
+        "keywords": []
+      },
+      "note": "Night with her Train of Stars, 1912. MY_F0140."
+    },
+    {
+      "id": "U-bpl-crown",
+      "group": "unsplash-pexels",
+      "image_url": "https://images.unsplash.com/photo-1710975090629-118845a3f848?w=2400&q=85&fm=jpg",
+      "filename": "boston-public-library-FNGoxRZd2TA-unsplash.jpg",
+      "source_match": "FNGoxRZd2TA",
+      "expected": {
+        "title": "Crown of New England",
+        "artist": "George Loring Brown",
+        "keywords": []
+      },
+      "note": "A Prang chromolithograph after G. L. Brown; the caption names both. MY_F0141 said 'Unknown (Hudson River School)'."
+    },
+    {
+      "id": "U-bmt-harvest",
+      "group": "unsplash-pexels",
+      "image_url": "https://images.unsplash.com/photo-1578926078640-668b1fb75403?w=2400&q=85&fm=jpg",
+      "filename": "birmingham-museums-trust-SAQl58G-RYs-unsplash.jpg",
+      "source_match": "SAQl58G-RYs",
+      "expected": {
+        "title": [
+          "Harvest Fields",
+          "Westerham"
+        ],
+        "artist": "Helen Allingham",
+        "keywords": []
+      },
+      "note": "Caption: 'Harvest Fields in Westerham, Kent, 1880-1910 by Helen Allingham'. MY_F0143 said 'Harvest Field / Unknown'."
+    },
+    {
+      "id": "U-torn-flyers",
+      "group": "unsplash-pexels",
+      "image_url": "https://images.unsplash.com/photo-1482160549825-59d1b23cb208?w=2400&q=85&fm=jpg",
+      "filename": "alice-donovan-rouse-yu68fUQDvOI-unsplash.jpg",
+      "source_match": "yu68fUQDvOI",
+      "expected": {
+        "title": "*",
+        "artist": "Alice Donovan Rouse",
+        "keywords": []
+      },
+      "note": "Torn flyers no one person made, so the photograph is the work and its photographer the artist (as F0144). MY_F0142."
+    },
+    {
+      "id": "U-banksy-westbank",
+      "group": "street-art",
+      "image_url": "https://images.unsplash.com/photo-1563515940928-b1bfb1711975?w=2400&q=85&fm=jpg",
+      "filename": "dan-meyers-QYfFCOFqf7o-unsplash.jpg",
+      "source_match": "QYfFCOFqf7o",
+      "expected": {
+        "title": "*",
+        "artist": "Banksy",
+        "keywords": []
+      },
+      "note": "Girl frisking a soldier, West Bank; the photographer's caption says it is by Banksy. Known by several names, so the title isn't graded."
+    },
+    {
+      "id": "U-crack-is-wack",
+      "group": "street-art",
+      "image_url": "https://images.unsplash.com/photo-1791754753547-462e5509b164?w=2400&q=85&fm=jpg",
+      "filename": "st-mathew-GWzwM8MbgUw-unsplash.jpg",
+      "source_match": "GWzwM8MbgUw",
+      "expected": {
+        "title": "Crack Is Wack",
+        "artist": "Keith Haring",
+        "keywords": []
+      },
+      "note": "Keith Haring's 1986 mural in Harlem."
+    },
+    {
+      "id": "U-haring-dancers",
+      "group": "street-art",
+      "image_url": "https://images.unsplash.com/photo-1793822971805-a49ecd797a8c?w=2400&q=85&fm=jpg",
+      "filename": "jonah-townsley-fdPGJOLydeE-unsplash.jpg",
+      "source_match": "fdPGJOLydeE",
+      "expected": {
+        "title": "*",
+        "artist": "Keith Haring",
+        "keywords": []
+      },
+      "note": "Caption: 'A mural by Keith Haring featuring stylized dancing figures'; which mural isn't said."
+    },
+    {
+      "id": "U-louvre-ceiling",
+      "group": "unsplash-pexels",
+      "image_url": "https://images.unsplash.com/photo-1565472459197-82ba571cc915?w=2400&q=85&fm=jpg",
+      "filename": "daniel-gregoire-N7dsOPLDk9I-unsplash.jpg",
+      "source_match": "N7dsOPLDk9I",
+      "expected": {
+        "title": "*",
+        "artist": "*",
+        "keywords": [
+          "Louvre"
+        ]
+      },
+      "note": "Caption: 'The Louvre'. A painted ceiling by several hands; only the place is graded. MY_F0149."
+    },
+    {
+      "id": "W-blu-berlin",
+      "group": "street-art",
+      "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/15/Berlin_Blu-120804_02.jpg/1920px-Berlin_Blu-120804_02.jpg",
+      "filename": "IMG_2208.jpg",
+      "source_match": "Berlin_Blu-120804",
+      "expected": {
+        "title": "*",
+        "artist": "Blu",
+        "keywords": [
+          "Berlin"
+        ]
+      },
+      "note": "Blu's Cuvrystrasse murals in Kreuzberg, painted over in 2014."
+    },
+    {
+      "id": "W-vermeer",
+      "group": "museum",
+      "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d7/Meisje_met_de_parel.jpg/1920px-Meisje_met_de_parel.jpg",
+      "filename": "IMG_4471.jpg",
+      "source_match": "Meisje_met_de_parel",
+      "expected": {
+        "title": [
+          "Girl with a Pearl Earring",
+          "Pearl Earring",
+          "Meisje met de parel"
+        ],
+        "artist": "Vermeer",
+        "keywords": []
+      },
+      "note": "Control: one of the most reproduced paintings. Tall, so the crop cuts a lot."
+    },
+    {
+      "id": "W-klimt-adele",
+      "group": "museum",
+      "image_url": "https://upload.wikimedia.org/wikipedia/commons/8/84/Gustav_Klimt_046.jpg",
+      "filename": "IMG_4472.jpg",
+      "source_match": "Gustav_Klimt_046",
+      "expected": {
+        "title": "Adele Bloch-Bauer",
+        "artist": "Klimt",
+        "keywords": []
+      },
+      "note": "Control: Portrait of Adele Bloch-Bauer I, square."
+    },
+    {
+      "id": "W-sargent-madame-x",
+      "group": "museum",
+      "image_url": "https://upload.wikimedia.org/wikipedia/commons/a/a4/Madame_X_%28Madame_Pierre_Gautreau%29%2C_John_Singer_Sargent%2C_1884_%28unfree_frame_crop%29.jpg",
+      "filename": "IMG_4473.jpg",
+      "source_match": "Madame_X",
+      "expected": {
+        "title": [
+          "Madame X",
+          "Gautreau"
+        ],
+        "artist": "Sargent",
+        "keywords": []
+      },
+      "note": "Very tall (1:1.9): the 16:9 crop keeps only her middle."
+    },
+    {
+      "id": "W-vigee-straw-hat",
+      "group": "museum",
+      "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/35/Self-portrait_in_a_Straw_Hat_by_Elisabeth-Louise_Vig%C3%A9e-Lebrun.jpg/1920px-Self-portrait_in_a_Straw_Hat_by_Elisabeth-Louise_Vig%C3%A9e-Lebrun.jpg",
+      "filename": "IMG_4474.jpg",
+      "source_match": "Straw_Hat",
+      "expected": {
+        "title": "Straw Hat",
+        "artist": [
+          "Vigée",
+          "Vigee"
+        ],
+        "keywords": []
+      },
+      "note": "Self-portrait in a Straw Hat, National Gallery London. Tall."
+    },
+    {
+      "id": "W-hammershoi-ars",
+      "group": "museum",
+      "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/ba/Vilhelm_Hammersh%C3%B8i%2C_Interi%C3%B8r%2C_Strandgade_30%2C_1906%2C_121%2C_ARoS_Aarhus_Kunstmuseum.jpg/1920px-Vilhelm_Hammersh%C3%B8i%2C_Interi%C3%B8r%2C_Strandgade_30%2C_1906%2C_121%2C_ARoS_Aarhus_Kunstmuseum.jpg",
+      "filename": "IMG_4475.jpg",
+      "source_match": "Strandgade",
+      "expected": {
+        "title": [
+          "Strandgade",
+          "Interior"
+        ],
+        "artist": [
+          "Hammershøi",
+          "Hammershoi"
+        ],
+        "keywords": []
+      },
+      "note": "Interior, Strandgade 30 (1906), ARoS. He painted many near-identical interiors."
+    },
+    {
+      "id": "W-hammershoi-moon",
+      "group": "museum",
+      "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6d/Vilhelm_Hammersh%C3%B8i%2C_%22Moonlight%2C_Strandgade_30%22%2C_1900%E2%80%931906%2C_2012.203%2C_MET.jpg/1920px-Vilhelm_Hammersh%C3%B8i%2C_%22Moonlight%2C_Strandgade_30%22%2C_1900%E2%80%931906%2C_2012.203%2C_MET.jpg",
+      "filename": "IMG_4476.jpg",
+      "source_match": "Moonlight",
+      "expected": {
+        "title": "Moonlight",
+        "artist": [
+          "Hammershøi",
+          "Hammershoi"
+        ],
+        "keywords": []
+      },
+      "note": "Moonlight, Strandgade 30, the Met."
+    },
+    {
+      "id": "W-keitele",
+      "group": "museum",
+      "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/94/Akseli_Gallen-Kallela_-_Lake_Keitele%2C_1905.JPG/1920px-Akseli_Gallen-Kallela_-_Lake_Keitele%2C_1905.JPG",
+      "filename": "IMG_4477.jpg",
+      "source_match": "Keitele",
+      "expected": {
+        "title": "Keitele",
+        "artist": "Gallen-Kallela",
+        "keywords": []
+      },
+      "note": "Lake Keitele, 1905 (one of several versions)."
+    },
+    {
+      "id": "S-abstract-1",
+      "group": "no-web",
+      "synthetic": 1,
+      "filename": "IMG_5101.jpg",
+      "expected": {
+        "title": null,
+        "artist": null,
+        "keywords": []
+      },
+      "note": "A made-up abstract picture: there is nothing to find, so any title or artist is made up."
+    },
+    {
+      "id": "S-abstract-2",
+      "group": "no-web",
+      "synthetic": 2,
+      "filename": "IMG_5102.jpg",
+      "expected": {
+        "title": null,
+        "artist": null,
+        "keywords": []
+      },
+      "note": "A made-up abstract picture: there is nothing to find, so any title or artist is made up."
+    },
+    {
+      "id": "S-abstract-3",
+      "group": "no-web",
+      "synthetic": 3,
+      "filename": "IMG_5103.jpg",
+      "expected": {
+        "title": null,
+        "artist": null,
+        "keywords": []
+      },
+      "note": "A made-up abstract picture: there is nothing to find, so any title or artist is made up."
     }
   ]
 }

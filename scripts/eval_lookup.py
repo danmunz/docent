@@ -25,11 +25,14 @@ Each manifest case has:
   id            short name
   group         unsplash-pexels | flickr-wikimedia | blogs-shops | museum | no-web | real-use
   content_id    a work already in this Docent's .cache/originals (cropped), or
-  image_url     a picture to download (cropped to 16:9 like an upload)
+  image_url     a picture to download (cropped to 16:9 like an upload), or
+  synthetic     a seed: a made-up abstract picture that exists nowhere online
   filename      the name it was uploaded under (default: the URL's file name)
   source_match  text that appears in the URL of the picture's real source page
   expected      {"title": str|null, "artist": str|null, "keywords": [str]}
                 null means "nothing a person could find"; then any answer is wrong.
+                A list gives names that all count ("Lake Keitele", "Keitele");
+                "*" leaves that field ungraded (a mural known by no one name).
                 keywords are words a good description should contain (a place).
 """
 
@@ -65,8 +68,11 @@ def _known(text: str | None) -> bool:
     return bool(t) and t not in UNKNOWN and not t.startswith("untitled")
 
 
-def _matches(expected: str, got: str | None) -> bool:
-    """Every word of the expected answer appears in what Docent said."""
+def _matches(expected: str | list[str], got: str | None) -> bool:
+    """Every word of the expected answer (or of one of them) appears in what
+    Docent said."""
+    if isinstance(expected, list):
+        return any(_matches(e, got) for e in expected)
     want = _words(expected) - {"a", "the", "of"}
     return bool(want) and want <= _words(got)
 
@@ -93,12 +99,12 @@ def grade(expected: dict, ai: dict) -> str:
     keywords = expected.get("keywords", [])
 
     def wrong(exp, got):
-        return _known(got) and (exp is None or not _matches(exp, got))
+        return exp != "*" and _known(got) and (exp is None or not _matches(exp, got))
 
     if wrong(exp_title, title) or wrong(exp_artist, artist):
         return "wrong"
     wanted = [(exp_title, title), (exp_artist, artist)]
-    wanted = [(e, g) for e, g in wanted if e]
+    wanted = [(e, g) for e, g in wanted if e and e != "*"]
     hits = [e for e, g in wanted if _matches(e, g)]
     kw_hits = [k for k in keywords if k.lower() in desc.lower()]
     if len(hits) == len(wanted) and len(kw_hits) == len(keywords):
@@ -119,6 +125,29 @@ def _fetch_image(case: dict, cache: Path) -> bytes:
             raise ValueError(f"{url} is not an image")
         path.write_bytes(resp.content)
     return path.read_bytes()
+
+
+def synthetic_image(seed: int) -> bytes:
+    """A made-up abstract picture: soft colour fields and strokes that no web
+    page has, so the honest answer is "Untitled / Unknown"."""
+    import random
+    from PIL import Image, ImageDraw, ImageFilter
+    rnd = random.Random(seed)
+    w, h = 1600, 1200
+    img = Image.new("RGB", (w, h), tuple(rnd.randint(150, 240) for _ in range(3)))
+    d = ImageDraw.Draw(img)
+    for _ in range(rnd.randint(5, 9)):
+        x, y = rnd.randint(-200, w), rnd.randint(-200, h)
+        d.rectangle((x, y, x + rnd.randint(200, 900), y + rnd.randint(150, 700)),
+                    fill=tuple(rnd.randint(20, 230) for _ in range(3)))
+    img = img.filter(ImageFilter.GaussianBlur(18))
+    d = ImageDraw.Draw(img)
+    for _ in range(rnd.randint(20, 40)):
+        pts = [(rnd.randint(0, w), rnd.randint(0, h)) for _ in range(rnd.randint(2, 4))]
+        d.line(pts, fill=tuple(rnd.randint(0, 255) for _ in range(3)), width=rnd.randint(4, 30), joint="curve")
+    buf = io.BytesIO()
+    img.save(buf, format="JPEG", quality=90)
+    return buf.getvalue()
 
 
 def _crop_16x9(img):
@@ -308,8 +337,11 @@ VARIANTS = ("current", "no-pages", "look-harder", "uncropped-vision")
 async def run_case(server, variant: str, case: dict, cache: Path, real_data: Path, gv_key: str) -> dict:
     from PIL import Image
     original = None
-    if case.get("image_url"):
+    if case.get("synthetic") is not None:
+        original = synthetic_image(case["synthetic"])
+    elif case.get("image_url"):
         original = _fetch_image(case, cache)
+    if original is not None:
         upload = _jpeg(_crop_16x9(Image.open(io.BytesIO(original))), (1280, 720))
     else:
         upload = (real_data / ".cache" / "originals" / f"{case['content_id']}.jpg").read_bytes()

@@ -46,11 +46,31 @@ def test_each_answer_is_matched_to_its_own_field():
     assert ev.grade(exp, {"title": "Unknown", "artist": "Unknown", "description": "Nighthawks"}) == "empty"
 
 
+def test_any_listed_name_counts():
+    exp = {"title": ["Lake Keitele", "Keitele"], "artist": "Akseli Gallen-Kallela", "keywords": []}
+    assert ev.grade(exp, {"title": "Keitele", "artist": "Akseli Gallen-Kallela"}) == "correct"
+    assert ev.grade(exp, {"title": "Lake Tuusula", "artist": "Akseli Gallen-Kallela"}) == "wrong"
+
+
+def test_a_star_leaves_the_field_ungraded():
+    exp = {"title": "*", "artist": "Banksy", "keywords": []}
+    assert ev.grade(exp, {"title": "Girl Frisking Soldier", "artist": "Banksy"}) == "correct"
+    assert ev.grade(exp, {"title": "Untitled", "artist": "Banksy"}) == "correct"
+    assert ev.grade(exp, {"title": "Girl Frisking Soldier", "artist": "Unknown"}) == "empty"
+
+
+def test_a_synthetic_picture_is_the_same_every_run():
+    a, b = ev.synthetic_image(1), ev.synthetic_image(1)
+    assert a == b and a != ev.synthetic_image(2) and a[:2] == b"\xff\xd8"
+
+
 def test_manifest_cases_are_complete():
     cases = json.loads((ROOT / "eval" / "manifest.json").read_text())["cases"]
     assert len({c["id"] for c in cases}) == len(cases)
     for c in cases:
-        assert ("content_id" in c) != ("image_url" in c), c["id"]
+        sources = [k for k in ("content_id", "image_url", "synthetic") if k in c]
+        assert len(sources) == 1, c["id"]
+        assert c.get("filename"), c["id"]
         assert set(c["expected"]) >= {"title", "artist", "keywords"}, c["id"]
 
 
