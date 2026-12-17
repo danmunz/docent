@@ -236,12 +236,12 @@
       "source_match": "N7dsOPLDk9I",
       "expected": {
         "title": "*",
-        "artist": "*",
+        "artist": "Daniel Gregoire",
         "keywords": [
           "Louvre"
         ]
       },
-      "note": "Caption: 'The Louvre'. A painted ceiling by several hands; only the place is graded. MY_F0149."
+      "note": "Caption: 'The Louvre'. A photograph of a room with several painted panels, not a copy of one painting, so the photograph is the work and its photographer the artist (as F0144). Only the place is graded in the title. MY_F0149."
     },
     {
       "id": "W-blu-berlin",
