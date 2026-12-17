@@ -78,7 +78,7 @@
       "source_match": "7R8K9MtnV3k",
       "expected": {
         "title": "Street in Venice",
-        "artist": "Sargent",
+        "artist": "John Singer Sargent",
         "keywords": []
       },
       "note": "Posted by the National Gallery of Art, which is not the artist; the caption names Sargent. In the library as MY_F0136."
@@ -90,10 +90,7 @@
       "filename": "birmingham-museums-trust-nbneQlI2M1A-unsplash.jpg",
       "source_match": "nbneQlI2M1A",
       "expected": {
-        "title": [
-          "Hamilton Villa",
-          "Naples"
-        ],
+        "title": "Hamilton Villa",
         "artist": "John Warwick Smith",
         "keywords": []
       },
@@ -108,8 +105,8 @@
       "expected": {
         "title": "Apples Primroses",
         "artist": [
-          "Cézanne",
-          "Cezanne"
+          "Paul Cézanne",
+          "Paul Cezanne"
         ],
         "keywords": []
       },
@@ -122,10 +119,7 @@
       "filename": "birmingham-museums-trust-HEEvYhNzpEo-unsplash.jpg",
       "source_match": "HEEvYhNzpEo",
       "expected": {
-        "title": [
-          "River Severn",
-          "Shrewsbury"
-        ],
+        "title": "Severn Shrewsbury",
         "artist": "Paul Sandby",
         "keywords": []
       },
@@ -167,10 +161,7 @@
       "filename": "birmingham-museums-trust-SAQl58G-RYs-unsplash.jpg",
       "source_match": "SAQl58G-RYs",
       "expected": {
-        "title": [
-          "Harvest Fields",
-          "Westerham"
-        ],
+        "title": "Harvest Westerham",
         "artist": "Helen Allingham",
         "keywords": []
       },
@@ -263,14 +254,16 @@
       "group": "museum",
       "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d7/Meisje_met_de_parel.jpg/1920px-Meisje_met_de_parel.jpg",
       "filename": "IMG_4471.jpg",
-      "source_match": "Meisje_met_de_parel",
       "expected": {
         "title": [
           "Girl with a Pearl Earring",
           "Pearl Earring",
           "Meisje met de parel"
         ],
-        "artist": "Vermeer",
+        "artist": [
+          "Johannes Vermeer",
+          "Jan Vermeer"
+        ],
         "keywords": []
       },
       "note": "Control: one of the most reproduced paintings. Tall, so the crop cuts a lot."
@@ -280,10 +273,9 @@
       "group": "museum",
       "image_url": "https://upload.wikimedia.org/wikipedia/commons/8/84/Gustav_Klimt_046.jpg",
       "filename": "IMG_4472.jpg",
-      "source_match": "Gustav_Klimt_046",
       "expected": {
-        "title": "Adele Bloch-Bauer",
-        "artist": "Klimt",
+        "title": "Adele Bloch-Bauer I",
+        "artist": "Gustav Klimt",
         "keywords": []
       },
       "note": "Control: Portrait of Adele Bloch-Bauer I, square."
@@ -293,13 +285,12 @@
       "group": "museum",
       "image_url": "https://upload.wikimedia.org/wikipedia/commons/a/a4/Madame_X_%28Madame_Pierre_Gautreau%29%2C_John_Singer_Sargent%2C_1884_%28unfree_frame_crop%29.jpg",
       "filename": "IMG_4473.jpg",
-      "source_match": "Madame_X",
       "expected": {
         "title": [
           "Madame X",
           "Gautreau"
         ],
-        "artist": "Sargent",
+        "artist": "John Singer Sargent",
         "keywords": []
       },
       "note": "Very tall (1:1.9): the 16:9 crop keeps only her middle."
@@ -309,12 +300,13 @@
       "group": "museum",
       "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/35/Self-portrait_in_a_Straw_Hat_by_Elisabeth-Louise_Vig%C3%A9e-Lebrun.jpg/1920px-Self-portrait_in_a_Straw_Hat_by_Elisabeth-Louise_Vig%C3%A9e-Lebrun.jpg",
       "filename": "IMG_4474.jpg",
-      "source_match": "Straw_Hat",
       "expected": {
         "title": "Straw Hat",
         "artist": [
-          "Vigée",
-          "Vigee"
+          "Vigée Le Brun",
+          "Vigée-Lebrun",
+          "Vigee Le Brun",
+          "Vigee-Lebrun"
         ],
         "keywords": []
       },
@@ -325,31 +317,29 @@
       "group": "museum",
       "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/ba/Vilhelm_Hammersh%C3%B8i%2C_Interi%C3%B8r%2C_Strandgade_30%2C_1906%2C_121%2C_ARoS_Aarhus_Kunstmuseum.jpg/1920px-Vilhelm_Hammersh%C3%B8i%2C_Interi%C3%B8r%2C_Strandgade_30%2C_1906%2C_121%2C_ARoS_Aarhus_Kunstmuseum.jpg",
       "filename": "IMG_4475.jpg",
-      "source_match": "Strandgade",
       "expected": {
         "title": [
-          "Strandgade",
-          "Interior"
+          "Interior Strandgade 30",
+          "Interiør Strandgade 30"
         ],
         "artist": [
-          "Hammershøi",
-          "Hammershoi"
+          "Vilhelm Hammershøi",
+          "Vilhelm Hammershoi"
         ],
         "keywords": []
       },
-      "note": "Interior, Strandgade 30 (1906), ARoS. He painted many near-identical interiors."
+      "note": "Interior, Strandgade 30 (1906), ARoS. He painted many near-identical interiors, so the title must name both."
     },
     {
       "id": "W-hammershoi-moon",
       "group": "museum",
       "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6d/Vilhelm_Hammersh%C3%B8i%2C_%22Moonlight%2C_Strandgade_30%22%2C_1900%E2%80%931906%2C_2012.203%2C_MET.jpg/1920px-Vilhelm_Hammersh%C3%B8i%2C_%22Moonlight%2C_Strandgade_30%22%2C_1900%E2%80%931906%2C_2012.203%2C_MET.jpg",
       "filename": "IMG_4476.jpg",
-      "source_match": "Moonlight",
       "expected": {
-        "title": "Moonlight",
+        "title": "Moonlight Strandgade",
         "artist": [
-          "Hammershøi",
-          "Hammershoi"
+          "Vilhelm Hammershøi",
+          "Vilhelm Hammershoi"
         ],
         "keywords": []
       },
@@ -360,10 +350,9 @@
       "group": "museum",
       "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/94/Akseli_Gallen-Kallela_-_Lake_Keitele%2C_1905.JPG/1920px-Akseli_Gallen-Kallela_-_Lake_Keitele%2C_1905.JPG",
       "filename": "IMG_4477.jpg",
-      "source_match": "Keitele",
       "expected": {
-        "title": "Keitele",
-        "artist": "Gallen-Kallela",
+        "title": "Lake Keitele",
+        "artist": "Akseli Gallen-Kallela",
         "keywords": []
       },
       "note": "Lake Keitele, 1905 (one of several versions)."

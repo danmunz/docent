@@ -16,34 +16,39 @@ Variants:
   no-pages          the same, without reading the pages Vision finds (#107),
                     to compare against current
   uncropped-vision  Vision only: the 16:9 crop Docent sends today vs. the whole
-                    picture (#111). Needs cases with an image_url.
+                    picture (#111). Needs cases with an image_url; a case
+                   without a source_match reports only match counts.
   look-harder       the current lookup, then a web search without a link, as
                     the Look harder button does (#112). Its cost includes web
                     searches; the first lookup's cost is reported apart.
 
 Each manifest case has:
   id            short name
-  group         unsplash-pexels | flickr-wikimedia | blogs-shops | museum | no-web | real-use
+  group         unsplash-pexels | flickr-wikimedia | blogs-shops | museum | street-art | no-web | real-use
   content_id    a work already in this Docent's .cache/originals (cropped), or
   image_url     a picture to download (cropped to 16:9 like an upload), or
   synthetic     a seed: a made-up abstract picture that exists nowhere online
-  filename      the name it was uploaded under (default: the URL's file name)
+  filename      the name it was uploaded under, which Docent reads for hints
   source_match  text that appears in the URL of the picture's real source page
-  expected      {"title": str|null, "artist": str|null, "keywords": [str]}
+  expected      {"title": str|[str]|"*"|null, "artist": (the same), "keywords": [str]}
                 null means "nothing a person could find"; then any answer is wrong.
-                A list gives names that all count ("Lake Keitele", "Keitele");
-                "*" leaves that field ungraded (a mural known by no one name).
+                A list gives names that all count ("Paul Cézanne", "Paul Cezanne");
+                "*" alone leaves that field ungraded (a mural known by no one name).
+  source_match  should name the one page the picture came from (an Unsplash id);
+                leave it out when there is no such page, as for famous paintings.
                 keywords are words a good description should contain (a place).
 """
 
 from __future__ import annotations
 
 import argparse
+import base64
 import asyncio
 import csv
 import io
 import json
 import os
+import random
 import re
 import shutil
 import sys
@@ -56,6 +61,7 @@ from urllib.parse import urlparse
 ROOT = Path(__file__).resolve().parent.parent
 EVAL_DIR = ROOT / "eval"
 UNKNOWN = {"", "unknown", "untitled", "n/a", "none"}
+UNGRADED = "*"  # expected value for a field that isn't graded
 USER_AGENT = "Docent-eval/1.0 (+https://github.com/danmunz/docent)"
 
 
@@ -99,12 +105,12 @@ def grade(expected: dict, ai: dict) -> str:
     keywords = expected.get("keywords", [])
 
     def wrong(exp, got):
-        return exp != "*" and _known(got) and (exp is None or not _matches(exp, got))
+        return _known(got) and (exp is None or not _matches(exp, got))
 
-    if wrong(exp_title, title) or wrong(exp_artist, artist):
+    graded = [(e, g) for e, g in ((exp_title, title), (exp_artist, artist)) if e != UNGRADED]
+    if any(wrong(e, g) for e, g in graded):
         return "wrong"
-    wanted = [(exp_title, title), (exp_artist, artist)]
-    wanted = [(e, g) for e, g in wanted if e and e != "*"]
+    wanted = [(e, g) for e, g in graded if e]
     hits = [e for e, g in wanted if _matches(e, g)]
     kw_hits = [k for k in keywords if k.lower() in desc.lower()]
     if len(hits) == len(wanted) and len(kw_hits) == len(keywords):
@@ -130,7 +136,6 @@ def _fetch_image(case: dict, cache: Path) -> bytes:
 def synthetic_image(seed: int) -> bytes:
     """A made-up abstract picture: soft colour fields and strokes that no web
     page has, so the honest answer is "Untitled / Unknown"."""
-    import random
     from PIL import Image, ImageDraw, ImageFilter
     rnd = random.Random(seed)
     w, h = 1600, 1200
@@ -280,10 +285,9 @@ async def run_look_harder(server, case: dict, image: bytes) -> dict:
 
 async def run_uncropped_vision(server, case: dict, original: bytes | None, key: str) -> dict:
     """Vision's web detection on the crop and on the whole picture (#111)."""
-    if original is None:
+    if not case.get("image_url"):  # a made-up picture has no page to find
         return {"result": "skipped", "error": "needs an image_url"}
     from PIL import Image
-    import base64
     img = Image.open(io.BytesIO(original))
     row = {}
     for label, data in (("crop", _jpeg(_crop_16x9(img), (1280, 720))), ("full", _jpeg(img, (1280, 1280)))):
@@ -291,6 +295,9 @@ async def run_uncropped_vision(server, case: dict, original: bytes | None, key: 
         row[f"{label}_full_matches"] = len(web.get("fullMatchingImages", []))
         row[f"{label}_partial_matches"] = len(web.get("partialMatchingImages", []))
         row[f"{label}_source_returned"] = _source_found(web, case)
+    if not case.get("source_match"):
+        row["result"] = "no source page"
+        return row
     gained = bool(row["full_source_returned"]) and not row["crop_source_returned"]
     lost = bool(row["crop_source_returned"]) and not row["full_source_returned"]
     row["result"] = "gained" if gained else "lost" if lost else "same"
