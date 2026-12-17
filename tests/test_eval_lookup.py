@@ -46,11 +46,49 @@ def test_each_answer_is_matched_to_its_own_field():
     assert ev.grade(exp, {"title": "Unknown", "artist": "Unknown", "description": "Nighthawks"}) == "empty"
 
 
+def test_any_listed_name_counts():
+    exp = {"title": ["Lake Keitele", "Keitele"], "artist": "Akseli Gallen-Kallela", "keywords": []}
+    assert ev.grade(exp, {"title": "Keitele", "artist": "Akseli Gallen-Kallela"}) == "correct"
+    assert ev.grade(exp, {"title": "Lake Tuusula", "artist": "Akseli Gallen-Kallela"}) == "wrong"
+
+
+def test_a_star_leaves_the_field_ungraded():
+    exp = {"title": "*", "artist": "Banksy", "keywords": []}
+    assert ev.grade(exp, {"title": "Girl Frisking Soldier", "artist": "Banksy"}) == "correct"
+    assert ev.grade(exp, {"title": "Untitled", "artist": "Banksy"}) == "correct"
+    assert ev.grade(exp, {"title": "Girl Frisking Soldier", "artist": "Unknown"}) == "empty"
+
+
+def test_a_synthetic_picture_is_the_same_every_run():
+    a, b = ev.synthetic_image(1), ev.synthetic_image(1)
+    assert a == b and a != ev.synthetic_image(2) and a[:2] == b"\xff\xd8"
+
+
+async def test_a_made_up_picture_costs_no_vision_calls():
+    class NoVision:
+        async def _call_google_vision(self, key, b64):
+            raise AssertionError("Vision called for a made-up picture")
+    case = {"id": "S", "synthetic": 1, "filename": "IMG_1.jpg"}
+    row = await ev.run_uncropped_vision(NoVision(), case, ev.synthetic_image(1), "key")
+    assert row["result"] == "skipped"
+
+
+async def test_without_a_source_page_only_matches_are_counted():
+    class Vision:
+        async def _call_google_vision(self, key, b64):
+            return {"fullMatchingImages": [{}], "pagesWithMatchingImages": [{"url": "https://x/Keitele"}]}
+    case = {"id": "W", "image_url": "https://x/a.jpg", "filename": "IMG_1.jpg"}
+    row = await ev.run_uncropped_vision(Vision(), case, ev.synthetic_image(1), "key")
+    assert row["result"] == "no source page" and row["full_full_matches"] == 1
+
+
 def test_manifest_cases_are_complete():
     cases = json.loads((ROOT / "eval" / "manifest.json").read_text())["cases"]
     assert len({c["id"] for c in cases}) == len(cases)
     for c in cases:
-        assert ("content_id" in c) != ("image_url" in c), c["id"]
+        sources = [k for k in ("content_id", "image_url", "synthetic") if k in c]
+        assert len(sources) == 1, c["id"]
+        assert c.get("filename"), c["id"]
         assert set(c["expected"]) >= {"title", "artist", "keywords"}, c["id"]
 
 
