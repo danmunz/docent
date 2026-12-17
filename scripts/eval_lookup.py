@@ -15,6 +15,8 @@ Variants:
   current           the pipeline as it is on this branch
   no-pages          the same, without reading the pages Vision finds (#107),
                     to compare against current
+  uncropped-lookup  the whole pipeline with Vision given the whole picture and
+                    everything else the crop, as #111 proposes. Needs an image_url.
   uncropped-vision  Vision only: the 16:9 crop Docent sends today vs. the whole
                     picture (#111). Needs cases with an image_url; a case
                    without a source_match reports only match counts.
@@ -199,8 +201,10 @@ def _cost(server, usage_before: dict, usage_after: dict) -> float:
     return total
 
 
-async def run_current(server, case: dict, image: bytes, read_pages: bool = True) -> dict:
-    """The whole pipeline on one case, as a fresh upload."""
+async def run_current(server, case: dict, image: bytes, read_pages: bool = True,
+                      vision_image: bytes | None = None) -> dict:
+    """The whole pipeline on one case, as a fresh upload. With vision_image,
+    Vision gets that picture instead of the upload (#111)."""
     cid = f"EVAL_{case['id']}"
     (server.ORIGINALS_DIR / f"{cid}.jpg").write_bytes(image)
     meta = server._load_artwork_meta()
@@ -211,6 +215,8 @@ async def run_current(server, case: dict, image: bytes, read_pages: bool = True)
     real_vision = server._call_google_vision
 
     async def spy(api_key, image_b64):
+        if vision_image is not None:
+            image_b64 = base64.b64encode(vision_image).decode()
         seen["web"] = await real_vision(api_key, image_b64)
         return seen["web"]
 
@@ -324,7 +330,7 @@ def summarize(variant: str, cases: list[dict], rows: list[dict]) -> str:
             )
             improved = sum(1 for r in rows if r.get("first_result") != "correct" and r["result"] == "correct")
             lines.append(f"Found by looking harder after the first lookup missed: {improved}.")
-    if variant in ("current", "no-pages"):
+    if variant in ("current", "no-pages", "uncropped-lookup"):
         found = [r for r in rows if r.get("source_returned") is not None]
         if found:
             lines.append(f"\nVision returned the source page for {sum(bool(r['source_returned']) for r in found)} of {len(found)} cases with a known source.")
@@ -338,7 +344,7 @@ def summarize(variant: str, cases: list[dict], rows: list[dict]) -> str:
     return "\n".join(lines) + "\n"
 
 
-VARIANTS = ("current", "no-pages", "look-harder", "uncropped-vision")
+VARIANTS = ("current", "no-pages", "look-harder", "uncropped-vision", "uncropped-lookup")
 
 
 async def run_case(server, variant: str, case: dict, cache: Path, real_data: Path, gv_key: str) -> dict:
@@ -354,6 +360,11 @@ async def run_case(server, variant: str, case: dict, cache: Path, real_data: Pat
         upload = (real_data / ".cache" / "originals" / f"{case['content_id']}.jpg").read_bytes()
     if variant in ("current", "no-pages"):
         return await run_current(server, case, upload, read_pages=variant == "current")
+    if variant == "uncropped-lookup":
+        if not case.get("image_url"):
+            return {"result": "skipped", "error": "needs an image_url"}
+        whole = _jpeg(Image.open(io.BytesIO(original)), (1280, 1280))
+        return await run_current(server, case, upload, vision_image=whole)
     if variant == "look-harder":
         return await run_look_harder(server, case, upload)
     return await run_uncropped_vision(server, case, original, gv_key)
@@ -407,7 +418,7 @@ async def main() -> int:
         return 1
     downloads = sum(1 for c in cases if c.get("image_url") and not list((EVAL_DIR / ".cache").glob(f"{c['id']}.*")))
     calls = {"current": "1 Vision + 1-2 model calls", "no-pages": "1 Vision + 1-2 model calls",
-             "uncropped-vision": "2 Vision calls",
+             "uncropped-vision": "2 Vision calls", "uncropped-lookup": "1 Vision + 1-2 model calls",
              "look-harder": "the current lookup, then 1 streamed Claude search (at most 5 web searches)"}
     print(f"{len(cases)} cases; per case: " + "; ".join(f"{v}: {calls.get(v, '?')}" for v in variants))
     print(f"{downloads} images to download into eval/.cache/.")
