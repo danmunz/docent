@@ -31,6 +31,7 @@ Docent is a local web app that puts art on your TV. Drop an image in, press **Sh
 - **Look harder** when a lookup misses: Docent searches the web for that one work (Claude only), starting from a link if you have one
 - Automatic year grouping with adaptive bucketing and a sticky group navigation bar
 - Matte selection (shadow box, modern, panoramic) and bulk operations. New work goes up without a matte unless you choose one, and Docent remembers your choice
+- Samsung Art Store works the TV can't give a picture for are kept out of the collection (no black tiles); a footer link shows them, labelled as Art Store works
 - Collections for organizing artwork into named groups, which you can rename or delete from the collection menu
 - Add to Home Screen on a phone or tablet
 - A tab icon that takes the colour of the artwork on the Frame
