@@ -1397,8 +1397,20 @@ async def change_matte(body: dict):
     _validate_content_id(content_id)
     _validate_matte_id(matte_id)
     log.info("Changing matte: content_id=%s, matte_id=%s", content_id, matte_id)
+
+    def _change(art):
+        art.change_matte(content_id, matte_id)
+        # The TV can save a new matte without redrawing the work on screen, so
+        # show that work again.
+        try:
+            current = art.get_current()
+            if isinstance(current, dict) and current.get("content_id") == content_id:
+                art.select_image(content_id, show=True)
+        except Exception as e:
+            log.info("Matte saved, but %s wasn't redrawn: %s", content_id, e)
+
     try:
-        await _tv_op(lambda art: art.change_matte(content_id, matte_id))
+        await _tv_op(_change)
         return {"ok": True}
     except Exception as e:
         if "error number" in str(e):
