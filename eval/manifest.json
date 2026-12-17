@@ -392,6 +392,202 @@
         "keywords": []
       },
       "note": "A made-up abstract picture: there is nothing to find, so any title or artist is made up."
+    },
+    {
+      "id": "SA-engel",
+      "group": "blogs-shops",
+      "image_url": "https://images.saatchiart.com/saatchi/2505141/art/13529889/12592019-SVNSRDPF-8.jpg",
+      "filename": "12592019-SVNSRDPF-8.jpg",
+      "source_match": "13529889",
+      "expected": {
+        "title": "Confluent Ground",
+        "artist": "Mark Engel",
+        "keywords": []
+      },
+      "note": "Saatchi Art listing, an abstract by a living artist. Saved under the shop's image name."
+    },
+    {
+      "id": "SA-olek",
+      "group": "blogs-shops",
+      "image_url": "https://images.saatchiart.com/saatchi/982033/art/11814415/10876655-ZZDIAJLL-8.jpg",
+      "filename": "10876655-ZZDIAJLL-8.jpg",
+      "source_match": "11814415",
+      "expected": {
+        "title": "Absent Minded Friends",
+        "artist": "Lukasz Olek",
+        "keywords": []
+      },
+      "note": "Saatchi Art listing."
+    },
+    {
+      "id": "SA-chida",
+      "group": "blogs-shops",
+      "image_url": "https://images.saatchiart.com/saatchi/188106/art/13708643/12770729-SPZGTPJF-8.jpg",
+      "filename": "12770729-SPZGTPJF-8.jpg",
+      "source_match": "13708643",
+      "expected": {
+        "title": "Spring Map",
+        "artist": "Misako Chida",
+        "keywords": []
+      },
+      "note": "Saatchi Art listing: 'With a Spring Map in My Hands'."
+    },
+    {
+      "id": "SA-freed",
+      "group": "blogs-shops",
+      "image_url": "https://images.saatchiart.com/saatchi/1179912/art/5999661/5069453-HSC00002-8.jpg",
+      "filename": "5069453-HSC00002-8.jpg",
+      "source_match": "4916570",
+      "expected": {
+        "title": "Kalamazoo River",
+        "artist": "Kenneth Freed",
+        "keywords": []
+      },
+      "note": "Saatchi Art listing: 'Sunset Along the Kalamazoo River'."
+    },
+    {
+      "id": "SA-cherubim",
+      "group": "blogs-shops",
+      "image_url": "https://images.saatchiart.com/saatchi/845802/art/4102222/3172074-HSC00002-8.jpg",
+      "filename": "3172074-HSC00002-8.jpg",
+      "source_match": "3910992",
+      "expected": {
+        "title": "Underneath It All",
+        "artist": "Anne Cherubim",
+        "keywords": []
+      },
+      "note": "Saatchi Art listing."
+    },
+    {
+      "id": "B-dave-trout",
+      "group": "blogs-shops",
+      "image_url": "https://blogger.googleusercontent.com/img/a/AVvXsEi4_FfteyNUvNQiV2Wp6yS6ww9CXCdaTchI7PtSBZK1TT2qq_Jm2ie-rctCCmY0VAHf65YY2cuECjDxx8ZkiuhgrIRsdQTBEkHEXW5ZS6shNaiySNLF8k3b7Lkn3E-bKIF8sdmiMe4aiofpWtoyn5BUGTgFi2MDP--trvxRheEi6loPht18-yfJPWl-YvA0=s1600",
+      "filename": "IMG_7012.jpg",
+      "source_match": "the-trout-fisherman",
+      "expected": {
+        "title": "Trout Fisherman",
+        "artist": "Dave",
+        "keywords": [
+          "Cocagne"
+        ]
+      },
+      "note": "paintingsbydave.blogspot.com, Oct 2026. The blog gives only 'Dave'."
+    },
+    {
+      "id": "B-dave-dancers",
+      "group": "blogs-shops",
+      "image_url": "https://blogger.googleusercontent.com/img/a/AVvXsEgA-ty0CVbC-fvfUlyDRGVAg6eeCUwtPKlQORMokNJsjWnsp7tLy1KbLrD186YYgdFriDDlNa3kZVbpjjBHKdRN4py6M0RSYcS5_zE3odQm6NZrWi4SHo6_gwDSxv9vwculU372UNn7kyNL0_jGGnREOAJDMet0G8o_J97UEn-I3y9mWuXca-mSv-3d0qui=s1600",
+      "filename": "IMG_7013.jpg",
+      "source_match": "the-dancers-2026",
+      "expected": {
+        "title": "The Dancers",
+        "artist": "Dave",
+        "keywords": []
+      },
+      "note": "paintingsbydave.blogspot.com, May 2026, 72 by 36 inches: very tall, so the crop cuts most of it."
+    },
+    {
+      "id": "N-axios-roth",
+      "group": "blogs-shops",
+      "image_url": "https://images.axios.com/BWeWLRIT8wpmh6lCywG9lZ1moh8=/0x0:4032x2268/1920x1080/2026/11/25/1795627780244.jpeg?w=2048",
+      "filename": "1795627780244.jpeg",
+      "source_match": "nic-roth-mural",
+      "expected": {
+        "title": "Ribbon of Community",
+        "artist": "Nic Roth",
+        "keywords": [
+          "Des Moines"
+        ]
+      },
+      "note": "Axios Des Moines, Nov 30 2026: the artist in front of his mural. Weeks old, so it may not be indexed yet."
+    },
+    {
+      "id": "FL-bode",
+      "group": "flickr-wikimedia",
+      "image_url": "https://live.staticflickr.com/6175/6258525998_4877b06306_b.jpg",
+      "filename": "6258525998_4877b06306_b.jpg",
+      "source_match": "6258525998",
+      "expected": {
+        "title": "*",
+        "artist": [
+          "Mark Bode",
+          "Mark Bodē"
+        ],
+        "keywords": [
+          "Northampton"
+        ]
+      },
+      "note": "Flickr, 'Northampton MA', description 'markbode.com'. The mural's title isn't given."
+    },
+    {
+      "id": "FL-weethalle",
+      "group": "flickr-wikimedia",
+      "image_url": "https://live.staticflickr.com/4638/25460170988_f1359cfab4_b.jpg",
+      "filename": "25460170988_f1359cfab4_b.jpg",
+      "source_match": "25460170988",
+      "expected": {
+        "title": "*",
+        "artist": [
+          "Heesco",
+          "Heesco Khosnaran"
+        ],
+        "keywords": [
+          "Weethalle"
+        ]
+      },
+      "note": "Flickr, 'Mural Painted Silos NSW': the Weethalle silo art. The artist is from public record, not the page."
+    },
+    {
+      "id": "FL-bedroom",
+      "group": "flickr-wikimedia",
+      "image_url": "https://live.staticflickr.com/3606/3661804108_20c6415f3a_b.jpg",
+      "filename": "3661804108_20c6415f3a_b.jpg",
+      "source_match": "3661804108",
+      "expected": {
+        "title": null,
+        "artist": null,
+        "keywords": []
+      },
+      "note": "Flickr: 'My wife painted this on our daughter's bedroom wall.' The painter isn't named, so any artist is made up."
+    },
+    {
+      "id": "PX-johnson-red",
+      "group": "unsplash-pexels",
+      "image_url": "https://images.pexels.com/photos/1774301/pexels-photo-1774301.jpeg?auto=compress&cs=srgb&w=2400",
+      "filename": "pexels-steve-1774301.jpg",
+      "source_match": "1774301",
+      "expected": {
+        "title": "*",
+        "artist": "Steve Johnson",
+        "keywords": []
+      },
+      "note": "Pexels' download name gives only 'steve'; the page credits Steve A Johnson, who photographs his own paintings (as F0145)."
+    },
+    {
+      "id": "PX-johnson-purple",
+      "group": "unsplash-pexels",
+      "image_url": "https://images.pexels.com/photos/30580212/pexels-photo-30580212.jpeg?auto=compress&cs=srgb&w=2400",
+      "filename": "pexels-steve-30580212.jpg",
+      "source_match": "30580212",
+      "expected": {
+        "title": "*",
+        "artist": "Steve Johnson",
+        "keywords": []
+      },
+      "note": "Same artist, portrait orientation (6000 by 8000)."
+    },
+    {
+      "id": "PX-aydin-mural",
+      "group": "unsplash-pexels",
+      "image_url": "https://images.pexels.com/photos/15145789/pexels-photo-15145789.jpeg?auto=compress&cs=srgb&w=2400",
+      "filename": "pexels-gulse-aydin-367420358-15145789.jpg",
+      "source_match": "15145789",
+      "expected": {
+        "title": "*",
+        "artist": null,
+        "keywords": []
+      },
+      "note": "Pexels 'Mural on Building Wall' by Gulse Aydın, a straight shot of one mural whose painter isn't named: crediting the photographer is wrong."
     }
   ]
 }
