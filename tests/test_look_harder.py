@@ -237,7 +237,7 @@ class TestSearch:
         assert job["state"] == "error"
         assert len(claude.calls) == 2  # nudged once
         assert "look_harder" not in server._load_artwork_meta()["artwork"][work]["ai_meta"]
-        assert "stop end_turn after 2 requests" in caplog.text and "ends 'I could not decide.'" in caplog.text
+        assert "stop end_turn after 2 requests" in caplog.text and "text 'I could not decide.'" in caplog.text
 
     @respx.mock
     async def test_a_turn_ending_without_an_answer_is_nudged_once_with_its_tools(self, client, work):

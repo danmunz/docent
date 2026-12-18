@@ -44,6 +44,18 @@ class TestParseAiResponse:
         result = server._parse_ai_response(text)
         assert result["title"] == "Still Life {with Flowers}"
 
+    def test_braces_in_the_prose_before_the_answer(self):
+        # A Look harder reply carries its notes from the search before the
+        # answer; a brace in them must not hide the answer.
+        text = ('I searched for {graffiti flowers} and found nothing.\n\n'
+                '```json\n{"title": "Untitled", "artist": "Unknown", "tags": ["a", "b"]}\n```')
+        assert server._parse_ai_response(text) == {"title": "Untitled", "artist": "Unknown", "tags": ["a", "b"]}
+
+    def test_the_last_object_is_the_answer(self):
+        text = ('A draft: {"title": "Pond"}\nOn a closer look the page shows another picture.\n'
+                '{"title": "Untitled", "artist": "Unknown"}')
+        assert server._parse_ai_response(text) == {"title": "Untitled", "artist": "Unknown"}
+
 
 # ---------------------------------------------------------------------------
 # _extract_identification

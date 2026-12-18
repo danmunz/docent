@@ -2168,13 +2168,22 @@ def _parse_ai_response(text: str) -> dict | None:
     try:
         return json.loads(text)
     except json.JSONDecodeError:
-        match = re.search(r"\{.*\}", text, re.DOTALL)
-        if match:
-            try:
-                return json.loads(match.group())
-            except json.JSONDecodeError:
-                pass
-    return None
+        pass
+    # The answer follows prose, which can hold braces of its own (a Look
+    # harder reply carries notes from its search): take the last whole object.
+    decoder = json.JSONDecoder()
+    found = None
+    i = text.find("{")
+    while i != -1:
+        try:
+            obj, end = decoder.raw_decode(text, i)
+        except json.JSONDecodeError:
+            i = text.find("{", i + 1)
+            continue
+        if isinstance(obj, dict):
+            found = obj
+        i = text.find("{", end)
+    return found
 
 
 async def _analyze_artwork(content_id: str) -> dict:
@@ -3797,8 +3806,8 @@ async def _call_claude_look_harder(api_key: str, model: str, image_b64: str, pro
     text = answer_text()
     parsed = _parse_ai_response(text)
     if not parsed:
-        log.warning("Look harder answer unreadable: stop %s after %d requests; blocks %s; ends %r",
-                    stop_reason, requests, [b.get("type") for b in last], text[-300:])
+        log.warning("Look harder answer unreadable: stop %s after %d requests; blocks %s; text %r",
+                    stop_reason, requests, [b.get("type") for b in last], text[:2000])
         raise HTTPException(502, "Could not parse AI response")
     return parsed
 
