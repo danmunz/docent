@@ -20,7 +20,7 @@ import uuid
 import zlib
 import ipaddress
 from html.parser import HTMLParser
-from urllib.parse import parse_qsl, urljoin, urlparse
+from urllib.parse import parse_qsl, unquote_plus, urljoin, urlparse
 from collections.abc import Callable
 from concurrent.futures import Future
 from contextlib import asynccontextmanager
@@ -3475,10 +3475,54 @@ _SAME_PICTURE_PROMPT = (
 )
 
 
-async def _page_pictures(url: str) -> list[str]:
-    """The lead pictures of a page (og:image, twitter:image), or the picture a
-    link points to, as base64 JPEGs. Fetched with the same safety rules as a
-    link the person gives."""
+class _PictureLabels(HTMLParser):
+    """Every picture on a page, with the words that label it: its alt text
+    and its file name."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.pictures: list[tuple[str, str]] = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag != "img":
+            return
+        a = {k.lower(): (v or "") for k, v in attrs}
+        src = a.get("data-src") or a.get("data-image") or a.get("src") or (a.get("srcset") or "").split(" ")[0]
+        if src and not src.startswith("data:"):
+            self.pictures.append((src, a.get("alt", "")))
+
+
+def _title_words(text: str) -> set[str]:
+    return {w for w in re.findall(r"[a-z0-9]+", unquote_plus(unquote_plus(text)).lower())
+            if len(w) > 2 and w not in {"the", "and", "for", "with"}}
+
+
+def _pictures_named(html: str, title: str) -> list[str]:
+    """Pictures on a page labelled with a title, by alt text or file name.
+    On a page showing many works (an artist's gallery) this is the one the
+    answer took its title from."""
+    want = _title_words(title)
+    if not want or title in ("Untitled", "Unknown"):
+        return []
+    parser = _PictureLabels()
+    try:
+        parser.feed(html)
+        parser.close()
+    except Exception:
+        pass
+    found: dict[str, str] = {}
+    for src, alt in parser.pictures:
+        name = urlparse(src).path.rsplit("/", 1)[-1]
+        if want <= _title_words(alt) or want <= _title_words(name):
+            found.setdefault(_image_key(src) or src, src)
+    return list(found.values())
+
+
+async def _page_pictures(url: str, title: str = "") -> list[str]:
+    """The pictures to compare on a page, as base64 JPEGs: the ones labelled
+    with the answer's title, or failing that its lead pictures (og:image,
+    twitter:image); or the picture a link points to. Fetched with the same
+    safety rules as a link the person gives."""
     fetched = await _fetch_link(url)
     if fetched["status"] != "fetched":
         return []
@@ -3486,7 +3530,9 @@ async def _page_pictures(url: str) -> list[str]:
         files = [fetched["data"]]
     else:
         meta = _parse_page(fetched["html"], set()).meta
-        links = [urljoin(fetched["url"], u.strip()) for u in (meta.get("og:image"), meta.get("twitter:image")) if u]
+        links = [urljoin(fetched["url"], u.strip()) for u in (
+            _pictures_named(fetched["html"], title)
+            or [meta.get("og:image"), meta.get("twitter:image")]) if u]
         files = []
         for link in list(dict.fromkeys(links))[:_CHECK_MAX_PICTURES]:
             got = await _fetch_link(link)
@@ -3535,18 +3581,19 @@ async def _shows_same_picture(api_key: str, model: str, image_b64: str, pictures
 
 
 async def _confirm_source(api_key: str, model: str, image_b64: str, source_url: str | None,
-                          trusted: set[str]) -> str:
+                          title: str, trusted: set[str]) -> str:
     """Why a found answer can't be kept, or "" when it can.
 
-    Pages Docent already knows show this picture (the first lookup's Google
-    Vision matches, the link the person gave, the photo site page) are taken
-    as they are; any other page's picture is compared with this one.
+    The link the person gave and the photo site page are this picture's own
+    page, so they're taken as they are. Any other page's picture is compared
+    with this one, Google Vision's matches included: a Vision match can be an
+    artist's gallery, where the title next to another work reads the same.
     """
     if not source_url:
         return "no page"
     if source_url in trusted:
         return ""
-    pictures = await _page_pictures(source_url)
+    pictures = await _page_pictures(source_url, title)
     if not pictures:
         return "no picture on the page"
     if not await _shows_same_picture(api_key, model, image_b64, pictures):
@@ -3810,15 +3857,15 @@ async def _look_harder(content_id: str, link: str, job: dict) -> None:
     artist = parsed.get("artist", "") or "Unknown"
     found = title not in ("Untitled", "Unknown") or artist != "Unknown"
     read = [{"url": u, "title": "", "status": "fetched", "via": "web"} for u in job["read_urls"]]
-    # Pages known to show this picture: the link or photo site page, and the
-    # first lookup's Vision matches (not an earlier search's pages).
-    trusted = ({given["url"]} if given else set()) | {
-        s["url"] for s in previous.get("sources") or [] if s.get("url") and s.get("via") != "web"}
-    shown = set(job["read_urls"]) | trusted
+    # This picture's own page (the link, or the photo site page) is taken as
+    # it is; it and the first lookup's pages may be cited without reading
+    # them again.
+    trusted = {given["url"]} if given else set()
+    shown = set(job["read_urls"]) | trusted | {s["url"] for s in previous.get("sources") or [] if s.get("url")}
     source_url = parsed.get("source_url") if parsed.get("source_url") in shown else None
     unconfirmed = None
     if found:
-        why = await _confirm_source(api_key, model, image_b64, source_url, trusted)
+        why = await _confirm_source(api_key, model, image_b64, source_url, title, trusted)
         if why:
             # A wrong credit is worse than none: keep the work as it was.
             unconfirmed = {"title": title, "artist": artist, "source_url": parsed.get("source_url"), "reason": why}

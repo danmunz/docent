@@ -33,6 +33,18 @@ def public_dns(monkeypatch):
     monkeypatch.setattr(server, "_resolve_host", resolve)
 
 
+@pytest.fixture(autouse=True)
+def confirmed(monkeypatch):
+    """Found answers pass the picture check; TestConfirm runs the real one."""
+    real = server._confirm_source
+
+    async def keep(*args, **kwargs):
+        return ""
+
+    monkeypatch.setattr(server, "_confirm_source", keep)
+    return real
+
+
 @pytest.fixture
 def work(tmp_data_dir, seed_ai_config):
     """A work on the Frame that the first lookup missed."""
@@ -96,8 +108,7 @@ def streamed(body: str) -> httpx.Response:
     return httpx.Response(200, headers={"content-type": "text/event-stream"}, text=body)
 
 
-# Cites a page the first lookup's Vision search found, so it's kept as it is;
-# TestConfirm covers answers from pages found on the web.
+# The picture check is stubbed out (see confirmed); TestConfirm runs it.
 FOUND = {"title": "Water Lilies", "artist": "Claude Monet", "year": "1906", "confidence": "high",
          "description": "Water lilies on a pond.", "source_url": "https://blog.example/post"}
 MISSED = {"title": "Untitled", "artist": "Unknown", "description": "Water lilies on a pond.", "confidence": "low"}
@@ -555,6 +566,10 @@ def claude_and_check(answer: dict, same: bool | None = True):
 
 
 class TestConfirm:
+    @pytest.fixture(autouse=True)
+    def real_check(self, confirmed, monkeypatch):
+        monkeypatch.setattr(server, "_confirm_source", confirmed)
+
     @respx.mock
     async def test_a_page_found_on_the_web_is_kept_when_its_picture_matches(self, client, work):
         museum_page()
@@ -609,16 +624,43 @@ class TestConfirm:
         assert lh["unconfirmed"]["reason"] == "no page"
 
     @respx.mock
-    async def test_an_earlier_searchs_page_is_checked_again(self, client, work):
-        meta = server._load_artwork_meta()
-        meta["artwork"][work]["ai_meta"]["sources"].append(
-            {"url": MUSEUM, "title": "", "status": "fetched", "via": "web"})
-        server._save_artwork_meta(meta)
-        museum_page()
-        claude = claude_and_check(ON_THE_WEB, same=False)
+    async def test_a_page_google_vision_matched_is_checked_too(self, client, work):
+        # The blog was one of the first lookup's Vision matches. It may be
+        # cited without reading it again, but a match can be a gallery of
+        # many works, so its picture is still checked.
+        respx.get("https://blog.example/post").mock(return_value=httpx.Response(
+            200, headers={"content-type": "text/html"},
+            text='<meta property="og:image" content="https://blog.example/lilies.jpg">'))
+        respx.get("https://blog.example/lilies.jpg").mock(return_value=httpx.Response(
+            200, headers={"content-type": "image/jpeg"}, content=jpeg()))
+        claude = claude_and_check(FOUND, same=False)
         await client.post(f"/api/ai/look-harder/{work}", json={})
         assert (await finished(client, work))["state"] == "not_found"
         assert len(claude.calls) == 2
+
+    @respx.mock
+    async def test_on_a_gallery_the_picture_named_by_the_title_is_compared(self, client, work):
+        respx.get(MUSEUM).mock(return_value=httpx.Response(200, headers={"content-type": "text/html"}, text="""
+            <meta property="og:image" content="/img/first.jpg">
+            <img data-src="/img/Bathers%2C+acrylic+on+canvas.jpg" alt="Bathers // acrylic on canvas">
+            <img src="/img/pond.jpg?w=500" alt="Water Lilies // oil on canvas, 1906">
+            <img src="/img/pond.jpg?w=1500" alt="Water Lilies // oil on canvas, 1906">"""))
+        named = respx.get(url__regex=r"https://museum\.example/img/pond\.jpg.*").mock(
+            return_value=httpx.Response(200, headers={"content-type": "image/jpeg"}, content=jpeg()))
+        first = respx.get("https://museum.example/img/first.jpg").mock(
+            return_value=httpx.Response(200, headers={"content-type": "image/jpeg"}, content=jpeg()))
+        claude_and_check(ON_THE_WEB)
+        await client.post(f"/api/ai/look-harder/{work}", json={})
+        assert (await finished(client, work))["state"] == "found"
+        assert named.call_count == 1 and first.call_count == 0
+
+    def test_pictures_are_matched_to_a_title_by_alt_text_or_file_name(self):
+        html = ('<img src="/a/The+Bathers%2C+2024.jpg" alt="">'
+                '<img src="/a/x.jpg" alt="Confluent Ground // acrylic">'
+                '<img src="/a/y.jpg" alt="Ground">')
+        assert server._pictures_named(html, "The Bathers") == ["/a/The+Bathers%2C+2024.jpg"]
+        assert server._pictures_named(html, "Confluent Ground") == ["/a/x.jpg"]
+        assert server._pictures_named(html, "Untitled") == []
 
     @respx.mock
     async def test_a_dropped_answer_leaves_no_description_naming_its_artist(self, client, work):
