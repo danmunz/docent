@@ -3553,6 +3553,9 @@ async def _confirm_source(api_key: str, model: str, image_b64: str, source_url: 
         return "a different picture"
     return ""
 
+_LOOK_NUDGE = ("Go on: finish your search if you need to, then give your answer as the JSON "
+               "object described above, and nothing else.")
+
 def _look_tools(model: str) -> list[dict]:
     if model.startswith(_LOOK_BASIC_TOOL_MODELS):
         return [
@@ -3676,7 +3679,6 @@ async def _call_claude_look_harder(api_key: str, model: str, image_b64: str, pro
     last: list[dict] = []
     stop_reason = None
     requests = 0
-    fetches = 0
 
     async def send() -> None:
         nonlocal current, last, stop_reason, requests
@@ -3692,39 +3694,52 @@ async def _call_claude_look_harder(api_key: str, model: str, image_b64: str, pro
     def answer_text() -> str:
         return "".join(b.get("text", "") for b in last if b.get("type") == "text")
 
+    def limit_tools() -> None:
+        # Each request gets its own max_uses, so the budget is kept across
+        # them (Codex on #117): what is left, and once either tool is used
+        # up, no more tools. Tools are switched off with tool_choice, not
+        # removed, so the paused blocks still match.
+        def used(name: str) -> int:
+            return sum(1 for m in body["messages"] if m["role"] == "assistant" for b in m["content"]
+                       if b.get("type") == "server_tool_use" and b.get("name") == name)
+        searched = max(totals["web_search_requests"], used("web_search"))
+        left = {"web_search": _LOOK_MAX_SEARCHES - searched, "web_fetch": _LOOK_MAX_FETCHES - used("web_fetch")}
+        if min(left.values()) <= 0:
+            body["tool_choice"] = {"type": "none"}
+        elif "tool_choice" not in body:
+            body["tools"] = [{**t, "max_uses": left[t["name"]]} for t in body["tools"]]
+
+
     try:
         async with httpx.AsyncClient(timeout=httpx.Timeout(180.0, connect=15.0)) as client:
-            for n in range(_LOOK_MAX_CONTINUATIONS + 1):
-                await send()
-                if stop_reason != "pause_turn":
-                    break
-                if n == _LOOK_MAX_CONTINUATIONS - 1:
+            nudged = False
+            while True:
+                # Resumes of a paused turn, plus one for a nudge.
+                cap = _LOOK_MAX_CONTINUATIONS + 1 + nudged
+                if requests == cap - 1 and "tool_choice" not in body:
                     # The last request it gets: no more tools, so it answers
                     # instead of pausing again with nothing to read.
                     body["tool_choice"] = {"type": "none"}
-                # Send the paused turn back as it was; the API resumes it.
-                body["messages"].append({"role": "assistant", "content": last})
-                # Each request gets its own max_uses, so the budget is kept
-                # across them (Codex on #117): what is left, and once either
-                # tool is used up, no more tools. Tools are switched off with
-                # tool_choice, not removed, so the paused blocks still match.
-                fetches += sum(1 for b in last if b.get("type") == "server_tool_use" and b.get("name") == "web_fetch")
-                searched = max(totals["web_search_requests"], sum(
-                    1 for m in body["messages"] if m["role"] == "assistant" for b in m["content"]
-                    if b.get("type") == "server_tool_use" and b.get("name") == "web_search"))
-                left = {"web_search": _LOOK_MAX_SEARCHES - searched, "web_fetch": _LOOK_MAX_FETCHES - fetches}
-                if min(left.values()) <= 0:
-                    body["tool_choice"] = {"type": "none"}
-                elif "tool_choice" not in body:
-                    body["tools"] = [{**t, "max_uses": left[t["name"]]} for t in body["tools"]]
-            if stop_reason == "end_turn" and not _parse_ai_response(answer_text()):
-                # It answered in prose: ask once for the JSON it was asked for.
-                body["messages"] += [
-                    {"role": "assistant", "content": last},
-                    {"role": "user", "content": "Give your answer as the JSON object described above, and nothing else."},
-                ]
-                body["tool_choice"] = {"type": "none"}
+                    log.info("Look harder: %d requests used; the last one answers without tools", requests)
                 await send()
+                if stop_reason == "pause_turn" and requests < cap:
+                    # Send the paused turn back as it was; the API resumes it.
+                    body["messages"].append({"role": "assistant", "content": last})
+                elif stop_reason == "end_turn" and not nudged and not _parse_ai_response(answer_text()):
+                    # It ended its turn without the JSON, sometimes only
+                    # saying what it means to do next ("Let me now search").
+                    # Tell it once to go on, tools and all; switching tools
+                    # off here got an empty reply.
+                    nudged = True
+                    log.info("Look harder: turn ended without an answer; nudging once. It ended %r",
+                             answer_text()[-300:])
+                    body["messages"] += [
+                        {"role": "assistant", "content": last},
+                        {"role": "user", "content": _LOOK_NUDGE},
+                    ]
+                else:
+                    break
+                limit_tools()
     finally:
         if current:  # stopped mid-stream: count what the stream had reported
             for k in totals:
@@ -3735,8 +3750,8 @@ async def _call_claude_look_harder(api_key: str, model: str, image_b64: str, pro
     text = answer_text()
     parsed = _parse_ai_response(text)
     if not parsed:
-        log.warning("Look harder answer unreadable: stop %s after %d requests; ends %r",
-                    stop_reason, requests, text[-300:])
+        log.warning("Look harder answer unreadable: stop %s after %d requests; blocks %s; ends %r",
+                    stop_reason, requests, [b.get("type") for b in last], text[-300:])
         raise HTTPException(502, "Could not parse AI response")
     return parsed
 

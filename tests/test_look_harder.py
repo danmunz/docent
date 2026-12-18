@@ -224,14 +224,14 @@ class TestSearch:
         await client.post(f"/api/ai/look-harder/{work}", json={})
         job = await finished(client, work)
         assert job["state"] == "error"
-        assert len(claude.calls) == 2  # asked once more for the JSON
+        assert len(claude.calls) == 2  # nudged once
         assert "look_harder" not in server._load_artwork_meta()["artwork"][work]["ai_meta"]
-        assert "stop end_turn after 2 requests; ends 'I could not decide.'" in caplog.text
+        assert "stop end_turn after 2 requests" in caplog.text and "ends 'I could not decide.'" in caplog.text
 
     @respx.mock
-    async def test_a_prose_answer_is_asked_once_for_its_json(self, client, work):
+    async def test_a_turn_ending_without_an_answer_is_nudged_once_with_its_tools(self, client, work):
         claude = respx.post(CLAUDE).mock(side_effect=[
-            streamed(claude_stream(None, text="It looks like Monet's Water Lilies, from the museum page.")),
+            streamed(claude_stream(None, text="Good, the rate limit cleared. Let me now search strategically.")),
             streamed(sse(
                 {"type": "message_start", "message": {"usage": {"input_tokens": 1500, "output_tokens": 1}}},
                 {"type": "content_block_start", "index": 0, "content_block": {"type": "text", "text": json.dumps(FOUND)}},
@@ -243,8 +243,9 @@ class TestSearch:
         assert (await finished(client, work))["state"] == "found"
         retry = json.loads(claude.calls[1].request.content)
         assert [m["role"] for m in retry["messages"]] == ["user", "assistant", "user"]
-        assert "JSON object" in retry["messages"][2]["content"]
-        assert retry["tool_choice"] == {"type": "none"}
+        assert retry["messages"][2]["content"] == server._LOOK_NUDGE
+        assert "tool_choice" not in retry  # it may go on searching, within what's left
+        assert {t["name"]: t["max_uses"] for t in retry["tools"]} == {"web_search": 3, "web_fetch": 5}  # 2 searches billed
         assert (await client.get("/api/ai/usage")).json()["input_tokens"] == 1200 + 1500
 
     @respx.mock
