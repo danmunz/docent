@@ -604,6 +604,23 @@ class TestConfirm:
                                      "source_url": MUSEUM, "reason": "a different picture"}
 
     @respx.mock
+    @pytest.mark.parametrize("status", [429, 529])
+    async def test_a_failed_check_is_an_error_not_a_different_picture(self, client, work, status):
+        # Codex on #123: a busy API isn't a mismatch, so the person can try again.
+        museum_page()
+
+        def respond(request):
+            if json.loads(request.content).get("stream"):
+                return streamed(claude_stream(ON_THE_WEB))
+            return httpx.Response(status, json={"type": "error", "error": {"type": "overloaded_error"}})
+        respx.post(CLAUDE).mock(side_effect=respond)
+        await client.post(f"/api/ai/look-harder/{work}", json={})
+        job = await finished(client, work)
+        assert job["state"] == "error"
+        assert "check" in job["message"]
+        assert "look_harder" not in server._load_artwork_meta()["artwork"][work]["ai_meta"]
+
+    @respx.mock
     async def test_a_page_without_a_lead_picture_is_dropped_unchecked(self, client, work):
         museum_page(lead=None)
         claude_and_check(ON_THE_WEB, same=None)

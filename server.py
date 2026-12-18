@@ -3579,8 +3579,10 @@ async def _shows_same_picture(api_key: str, model: str, image_b64: str, pictures
             json=body,
         )
     if resp.status_code != 200:
+        # A failed check isn't a different picture (Codex on #123): end with
+        # an error the person can retry, as a failed search does.
         log.warning("Claude picture check error: %s — %s", resp.status_code, resp.text[:300])
-        return False
+        raise HTTPException(502, "Docent couldn't check the picture on the page it found. Try again.")
     data = resp.json()
     usage = data.get("usage") or {}
     _record_api_usage(model, (usage.get("input_tokens") or 0) + (usage.get("cache_read_input_tokens") or 0)
