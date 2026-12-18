@@ -3,11 +3,13 @@ person gives. Claude's streamed response is mocked with respx as server-sent
 events; DNS is patched so links resolve to a public address."""
 
 import asyncio
+import io
 import json
 
 import httpx
 import pytest
 import respx
+from PIL import Image
 
 import server
 
@@ -94,8 +96,10 @@ def streamed(body: str) -> httpx.Response:
     return httpx.Response(200, headers={"content-type": "text/event-stream"}, text=body)
 
 
+# Cites a page the first lookup's Vision search found, so it's kept as it is;
+# TestConfirm covers answers from pages found on the web.
 FOUND = {"title": "Water Lilies", "artist": "Claude Monet", "year": "1906", "confidence": "high",
-         "description": "Water lilies on a pond.", "source_url": "https://museum.example/lilies"}
+         "description": "Water lilies on a pond.", "source_url": "https://blog.example/post"}
 MISSED = {"title": "Untitled", "artist": "Unknown", "description": "Water lilies on a pond.", "confidence": "low"}
 
 
@@ -127,7 +131,7 @@ class TestSearch:
 
         art = server._load_artwork_meta()["artwork"][work]
         ai = art["ai_meta"]
-        assert (ai["title"], ai["artist"], ai["source_url"]) == ("Water Lilies", "Claude Monet", "https://museum.example/lilies")
+        assert (ai["title"], ai["artist"], ai["source_url"]) == ("Water Lilies", "Claude Monet", "https://blog.example/post")
         assert ai["look_harder"]["found"] is True and ai["look_harder"]["with_link"] is False
         assert ai["sources"][0] == {"url": "https://museum.example/lilies", "title": "", "status": "fetched", "via": "web"}
         assert "source_url" not in art  # no link was given
@@ -482,6 +486,126 @@ class TestGivenPageEvidence:
         html = f'<title>Untitled page</title><script type="application/ld+json">{ld}</script>'
         assert "Name: Harbour at Dawn" in server._extract_page_evidence(html, [], given=True)
         assert "Harbour at Dawn" not in server._extract_page_evidence(html, [])  # Vision's pages: unchanged
+
+# --- checking a found page shows this picture -----------------------------------
+
+MUSEUM = "https://museum.example/lilies"
+ON_THE_WEB = {**FOUND, "source_url": MUSEUM}
+
+
+def jpeg() -> bytes:
+    buf = io.BytesIO()
+    Image.new("RGB", (40, 30), (40, 90, 60)).save(buf, "JPEG")
+    return buf.getvalue()
+
+
+def museum_page(lead: str | None = "/img/lilies.jpg") -> None:
+    head = f'<meta property="og:image" content="{lead}">' if lead else ""
+    respx.get(MUSEUM).mock(return_value=httpx.Response(
+        200, headers={"content-type": "text/html"}, text=f"<html><head>{head}</head><body></body></html>"))
+    respx.get("https://museum.example/img/lilies.jpg").mock(return_value=httpx.Response(
+        200, headers={"content-type": "image/jpeg"}, content=jpeg()))
+
+
+def claude_and_check(answer: dict, same: bool | None = True):
+    """Mocks the search (streamed) and the picture check (not streamed)."""
+    def respond(request):
+        if json.loads(request.content).get("stream"):
+            return streamed(claude_stream(answer))
+        if same is None:
+            raise AssertionError("the picture shouldn't be checked")
+        return httpx.Response(200, json={
+            "content": [{"type": "text", "text": json.dumps({"same": same})}],
+            "usage": {"input_tokens": 900, "output_tokens": 12}})
+    return respx.post(CLAUDE).mock(side_effect=respond)
+
+
+class TestConfirm:
+    @respx.mock
+    async def test_a_page_found_on_the_web_is_kept_when_its_picture_matches(self, client, work):
+        museum_page()
+        claude = claude_and_check(ON_THE_WEB)
+        await client.post(f"/api/ai/look-harder/{work}", json={})
+        job = await finished(client, work)
+        assert job["state"] == "found"
+        ai = server._load_artwork_meta()["artwork"][work]["ai_meta"]
+        assert (ai["artist"], ai["source_url"]) == ("Claude Monet", MUSEUM)
+        assert "unconfirmed" not in ai["look_harder"]
+
+        check = json.loads(claude.calls.last.request.content)
+        images = [b for b in check["messages"][0]["content"] if b["type"] == "image"]
+        assert len(images) == 2  # this picture, then the page's
+        assert "same work" in check["messages"][0]["content"][-1]["text"]
+        assert check["output_config"] == {"effort": "low"}
+        assert (await client.get("/api/ai/usage")).json()["calls"] == 2
+
+    @respx.mock
+    async def test_a_different_picture_is_dropped_and_the_work_kept(self, client, work):
+        museum_page()
+        claude_and_check(ON_THE_WEB, same=False)
+        await client.post(f"/api/ai/look-harder/{work}", json={})
+        job = await finished(client, work)
+        assert job["state"] == "not_found"
+        art = server._load_artwork_meta()["artwork"][work]
+        assert art["title"] == "IMG_2041.jpg"
+        assert (art["ai_meta"]["title"], art["ai_meta"]["artist"]) == ("Untitled", "Unknown")
+        lh = art["ai_meta"]["look_harder"]
+        assert lh["found"] is False
+        assert lh["unconfirmed"] == {"title": "Water Lilies", "artist": "Claude Monet",
+                                     "source_url": MUSEUM, "reason": "a different picture"}
+
+    @respx.mock
+    async def test_a_page_without_a_lead_picture_is_dropped_unchecked(self, client, work):
+        museum_page(lead=None)
+        claude_and_check(ON_THE_WEB, same=None)
+        await client.post(f"/api/ai/look-harder/{work}", json={})
+        job = await finished(client, work)
+        assert job["state"] == "not_found"
+        lh = server._load_artwork_meta()["artwork"][work]["ai_meta"]["look_harder"]
+        assert lh["unconfirmed"]["reason"] == "no picture on the page"
+
+    @respx.mock
+    @pytest.mark.parametrize("source_url", [None, "https://never-read.example/page"])
+    async def test_an_answer_without_a_page_it_read_is_dropped(self, client, work, source_url):
+        claude_and_check({**FOUND, "source_url": source_url}, same=None)
+        await client.post(f"/api/ai/look-harder/{work}", json={})
+        job = await finished(client, work)
+        assert job["state"] == "not_found"
+        lh = server._load_artwork_meta()["artwork"][work]["ai_meta"]["look_harder"]
+        assert lh["unconfirmed"]["reason"] == "no page"
+
+    @respx.mock
+    async def test_an_earlier_searchs_page_is_checked_again(self, client, work):
+        meta = server._load_artwork_meta()
+        meta["artwork"][work]["ai_meta"]["sources"].append(
+            {"url": MUSEUM, "title": "", "status": "fetched", "via": "web"})
+        server._save_artwork_meta(meta)
+        museum_page()
+        claude = claude_and_check(ON_THE_WEB, same=False)
+        await client.post(f"/api/ai/look-harder/{work}", json={})
+        assert (await finished(client, work))["state"] == "not_found"
+        assert len(claude.calls) == 2
+
+    @respx.mock
+    async def test_a_dropped_answer_leaves_no_description_naming_its_artist(self, client, work):
+        meta = server._load_artwork_meta()
+        meta["artwork"][work].pop("ai_meta")
+        server._save_artwork_meta(meta)
+        museum_page()
+        claude_and_check({**ON_THE_WEB, "description": "Water lilies by Claude Monet."}, same=False)
+        await client.post(f"/api/ai/look-harder/{work}", json={})
+        await finished(client, work)
+        ai = server._load_artwork_meta()["artwork"][work]["ai_meta"]
+        assert ai["artist"] == "Unknown" and ai["description"] == ""
+
+    @respx.mock
+    async def test_the_prompt_asks_for_a_page_showing_this_picture(self, client, work):
+        claude = claude_and_check(FOUND, same=None)
+        await client.post(f"/api/ai/look-harder/{work}", json={})
+        await finished(client, work)
+        prompt = sent_prompt(claude, 0)
+        assert "shows this same picture" in prompt and "A similar picture doesn't count" in prompt
+
 
 # --- providers and setup ----------------------------------------------------------
 
