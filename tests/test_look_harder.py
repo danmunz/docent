@@ -219,12 +219,45 @@ class TestSearch:
         assert [t["name"] for t in third["tools"]] == ["web_search", "web_fetch"]
 
     @respx.mock
-    async def test_unparseable_answer_is_an_error_not_a_miss(self, client, work):
-        respx.post(CLAUDE).mock(return_value=streamed(claude_stream(None, text="I could not decide.")))
+    async def test_unparseable_answer_is_an_error_not_a_miss(self, client, work, caplog):
+        claude = respx.post(CLAUDE).mock(return_value=streamed(claude_stream(None, text="I could not decide.")))
         await client.post(f"/api/ai/look-harder/{work}", json={})
         job = await finished(client, work)
         assert job["state"] == "error"
+        assert len(claude.calls) == 2  # asked once more for the JSON
         assert "look_harder" not in server._load_artwork_meta()["artwork"][work]["ai_meta"]
+        assert "stop end_turn after 2 requests; ends 'I could not decide.'" in caplog.text
+
+    @respx.mock
+    async def test_a_prose_answer_is_asked_once_for_its_json(self, client, work):
+        claude = respx.post(CLAUDE).mock(side_effect=[
+            streamed(claude_stream(None, text="It looks like Monet's Water Lilies, from the museum page.")),
+            streamed(sse(
+                {"type": "message_start", "message": {"usage": {"input_tokens": 1500, "output_tokens": 1}}},
+                {"type": "content_block_start", "index": 0, "content_block": {"type": "text", "text": json.dumps(FOUND)}},
+                {"type": "content_block_stop", "index": 0},
+                {"type": "message_delta", "delta": {"stop_reason": "end_turn"}, "usage": {"output_tokens": 80}},
+            )),
+        ])
+        await client.post(f"/api/ai/look-harder/{work}", json={})
+        assert (await finished(client, work))["state"] == "found"
+        retry = json.loads(claude.calls[1].request.content)
+        assert [m["role"] for m in retry["messages"]] == ["user", "assistant", "user"]
+        assert "JSON object" in retry["messages"][2]["content"]
+        assert retry["tool_choice"] == {"type": "none"}
+        assert (await client.get("/api/ai/usage")).json()["input_tokens"] == 1200 + 1500
+
+    @respx.mock
+    async def test_a_search_that_keeps_pausing_must_answer_on_its_last_request(self, client, work):
+        paused = streamed(claude_stream(None, stop_reason="pause_turn", searches=0))
+        claude = respx.post(CLAUDE).mock(side_effect=[paused] * server._LOOK_MAX_CONTINUATIONS
+                                         + [streamed(claude_stream(FOUND, searches=0))])
+        await client.post(f"/api/ai/look-harder/{work}", json={})
+        assert (await finished(client, work))["state"] == "found"
+        bodies = [json.loads(c.request.content) for c in claude.calls]
+        assert len(bodies) == server._LOOK_MAX_CONTINUATIONS + 1
+        assert all("tool_choice" not in b for b in bodies[:-1])
+        assert bodies[-1]["tool_choice"] == {"type": "none"}
 
     @respx.mock
     async def test_older_haiku_uses_the_basic_web_tools(self, client, work, seed_ai_config):

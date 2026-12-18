@@ -3674,19 +3674,34 @@ async def _call_claude_look_harder(api_key: str, model: str, image_b64: str, pro
     totals = {"input_tokens": 0, "output_tokens": 0, "web_search_requests": 0}
     current: dict | None = None
     last: list[dict] = []
+    stop_reason = None
+    requests = 0
     fetches = 0
+
+    async def send() -> None:
+        nonlocal current, last, stop_reason, requests
+        current = {"input_tokens": 0, "output_tokens": 0, "web_search_requests": 0}
+        result = await _stream_claude(client, api_key, body, job, current)
+        for k in totals:
+            totals[k] += current[k]
+        current = None
+        requests += 1
+        job["searches"] = totals["web_search_requests"]
+        last, stop_reason = result["blocks"], result["stop_reason"]
+
+    def answer_text() -> str:
+        return "".join(b.get("text", "") for b in last if b.get("type") == "text")
+
     try:
         async with httpx.AsyncClient(timeout=httpx.Timeout(180.0, connect=15.0)) as client:
-            for _ in range(_LOOK_MAX_CONTINUATIONS + 1):
-                current = {"input_tokens": 0, "output_tokens": 0, "web_search_requests": 0}
-                result = await _stream_claude(client, api_key, body, job, current)
-                for k in totals:
-                    totals[k] += current[k]
-                current = None
-                job["searches"] = totals["web_search_requests"]
-                last = result["blocks"]
-                if result["stop_reason"] != "pause_turn":
+            for n in range(_LOOK_MAX_CONTINUATIONS + 1):
+                await send()
+                if stop_reason != "pause_turn":
                     break
+                if n == _LOOK_MAX_CONTINUATIONS - 1:
+                    # The last request it gets: no more tools, so it answers
+                    # instead of pausing again with nothing to read.
+                    body["tool_choice"] = {"type": "none"}
                 # Send the paused turn back as it was; the API resumes it.
                 body["messages"].append({"role": "assistant", "content": last})
                 # Each request gets its own max_uses, so the budget is kept
@@ -3700,8 +3715,16 @@ async def _call_claude_look_harder(api_key: str, model: str, image_b64: str, pro
                 left = {"web_search": _LOOK_MAX_SEARCHES - searched, "web_fetch": _LOOK_MAX_FETCHES - fetches}
                 if min(left.values()) <= 0:
                     body["tool_choice"] = {"type": "none"}
-                else:
+                elif "tool_choice" not in body:
                     body["tools"] = [{**t, "max_uses": left[t["name"]]} for t in body["tools"]]
+            if stop_reason == "end_turn" and not _parse_ai_response(answer_text()):
+                # It answered in prose: ask once for the JSON it was asked for.
+                body["messages"] += [
+                    {"role": "assistant", "content": last},
+                    {"role": "user", "content": "Give your answer as the JSON object described above, and nothing else."},
+                ]
+                body["tool_choice"] = {"type": "none"}
+                await send()
     finally:
         if current:  # stopped mid-stream: count what the stream had reported
             for k in totals:
@@ -3709,9 +3732,11 @@ async def _call_claude_look_harder(api_key: str, model: str, image_b64: str, pro
         if totals["input_tokens"] or totals["output_tokens"]:
             _record_api_usage(model, totals["input_tokens"], totals["output_tokens"],
                               web_searches=totals["web_search_requests"])
-    text = "".join(b.get("text", "") for b in last if b.get("type") == "text")
+    text = answer_text()
     parsed = _parse_ai_response(text)
     if not parsed:
+        log.warning("Look harder answer unreadable: stop %s after %d requests; ends %r",
+                    stop_reason, requests, text[-300:])
         raise HTTPException(502, "Could not parse AI response")
     return parsed
 
