@@ -31,6 +31,7 @@ Docent is a local web app that puts art on your TV. Drop an image in, press **Sh
 - **Look harder** when a lookup misses: Docent searches the web for that one work (Claude only), starting from a link if you have one
 - Automatic year grouping with adaptive bucketing and a sticky group navigation bar
 - Matte selection (shadow box, modern, panoramic) and bulk operations. New work goes up without a matte unless you choose one, and Docent remembers your choice
+- [Folder library](#folder-library): keep more art than the Frame holds on disk and swap it on and off
 - Collections for organizing artwork into named groups, which you can rename or delete from the collection menu
 - Add to Home Screen on a phone or tablet
 - A tab icon that takes the colour of the artwork on the Frame
@@ -43,6 +44,16 @@ Docent is a local web app that puts art on your TV. Drop an image in, press **Sh
 - Health check endpoint (`/health`) for Docker and monitoring — returns data file integrity, directory writability, and uptime
 - Silkscreen design: a paper ground, ink keylines, and pigment colour fields drawn from the artwork itself, with Archivo headlines and Newsreader wall labels
 - One-click `Docent.command` launcher with guided setup for non-technical users
+
+## Folder library
+
+Keep more art than the Frame holds in a folder on disk (a network share works), one sub-folder per set. Choose the folder from **Library** or the collection menu.
+
+- **Put on Frame** makes the Frame hold that folder (or your selection) and starts the TV's slideshow. You see the changes first. Pictures that are not in your folder stay unless you tick the box to remove them.
+- **Load**, **Unload** and **Show** copy pictures to the Frame, take them off, or display one.
+- **Add**, **Crop**, **Rename**, **Move**, **Copy** and **Delete** work on the files in your folder. With backups on, the original is saved in `.backups/` before a crop or delete, and can be restored.
+
+The list of folders works in any browser. A system folder dialog is also offered when the browser is on the computer running Docent (macOS, Windows, or Linux with `zenity` or `kdialog`). Docent has no sign-in: anyone who can open it can change the files in your library folder, and can point it at another folder under your home folder or a mounted drive.
 
 ## Quick Start
 
@@ -182,7 +193,7 @@ API keys for Claude, OpenAI, and Google Vision are managed through the Settings 
 
 ## Security
 
-Docent has no password. Anyone who can open its page can show, change and remove the art on your Frame, and run AI lookups that bill your API keys. Docent never shows the keys themselves in full. On a home network you trust, that's fine, and it's how your phone reaches Docent. Past that:
+Docent has no password. Anyone who can open its page can show, change and remove the art on your Frame, change and delete the files in your library folder, and run AI lookups that bill your API keys. Docent never shows the keys themselves in full. On a home network you trust, that's fine, and it's how your phone reaches Docent. Past that:
 
 - **Don't expose port 8000 to the internet.** Don't forward it on your router, and don't put it behind a public reverse proxy or tunnel unless you add your own sign-in in front of it.
 - **To use Docent away from home,** connect to your home network over a VPN such as [Tailscale](https://tailscale.com) or WireGuard instead of opening a port.
@@ -216,6 +227,9 @@ docent/
   Docent.command     # Double-click launcher with first-run setup wizard
   server.py          # FastAPI backend — TV control, AI pipeline, Drive sync
   index.html         # Single-page frontend (vanilla HTML/CSS/JS)
+  library*.py        # Folder library: listing, file operations, API routes
+  folder_dialog.py   # System folder dialog for macOS, Windows and Linux
+  tv_discovery.py    # Finds the TV again when its address changes
   assets/            # Logo, fonts, and sample artwork
   tests/             # 200+ tests, run via pre-commit hook
   CHANGELOG.md       # What changed in each release
@@ -223,7 +237,7 @@ docent/
   .env.example       # Environment variable template
 ```
 
-Data files are auto-created on first run and git-ignored: `.tv-token`, `ai_config.json`, `api_usage.json`, `drive_sync.json`, `artwork_meta.json`, `collections.json`, `atmosphere_history.json`. Docent keeps a `.bak` copy of each JSON file from before its last save.
+Data files are auto-created on first run and git-ignored: `.tv-token`, `ai_config.json`, `api_usage.json`, `drive_sync.json`, `artwork_meta.json`, `collections.json`, `atmosphere_history.json`, `library_state.json`, `tv_state.json`. Docent keeps a `.bak` copy of each JSON file from before its last save.
 
 ## Docker
 
@@ -298,13 +312,3 @@ Inspired by **[ha-samsungtv-smart](https://github.com/TheFab21/ha-samsungtv-smar
 ## License
 
 [MIT](LICENSE)
-
-## Folder library
-
-Keep more art than the Frame holds in a folder on disk (a network share works), one sub-folder per set. Choose the folder from **Library** or the collection menu.
-
-- **Put on Frame** makes the Frame hold that folder (or your selection) and starts the TV's slideshow. You see the changes first. Pictures that are not in your folder stay unless you tick the box to remove them.
-- **Load**, **Unload** and **Show** copy pictures to the Frame, take them off, or display one.
-- **Add**, **Crop**, **Rename**, **Move**, **Copy** and **Delete** work on the files in your folder. With backups on, the original is saved in `.backups/` before a crop or delete, and can be restored.
-
-The list of folders works in any browser. A system folder dialog is also offered when the browser is on the computer running Docent (macOS, Windows, or Linux with `zenity` or `kdialog`). Docent has no sign-in: anyone who can open it can change the files in your library folder, and can point it at another folder under your home folder or a mounted drive.
