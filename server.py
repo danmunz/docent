@@ -1518,6 +1518,15 @@ async def set_filter(body: dict):
 
 # --- Slideshow ---
 
+@app.get("/api/slideshow")
+async def get_slideshow():
+    try:
+        return await _tv_op(lambda art: library_routes.slideshow_summary(art.get_slideshow_status()))
+    except Exception as e:
+        log.warning("Could not read the slideshow: %s", e)
+        raise HTTPException(502, "Cannot read the slideshow from the TV")
+
+
 @app.post("/api/slideshow")
 async def set_slideshow(body: dict):
     duration = body.get("duration", 0)

@@ -1,4 +1,4 @@
-"""Putting a library folder on the Frame, end to end against a fake TV."""
+"""Swapping a library folder onto the Frame, end to end against a fake TV."""
 from __future__ import annotations
 
 import io
@@ -111,7 +111,8 @@ def lib(tmp_path, monkeypatch):
 
 
 async def _show(client, **body):
-    resp = await client.post("/api/library/show", json={"collection": "Winter", **body})
+    body = {"collection": "Winter", "interval": 15, "shuffle": True, "matte": "none", **body}
+    resp = await client.post("/api/library/show", json=body)
     if resp.status_code == 200:
         await library_routes.task
     return resp
@@ -121,90 +122,296 @@ async def _job(client):
     return (await client.get("/api/library/status")).json()
 
 
-def _uploads(frame):
-    return [c for c in frame.calls if c[0] == "upload"]
-
-
 async def test_lists_folders_as_collections(client, lib):
     data = (await client.get("/api/library")).json()
 
     assert data["configured"] and data["available"]
-    assert data["collections"] == [{"name": "Halloween", "count": 2}, {"name": "Winter", "count": 3}]
+    assert [(c["name"], c["count"]) for c in data["collections"]] == [("Halloween", 2), ("Winter", 3)]
 
 
 async def test_unreachable_library_is_reported(client, lib, monkeypatch):
     monkeypatch.setattr(server, "LIBRARY_DIR", lib / "not-mounted")
 
     assert (await client.get("/api/library")).json()["available"] is False
-    assert (await client.post("/api/library/plan", json={"collection": "Winter"})).status_code == 503
+    resp = await client.post("/api/library/plan", json={"collection": "Winter"})
+    assert resp.status_code == 503
 
 
-async def test_put_on_frame_starts_slideshow_and_keeps_strangers(client, lib, frame):
+async def test_plan_separates_backed_up_and_unknown_images(client, lib, frame):
+    backed = frame.add((lib / "Halloween" / "pic1.jpg").read_bytes())
     stranger = frame.add(_jpeg(9))
 
-    await _show(client, interval=60)
+    plan = (await client.post("/api/library/plan", json={"collection": "Winter"})).json()
+
+    assert plan["upload"] == ["pic3.jpg", "pic4.jpg", "pic5.jpg"]
+    assert plan["delete"] == [{"content_id": backed, "file": "Halloween/pic1.jpg"}]
+    assert plan["unknown"] == [stranger]
+    assert frame.calls == []  # planning changes nothing
+
+
+async def test_show_uploads_then_deletes_then_starts_slideshow(client, lib, frame):
+    old = frame.add((lib / "Halloween" / "pic1.jpg").read_bytes())
+    stranger = frame.add(_jpeg(9))
+
+    await _show(client, matte="shadowbox_polar")
 
     assert (await _job(client))["state"] == "done"
-    assert len(_uploads(frame)) == 3
-    assert stranger in frame.images
-    assert frame.slideshow == {"value": "60"}
+    assert [c[0] for c in frame.calls] == ["upload"] * 3 + ["select", "delete", "slideshow"]
+    assert frame.calls[0][2] == "shadowbox_polar"
+    assert old not in frame.images
+    assert stranger in frame.images  # never deleted without permission
+    assert frame.calls[-1] == ("slideshow", 15, True, "MY-C0002")
 
 
-async def test_swap_takes_the_other_folder_off(client, lib, frame):
-    await _show(client, collection="Halloween")
-    halloween = set(frame.images)
-
-    await _show(client, collection="Winter")
-
-    assert len(frame.images) == 3
-    assert not halloween & set(frame.images)
-
-
-async def test_running_again_sends_nothing(client, lib, frame):
-    await _show(client)
-    await _show(client)
-
-    assert len(_uploads(frame)) == 3
-
-
-async def test_strangers_are_removed_only_when_named(client, lib, frame):
+async def test_show_deletes_unknown_images_only_when_listed(client, lib, frame):
     stranger = frame.add(_jpeg(9))
-    plan = (await client.post("/api/library/plan", json={"collection": "Winter"})).json()
-    assert plan["unknown"] == [stranger]
 
-    await _show(client, delete_unknown=plan["unknown"])
+    await _show(client, delete_unknown=[stranger])
 
     assert stranger not in frame.images
 
 
-async def test_failed_upload_removes_nothing(client, lib, frame):
-    await _show(client, collection="Halloween")
-    before = set(frame.images)
-    frame.fail_upload_after = frame.uploads + 1
-
-    await _show(client, collection="Winter")
-
-    assert (await _job(client))["state"] == "error"
-    assert before <= set(frame.images)
-
-
-async def test_library_files_are_not_changed(client, lib, frame):
-    before = {p: p.read_bytes() for p in lib.rglob("*.jpg")}
+async def test_failed_upload_deletes_nothing_and_rerun_resumes(client, lib, frame):
+    old = frame.add((lib / "Halloween" / "pic1.jpg").read_bytes())
+    frame.fail_upload_after = 2
 
     await _show(client)
 
-    assert {p: p.read_bytes() for p in lib.rglob("*.jpg")} == before
+    assert (await _job(client))["state"] == "error"
+    assert old in frame.images
+    assert not any(c[0] in ("delete", "slideshow") for c in frame.calls)
+
+    frame.fail_upload_after = None
+    await _show(client)
+
+    assert (await _job(client))["state"] == "done"
+    assert frame.uploads == 3  # the two that made it were not sent again
+    assert len(frame.images) == 3
 
 
-@pytest.mark.parametrize("body", [{"interval": 7}, {"collection": "../etc"}, {"delete_unknown": ["../x"]}])
-async def test_bad_requests_are_refused(client, lib, frame, body):
+async def test_switching_back_and_forth_leaves_only_that_collection(client, lib, frame):
+    await _show(client, collection="Halloween")
+    await _show(client, collection="Winter")
+    await _show(client, collection="Halloween")
+
+    assert sorted(frame.images.values()) == sorted(p.read_bytes() for p in (lib / "Halloween").iterdir())
+
+
+async def test_reused_content_id_is_not_trusted(client, lib, frame):
+    """If the TV reuses an ID for a different picture, it is not 'backed up'."""
+    await _show(client, collection="Halloween")
+    cid = next(iter(frame.images))
+    frame.images[cid] = _jpeg(9)
+    frame.dates[cid] = "someone-else"
+
+    plan = (await client.post("/api/library/plan", json={"collection": "Winter"})).json()
+
+    assert cid in plan["unknown"]
+
+
+async def test_show_updates_matching_docent_collection(client, lib, frame):
+    server.COLLECTIONS_FILE.write_text(json.dumps({"collections": [
+        {"id": "w", "name": "Winter", "content_ids": ["STALE"], "created": "x"}]}))
+
+    await _show(client)
+
+    saved = json.loads(server.COLLECTIONS_FILE.read_text())["collections"]
+    assert sorted(saved[0]["content_ids"]) == sorted(frame.images)
+
+
+async def test_unreadable_file_changes_nothing(client, lib, frame):
+    old = frame.add((lib / "Halloween" / "pic1.jpg").read_bytes())
+    (lib / "Winter" / "broken.jpg").write_bytes(b"not an image")
+
+    await _show(client)
+
+    job = await _job(client)
+    assert job["state"] == "error" and "broken.jpg" in job["message"]
+    assert frame.calls == [] and old in frame.images
+
+
+@pytest.mark.parametrize("body", [{"interval": 7}, {"collection": "Nope"}, {"collection": "../x"}])
+async def test_show_rejects_bad_requests(client, lib, frame, body):
     resp = await _show(client, **body)
 
     assert resp.status_code in (400, 404)
     assert frame.calls == []
 
 
-async def test_folder_outside_the_allowed_places_is_refused(client, lib):
-    resp = await client.put("/api/library/settings", json={"root": "/etc"})
+# --- Local Library view ---
 
-    assert resp.status_code == 403
+async def _act(client, action, **body):
+    resp = await client.post(f"/api/library/{action}", json=body)
+    if resp.status_code == 200:
+        await library_routes.task
+    return resp
+
+
+async def test_load_adds_images_and_removes_nothing(client, lib, frame):
+    stranger = frame.add(_jpeg(9))
+
+    await _act(client, "load", paths=["Winter/pic3.jpg"])
+
+    assert (await _job(client))["state"] == "done"
+    assert stranger in frame.images and len(frame.images) == 2
+    assert [c[0] for c in frame.calls] == ["upload"]
+
+
+async def test_load_skips_images_already_on_the_tv(client, lib, frame):
+    await _act(client, "load", collection="Halloween")
+    await _act(client, "load", collection="Halloween")
+
+    assert frame.uploads == 2
+
+
+async def test_unload_removes_only_the_chosen_images(client, lib, frame):
+    stranger = frame.add(_jpeg(9))
+    await _act(client, "load", collection="Halloween")
+    await _act(client, "load", collection="Winter")
+
+    await _act(client, "unload", collection="Halloween")
+
+    assert (await _job(client))["state"] == "done"
+    assert stranger in frame.images and len(frame.images) == 4
+    assert all(p.exists() for p in (lib / "Halloween").iterdir())
+
+
+async def test_show_accepts_a_selection(client, lib, frame):
+    await _act(client, "load", collection="Winter")
+
+    await _act(client, "show", paths=["Winter/pic3.jpg"], interval=3, shuffle=False)
+
+    assert len(frame.images) == 1
+
+
+async def test_lists_images_and_says_which_are_on_the_tv(client, lib, frame):
+    (lib / "loose.jpg").write_bytes(_jpeg(8))
+    cid = frame.add((lib / "Winter" / "pic3.jpg").read_bytes())
+
+    images = (await client.get("/api/library/images")).json()["images"]
+    main = (await client.get("/api/library/images", params={"collection": ""})).json()["images"]
+    on_tv = (await client.get("/api/library/tv")).json()["on_tv"]
+
+    assert len(images) == 6
+    assert [i["path"] for i in main] == ["loose.jpg"]
+    assert on_tv == {"Winter/pic3.jpg": cid}
+
+
+async def test_thumbnail_is_made_from_the_local_file(client, lib):
+    resp = await client.get("/api/library/thumb", params={"path": "Winter/pic3.jpg"})
+
+    assert resp.status_code == 200
+    assert Image.open(io.BytesIO(resp.content)).width <= 480
+
+
+async def test_paths_outside_the_library_are_rejected(client, lib, frame):
+    thumb = await client.get("/api/library/thumb", params={"path": "../x.jpg"})
+    load = await _act(client, "load", paths=["../x.jpg"])
+
+    assert thumb.status_code == 404 and load.status_code == 404
+    assert frame.calls == []
+
+
+async def test_saved_folder_replaces_the_default(client, lib, tmp_path, monkeypatch):
+    monkeypatch.setattr(library_routes, "BROWSE_ROOTS", [tmp_path])
+    other = tmp_path / "other"
+    (other / "Spring").mkdir(parents=True)
+
+    resp = await client.put("/api/library/settings", json={"root": str(other)})
+
+    assert resp.json()["root"] == str(other)
+    assert [c["name"] for c in (await client.get("/api/library")).json()["collections"]] == ["Spring"]
+
+
+async def test_folder_browser_stays_inside_allowed_places(client, lib, tmp_path, monkeypatch):
+    monkeypatch.setattr(library_routes, "BROWSE_ROOTS", [tmp_path])
+
+    inside = await client.get("/api/library/browse", params={"path": str(tmp_path)})
+    outside = await client.get("/api/library/browse", params={"path": "/etc"})
+    save = await client.put("/api/library/settings", json={"root": "/etc"})
+
+    assert "library" in inside.json()["folders"]
+    assert outside.status_code == 403 and save.status_code == 403
+
+
+# --- Native folder chooser ---
+
+@pytest.fixture
+def chooser(monkeypatch):
+    """Stand in for the operating system's folder dialog."""
+    calls = {"start": None, "result": None, "error": None}
+
+    async def _pick(start):
+        calls["start"] = start
+        if calls["error"]:
+            raise folder_dialog.DialogError(calls["error"])
+        return calls["result"]
+
+    monkeypatch.setattr(folder_dialog, "available", lambda: True)
+    monkeypatch.setattr(folder_dialog, "pick", _pick)
+    return calls
+
+
+async def test_chooser_saves_the_picked_folder(client, lib, chooser, tmp_path):
+    picked = tmp_path / "picked"
+    (picked / "Spring").mkdir(parents=True)
+    chooser["result"] = f"{picked}/"
+
+    data = (await client.post("/api/library/pick", json={})).json()
+
+    assert data["root"] == str(picked) and data["cancelled"] is False
+    assert chooser["start"] == str(lib)  # opens at the current folder
+    assert (await client.get("/api/library")).json()["root"] == str(picked)
+
+
+async def test_cancelling_the_chooser_changes_nothing(client, lib, chooser):
+    data = (await client.post("/api/library/pick", json={})).json()
+
+    assert data["cancelled"] is True and data["root"] == str(lib)
+
+
+async def test_chooser_failure_is_reported(client, lib, chooser):
+    chooser["error"] = "no window server"
+
+    assert (await client.post("/api/library/pick", json={})).status_code == 500
+
+
+async def test_chooser_is_only_offered_to_a_browser_on_this_computer(lib, chooser):
+    from httpx import ASGITransport, AsyncClient
+
+    remote = ASGITransport(app=server.app, client=("10.0.1.50", 5000))
+    async with AsyncClient(transport=remote, base_url="http://test") as other:
+        assert (await other.get("/api/library")).json()["native_picker"] is False
+        assert (await other.post("/api/library/pick", json={})).status_code == 403
+    assert chooser["start"] is None
+
+
+async def test_local_browser_is_offered_the_chooser(client, lib, chooser):
+    assert (await client.get("/api/library")).json()["native_picker"] is True
+
+
+async def test_display_loads_a_missing_image_then_shows_it(client, lib, frame):
+    other = frame.add(_jpeg(9))
+    frame.slideshow = {"value": "15"}
+
+    await _act(client, "display", paths=["Winter/pic3.jpg"])
+
+    assert (await _job(client))["state"] == "done"
+    assert [c[0] for c in frame.calls] == ["upload", "slideshow", "select"]
+    assert frame.calls[-1][1] != other and other in frame.images
+    assert frame.slideshow["value"] == "off"
+
+
+async def test_display_does_not_upload_an_image_already_there(client, lib, frame):
+    cid = frame.add((lib / "Winter" / "pic3.jpg").read_bytes())
+
+    await _act(client, "display", paths=["Winter/pic3.jpg"])
+
+    assert frame.uploads == 0 and ("select", cid) in frame.calls
+
+
+@pytest.mark.parametrize("body", [{"collection": "Winter"}, {"paths": ["Winter/pic3.jpg", "Winter/pic4.jpg"]}])
+async def test_display_takes_exactly_one_image(client, lib, frame, body):
+    resp = await _act(client, "display", **body)
+
+    assert resp.status_code == 400 and frame.calls == []
