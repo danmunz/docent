@@ -310,8 +310,10 @@ async def _run(kind: str, paths: list[str], *, interval: int = 15, shuffle: bool
         job.update(state="done", step="", message=message)
         log.info("Library %s finished: %s", kind, message)
     except Exception as e:
-        log.warning("Library %s failed during %s: %s", kind, job.get("step"), e)
         reason = str(e) or type(e).__name__
+        if e.args and isinstance(e.args[0], dict):
+            reason = "The TV dropped the connection. Run it again to carry on."
+        log.warning("Library %s failed during %s: %s", kind, job.get("step"), reason)
         job.update(state="error", message=f"{job.get('step')} failed: {reason}")
     finally:
         srv._invalidate_art_cache()

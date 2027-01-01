@@ -150,13 +150,27 @@ def get_tv() -> SamsungTVWS:
 
 
 def art_connection(tv: SamsungTVWS):
-    art = tv.art()
-    try:
-        art.open()
-    except Exception:
-        tv.close()
-        raise
-    return art
+    """Open an art connection, riding out the TV's goodbye to an old one.
+
+    The Frame can announce that a previous client disconnected before it says
+    the new connection is ready, which the library treats as a failed open.
+    Nothing has been sent yet, so opening again is safe, even before an upload.
+    """
+    for attempts_left in (2, 1, 0):
+        art = tv.art()
+        try:
+            art.open()
+            return art
+        except Exception as e:
+            tv.close()
+            if not (attempts_left and _is_client_disconnect(e)):
+                raise
+            time.sleep(0.5)
+
+
+def _is_client_disconnect(error: Exception) -> bool:
+    frame = error.args[0] if error.args else None
+    return isinstance(frame, dict) and frame.get("event") == "ms.channel.clientDisconnect"
 
 
 def _ensure_tv_connection():
