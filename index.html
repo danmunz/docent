@@ -1022,8 +1022,18 @@
   #libraryView[hidden] { display: none; }
   body.library-view .sg-page-in { padding-top: 32px; }
   #btnLibrary[aria-pressed="true"] { background: var(--sg-ochre-pale); }
+  .lb-layout { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 24px; }
+  .lb-side { flex: 1 0 220px; max-width: 260px; display: flex; flex-direction: column; gap: 12px; }
+  .lb-main { flex: 999 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+  .lb-side-head { font-size: 20px; font-weight: 700; overflow-wrap: anywhere; }
+  .lb-folders { display: flex; flex-direction: column; border: 2px solid var(--sg-ink); background: var(--sg-white); }
+  .lb-folders button { justify-content: space-between; text-align: left; border: 0; border-radius: 0; padding: 8px 12px; overflow-wrap: anywhere; }
+  .lb-folders button[aria-current="true"] { background: var(--sg-ochre-pale); font-weight: 700; }
+  .lb-folders .count { color: var(--sg-muted); }
+  .lb-side-acts { display: flex; flex-direction: column; gap: 6px; }
+  @media (max-width: 700px) { .lb-side { max-width: none; } }
   .lb-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-  .lb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 14px; }
+  .lb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 14px; }
   .lb-card { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 0; overflow: hidden; border-radius: 0; background: var(--sg-white); }
   .lb-card img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; }
   .lb-card[aria-pressed="true"] { outline: 5px solid var(--sg-ultra); outline-offset: 1px; }
@@ -1386,27 +1396,12 @@
     <div class="collection-head">
       <h2 class="sg-head collection-title" id="lbTitle">library <span class="sg-light" id="lbCount"></span></h2>
       <div class="toolbar">
-        <div class="sg-menuwrap">
-          <button class="sg-solid" aria-haspopup="listbox" aria-expanded="false" onclick="toggleLbMenu(event, 'lbMenu')"><span id="lbMenuLabel">All pictures</span></button>
-          <div class="sg-popmenu" id="lbMenu" role="listbox" aria-label="Folder"></div>
-        </div>
         <button class="sg-solid" id="lbPut" onclick="openPutOnFrame(lbTarget())" disabled>Put on Frame</button>
         <button id="lbLoad" onclick="askTransfer('load')" disabled>Load</button>
         <button id="lbUnload" onclick="askTransfer('unload')" disabled>Unload</button>
         <button id="lbAdd" onclick="document.getElementById('lbFileInput').click()" disabled>Add pictures</button>
         <input type="file" id="lbFileInput" accept=".jpg,.jpeg,.png,image/jpeg,image/png" multiple hidden onchange="onLbFiles(this)">
         <button onclick="selectAllLb()">Select all</button>
-        <div class="sg-menuwrap">
-          <button aria-haspopup="menu" aria-expanded="false" onclick="toggleLbMenu(event, 'lbMore')">More</button>
-          <div class="sg-popmenu right" id="lbMore" role="menu">
-            <button role="menuitem" onclick="closeMenus(); openLibraryView()">Read the folder again</button>
-            <button role="menuitem" id="lbNewFolder" onclick="newLbFolder()">New folder</button>
-            <button role="menuitem" id="lbRenameFolder" onclick="renameLbFolder()" hidden>Rename folder</button>
-            <button role="menuitem" class="danger" id="lbDeleteFolder" onclick="deleteLbFolder()" hidden>Delete folder</button>
-            <button role="menuitem" id="lbRestore" onclick="openLbRestore()">Restore from backup</button>
-            <label class="lib-check"><input type="checkbox" id="lbBackups" onchange="setLbBackups(this.checked)" checked>Keep backups</label>
-          </div>
-        </div>
       </div>
     </div>
     <div class="lb-line"><span class="lib-path" id="lbFolder"></span><button id="lbChoose" onclick="openFolderChooser()">Change folder</button></div>
@@ -1417,9 +1412,26 @@
       <button onclick="setLbSlideshow(Number(document.getElementById('lbSlideInterval').value))">Start slideshow</button>
       <button onclick="setLbSlideshow(0)">Stop</button>
     </div>
-    <div id="lbStatus" role="status"></div>
-    <div id="lbTvState" role="status"></div>
-    <div class="lb-grid" id="lbGrid"></div>
+    <div class="lb-layout">
+      <nav class="lb-side" aria-label="Collections">
+        <h3 class="lb-side-head">Collections</h3>
+        <div class="lb-folders" id="lbMenu"></div>
+        <div class="lb-side-acts">
+          <button id="lbNewFolder" onclick="newLbFolder()">New collection</button>
+          <button id="lbRenameFolder" onclick="renameLbFolder()" hidden>Rename collection</button>
+          <button class="danger" id="lbDeleteFolder" onclick="deleteLbFolder()" hidden>Delete collection</button>
+          <button id="lbRestore" onclick="openLbRestore()">Restore from backup</button>
+          <button onclick="openLibraryView()">Read the folder again</button>
+          <label class="lib-check"><input type="checkbox" id="lbBackups" onchange="setLbBackups(this.checked)" checked>Keep backups</label>
+        </div>
+      </nav>
+      <div class="lb-main">
+        <h3 class="lb-side-head" id="lbMenuLabel">All pictures</h3>
+        <div id="lbStatus" role="status"></div>
+        <div id="lbTvState" role="status"></div>
+        <div class="lb-grid" id="lbGrid"></div>
+      </div>
+    </div>
     <div class="selection-bar" id="lbSelection" role="toolbar" aria-label="Selected pictures">
       <span class="selection-info" id="lbSelectionInfo"></span>
       <button id="lbShow" onclick="askTransfer('display')">Show</button>
@@ -4220,15 +4232,9 @@
     }
 
     function openLbCollection(name) {
-      closeMenus();
       lb.collection = name;
       lb.selected.clear();
       loadLbImages();
-    }
-
-    function toggleLbMenu(e, id) {
-      e.stopPropagation();
-      toggleMenu(id, e.currentTarget);
     }
 
     function renderLbMenu() {
@@ -4236,8 +4242,7 @@
       const option = (name, label, count) => {
         const button = lbEl('button', { type: 'button' },
           lbEl('span', { textContent: label }), lbEl('span', { className: 'count', textContent: String(count) }));
-        button.setAttribute('role', 'option');
-        button.setAttribute('aria-selected', String(lb.collection === name));
+        button.setAttribute('aria-current', String(lb.collection === name));
         button.onclick = () => openLbCollection(name);
         return button;
       };
