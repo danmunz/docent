@@ -316,3 +316,10 @@ class TestLookHarder:
     def test_an_error_keeps_the_tray_for_a_work_with_no_lookup(self, js_source):
         render = js_source.split("function renderAiMeta(contentId) {", 1)[1].split("\n    }\n", 1)[0]
         assert "lookState?.err || lookState?.open" in render
+
+
+def test_folder_names_never_reach_inline_script(js_source):
+    """esc() is undone before an onclick is parsed, so disk names use data attributes."""
+    assert "openPutOnFrame(this.dataset.name)" in js_source
+    assert "button.onclick = () => openLbCollection(name)" in js_source
+    assert "browseFolder(this.dataset.path)" in js_source

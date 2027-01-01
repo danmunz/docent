@@ -13,6 +13,7 @@ import queue
 import random
 import re
 import socket
+import sys
 import tempfile
 import threading
 import time
@@ -35,6 +36,10 @@ from PIL import Image, UnidentifiedImageError
 from samsungtvws import SamsungTVWS
 from samsungtvws.exceptions import ConnectionFailure, ResponseError
 
+import library_routes
+import tv_discovery
+
+
 try:
     from dotenv import load_dotenv
     load_dotenv()
@@ -47,6 +52,9 @@ TV_TIMEOUT = int(os.environ.get("DOCENT_TV_TIMEOUT", "10"))
 # Wake-on-LAN target (the TV's MAC). When set, Docent wakes a sleeping Frame
 # before retrying a failed connection. Find it with: arp -n <tv-ip>
 TV_MAC = os.environ.get("DOCENT_TV_MAC", "")
+# Look for the TV on the local network when TV_IP stops answering (or is unset).
+TV_DISCOVERY = os.environ.get("DOCENT_TV_DISCOVERY", "1") != "0"
+TV_DISCOVERY_COOLDOWN = 60  # seconds between searches while the TV stays missing
 # How many times to (re)try establishing a TV conversation, and how long to
 # wait between tries. The Frame frequently accepts the TCP connection without
 # answering the art-mode handshake (busy with its on-screen UI, or mid
@@ -61,6 +69,7 @@ TV_RECOVER_GRACE = 2.0
 
 DATA_DIR = Path(os.environ.get("DOCENT_DATA_DIR", "") or Path(__file__).parent)
 TOKEN_FILE = DATA_DIR / ".tv-token"
+TV_STATE_FILE = DATA_DIR / "tv_state.json"
 
 CACHE_DIR = DATA_DIR / ".cache"
 THUMB_DIR = CACHE_DIR / "thumbnails"
@@ -70,6 +79,9 @@ ARTWORK_META_FILE = DATA_DIR / "artwork_meta.json"
 AI_CONFIG_FILE = DATA_DIR / "ai_config.json"
 API_USAGE_FILE = DATA_DIR / "api_usage.json"
 DRIVE_SYNC_FILE = DATA_DIR / "drive_sync.json"
+# Folder library: each sub-folder is a collection that can be put on the TV.
+LIBRARY_DIR = Path(os.environ["DOCENT_LIBRARY_DIR"]) if os.environ.get("DOCENT_LIBRARY_DIR") else None
+LIBRARY_STATE_FILE = DATA_DIR / "library_state.json"
 ATMOSPHERE_HISTORY_FILE = DATA_DIR / "atmosphere_history.json"
 ATMOSPHERE_HISTORY_MAX = 200
 
@@ -110,6 +122,8 @@ logging.getLogger("httpcore").setLevel(logging.WARNING)
 _art_cache: list[dict] | None = None
 _current_id_cache: str | None = None
 _tv_lock = asyncio.Lock()
+_discovery_lock = asyncio.Lock()
+_last_discovery: float | None = None
 _tv_conn: SamsungTVWS | None = None
 _tv_art = None
 _tv_last_used: float = 0
@@ -136,13 +150,27 @@ def get_tv() -> SamsungTVWS:
 
 
 def art_connection(tv: SamsungTVWS):
-    art = tv.art()
-    try:
-        art.open()
-    except Exception:
-        tv.close()
-        raise
-    return art
+    """Open an art connection, riding out the TV's goodbye to an old one.
+
+    The Frame can announce that a previous client disconnected before it says
+    the new connection is ready, which the library treats as a failed open.
+    Nothing has been sent yet, so opening again is safe, even before an upload.
+    """
+    for attempts_left in (2, 1, 0):
+        art = tv.art()
+        try:
+            art.open()
+            return art
+        except Exception as e:
+            tv.close()
+            if not (attempts_left and _is_client_disconnect(e)):
+                raise
+            time.sleep(0.5)
+
+
+def _is_client_disconnect(error: Exception) -> bool:
+    frame = error.args[0] if error.args else None
+    return isinstance(frame, dict) and frame.get("event") == "ms.channel.clientDisconnect"
 
 
 def _ensure_tv_connection():
@@ -341,6 +369,28 @@ async def _await_tv_job(job: Future, timeout: float):
     return fut.result()
 
 
+async def _refresh_tv_address() -> None:
+    """Point ``TV_IP`` at wherever the TV is now. Never raises."""
+    global TV_IP, _last_discovery
+    if not TV_DISCOVERY:
+        return
+    async with _discovery_lock:
+        now = time.monotonic()
+        if _last_discovery is not None and now - _last_discovery < TV_DISCOVERY_COOLDOWN:
+            return
+        try:
+            tv = await asyncio.to_thread(tv_discovery.find_tv, TV_IP, TV_STATE_FILE)
+        except Exception as e:
+            log.warning("TV search failed: %s", e)
+            tv = None
+        _last_discovery = time.monotonic()
+        if tv and tv["ip"] != TV_IP:
+            log.info("TV found at %s (was %s)", tv["ip"], TV_IP or "not set")
+            async with _tv_lock:
+                TV_IP = tv["ip"]
+                _close_tv_connection()
+
+
 async def _tv_op(fn, *, attempts: int = TV_CONNECT_ATTEMPTS, timeout: float | None = None,
                  fresh: bool = False):
     """Run a blocking TV operation off the event loop, reliably.
@@ -391,6 +441,7 @@ async def _tv_op(fn, *, attempts: int = TV_CONNECT_ATTEMPTS, timeout: float | No
                 last_exc = e
                 await _recover_tv_connection()
         # Lock released — other operations can proceed during retry delay
+        await _refresh_tv_address()
         if attempt + 1 < attempts:
             log.info(
                 "TV op attempt %d/%d failed (%s) — waking TV and retrying",
@@ -656,9 +707,9 @@ async def lifespan(app: FastAPI):
     _load_ai_config()
     _load_api_usage()
     _load_drive_sync()
-    if not TV_IP:
+    if not TV_IP and not TV_DISCOVERY:
         log.warning("DOCENT_TV_IP is not set — copy .env.example to .env and add your TV's IP address")
-    else:
+    elif TV_IP:
         log.info("Docent starting — TV at %s:%s", TV_IP, TV_PORT)
 
     # Kick off background thumbnail prefetch after startup so the disk
@@ -666,8 +717,13 @@ async def lifespan(app: FastAPI):
     # fix for large catalogs with unreliable TV connections: the cache
     # fills gradually in the background instead of being demanded by a
     # page load.
-    if TV_IP:
-        asyncio.create_task(_startup_prefetch())
+    async def _find_then_prefetch():
+        await _refresh_tv_address()
+        if TV_IP:
+            await _startup_prefetch()
+
+    if TV_IP or TV_DISCOVERY:
+        asyncio.create_task(_find_then_prefetch())
 
     yield
 
@@ -685,6 +741,11 @@ async def log_requests(request: Request, call_next):
     duration = time.time() - start
     log.info("%s %s %d %.2fs", request.method, request.url.path, response.status_code, duration)
     return response
+
+
+# Passing this module in avoids a circular import, including under
+# ``python server.py`` where it is named ``__main__``.
+app.include_router(library_routes.build_router(sys.modules[__name__]))
 
 
 # --- Static frontend ---
@@ -752,7 +813,7 @@ async def tv_info():
         return await _tv_op(_info)
     except Exception as e:
         log.warning("TV connection failed: %s", e)
-        raise HTTPException(502, "Cannot reach TV — is it on and connected?")
+        raise HTTPException(502, "Cannot reach TV — is it on, connected, and in Art Mode?")
 
 
 @app.get("/api/device-info")
@@ -761,7 +822,7 @@ async def device_info():
         return await _tv_op(lambda art: {"device_info": art.get_device_info()})
     except Exception as e:
         log.warning("TV connection failed: %s", e)
-        raise HTTPException(502, "Cannot reach TV — is it on and connected?")
+        raise HTTPException(502, "Cannot reach TV — is it on, connected, and in Art Mode?")
 
 
 # --- Art listing (cached) ---
@@ -774,7 +835,7 @@ async def list_art():
         return await _tv_op(_refresh_art_cache)
     except Exception as e:
         log.warning("TV connection failed: %s", e)
-        raise HTTPException(502, "Cannot reach TV — is it on and connected?")
+        raise HTTPException(502, "Cannot reach TV — is it on, connected, and in Art Mode?")
 
 
 @app.post("/api/art/refresh")
@@ -785,7 +846,7 @@ async def refresh_art():
         if _art_cache is not None:
             log.warning("TV unreachable, serving stale cache: %s", e)
             return {"items": _art_cache, "current_id": _current_id_cache, "stale": True}
-        raise HTTPException(502, "Cannot reach TV — is it on and connected?")
+        raise HTTPException(502, "Cannot reach TV — is it on, connected, and in Art Mode?")
 
 
 # --- Thumbnails (disk-cached) ---
@@ -1188,14 +1249,14 @@ async def select_art(body: dict):
         if not tries["n"]:
             # Timed out connecting: the request never reached the TV.
             log.warning("Could not show %s: %s", content_id, e or type(e).__name__)
-            raise HTTPException(502, "Cannot reach TV — is it on and connected?")
+            raise HTTPException(502, "Cannot reach TV — is it on, connected, and in Art Mode?")
         log.warning("TV never answered the request to show %s", content_id)
         raise HTTPException(
             504, "The Frame didn't answer in time. It may have switched anyway — look at the TV."
         )
     except Exception as e:
         log.warning("Could not show %s: %s", content_id, e)
-        raise HTTPException(502, "Cannot reach TV — is it on and connected?")
+        raise HTTPException(502, "Cannot reach TV — is it on, connected, and in Art Mode?")
     _current_id_cache = content_id
     return {"ok": True, "content_id": content_id}
 
@@ -1262,7 +1323,7 @@ async def upload_art(
         raise HTTPException(422, "The TV refused this picture")
     except Exception as e:
         log.warning("Upload of %s failed: %s: %s", original_name, type(e).__name__, e)
-        raise HTTPException(502, "Cannot reach TV — is it on and connected?")
+        raise HTTPException(502, "Cannot reach TV — is it on, connected, and in Art Mode?")
     _invalidate_art_cache()
 
     analysis_img = img.copy()
@@ -1470,6 +1531,15 @@ async def set_filter(body: dict):
 
 
 # --- Slideshow ---
+
+@app.get("/api/slideshow")
+async def get_slideshow():
+    try:
+        return await _tv_op(lambda art: library_routes.slideshow_summary(art.get_slideshow_status()))
+    except Exception as e:
+        log.warning("Could not read the slideshow: %s", e)
+        raise HTTPException(502, "Cannot read the slideshow from the TV")
+
 
 @app.post("/api/slideshow")
 async def set_slideshow(body: dict):

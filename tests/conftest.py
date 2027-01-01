@@ -46,6 +46,11 @@ def tmp_data_dir(tmp_path, monkeypatch):
     monkeypatch.setattr(server, "_thumb_prefetch_tried", set())
     monkeypatch.setattr(server, "_batch_thumb_last_failure", None)
     monkeypatch.setattr(server, "_tv_lock", asyncio.Lock())
+    # Tests must never sweep the real network for a TV.
+    monkeypatch.setattr(server, "TV_DISCOVERY", False)
+    monkeypatch.setattr(server, "TV_STATE_FILE", tmp_path / "tv_state.json")
+    monkeypatch.setattr(server, "_discovery_lock", asyncio.Lock())
+    monkeypatch.setattr(server, "_last_discovery", None)
 
     return tmp_path
 
