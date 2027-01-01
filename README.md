@@ -301,6 +301,10 @@ Inspired by **[ha-samsungtv-smart](https://github.com/TheFab21/ha-samsungtv-smar
 
 ## Folder library
 
-Keep more art than the Frame holds in a folder on disk (a network share works), one sub-folder per set. Choose the folder from the collection menu, then pick a sub-folder: Docent sends what is missing, takes the other folder's pictures off and starts the TV's slideshow. Pictures that are not in your folder stay on the Frame unless you tick the box to remove them. Docent only reads the folder.
+Keep more art than the Frame holds in a folder on disk (a network share works), one sub-folder per set. Choose the folder from **Library** or the collection menu.
 
-The list of folders works in any browser. A system folder dialog is also offered when the browser is on the computer running Docent (macOS, Windows, or Linux with `zenity` or `kdialog`). Docent has no sign-in: anyone who can open it can list folder names in these places.
+- **Put on Frame** makes the Frame hold that folder (or your selection) and starts the TV's slideshow. You see the changes first. Pictures that are not in your folder stay unless you tick the box to remove them.
+- **Load**, **Unload** and **Show** copy pictures to the Frame, take them off, or display one.
+- **Add**, **Crop**, **Rename**, **Move**, **Copy** and **Delete** work on the files in your folder. With backups on, the original is saved in `.backups/` before a crop or delete, and can be restored.
+
+The list of folders works in any browser. A system folder dialog is also offered when the browser is on the computer running Docent (macOS, Windows, or Linux with `zenity` or `kdialog`). Docent has no sign-in: anyone who can open it can change the files in your library folder, and can point it at another folder under your home folder or a mounted drive.

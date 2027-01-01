@@ -321,4 +321,5 @@ class TestLookHarder:
 def test_folder_names_never_reach_inline_script(js_source):
     """esc() is undone before an onclick is parsed, so disk names use data attributes."""
     assert "openPutOnFrame(this.dataset.name)" in js_source
+    assert "button.onclick = () => openLbCollection(name)" in js_source
     assert "browseFolder(this.dataset.path)" in js_source

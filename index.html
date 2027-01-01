@@ -1017,6 +1017,27 @@
   .ask-modal { z-index: 600; }
   .sg-popmenu .menu-label { padding: 6px 12px 2px; font-size: 15px; font-weight: 600; color: var(--sg-muted); }
   #collectionMenu { max-height: min(70vh, 560px); overflow-y: auto; }
+  body.library-view #hero, body.library-view .sg-page-in > :not(#libraryView) { display: none !important; }
+  body.library-view #jumpToCurrentFab { display: none; }
+  #libraryView[hidden] { display: none; }
+  body.library-view .sg-page-in { padding-top: 32px; }
+  #btnLibrary[aria-pressed="true"] { background: var(--sg-ochre-pale); }
+  .lb-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .lb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 14px; }
+  .lb-card { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 0; overflow: hidden; border-radius: 0; background: var(--sg-white); }
+  .lb-card img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; }
+  .lb-card[aria-pressed="true"] { outline: 5px solid var(--sg-ultra); outline-offset: 1px; }
+  .lb-name { padding: 6px 10px; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+  .lb-badge { position: absolute; top: 8px; right: 8px; padding: 3px 10px; border-radius: 12px; background: var(--sg-ink); color: var(--sg-ground); font-size: 13px; }
+  .lb-badge.old { background: var(--sg-ground); color: var(--sg-verm); border: 2px solid var(--sg-verm); }
+  .selection-bar button.danger { color: var(--sg-ground); background: var(--sg-verm); border-color: var(--sg-verm); }
+  .lb-crop { position: relative; overflow: hidden; line-height: 0; align-self: center; max-width: 100%; }
+  .lb-crop img { max-width: 100%; max-height: 44vh; user-select: none; }
+  .lb-crop-frame { position: absolute; border: 2px solid var(--sg-white); box-shadow: 0 0 0 9999px rgba(0, 0, 0, .55); cursor: move; touch-action: none; box-sizing: border-box; }
+  .lb-restore-list { max-height: 45vh; overflow-y: auto; }
+  .lb-restore { display: flex; align-items: center; gap: 10px; padding: 6px 0; font-size: 15px; }
+  .lb-restore img { width: 96px; aspect-ratio: 16 / 9; object-fit: cover; }
+  .lb-restore span { flex: 1; overflow-wrap: anywhere; }
   .lib-check { display: flex; align-items: flex-start; gap: 10px; font-size: 18px; }
   .lib-check input { width: 20px; height: 20px; margin-top: 2px; flex: none; }
   .lib-path { font-size: 17px; overflow-wrap: anywhere; }
@@ -1185,12 +1206,14 @@
       </div>
       <div class="header-controls">
         <span class="tv-status sg-wide" id="tvStatus"><span class="dot"></span>Finding your frame…</span>
+        <button class="sg-text sg-wide" id="btnLibrary" aria-pressed="false" onclick="setLibraryView(!libraryViewActive())">Library</button>
         <button class="sg-text sg-wide" onclick="openSyncModal()">Sync</button>
         <button class="sg-text sg-wide" onclick="openAtmosphere()">Atmosphere</button>
         <button class="sg-text sg-wide" onclick="openSettings()">Settings</button>
         <div class="sg-menuwrap sg-narrow">
           <button class="sg-text sg-icon" id="btnHeaderMenu" aria-label="Menu" aria-haspopup="menu" aria-expanded="false" onclick="toggleHeaderMenu(event)"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
           <div class="sg-popmenu right" id="headerMenu" role="menu">
+            <button role="menuitem" onclick="setLibraryView(!libraryViewActive())">Library</button>
             <button role="menuitem" onclick="closeMenus(); openSyncModal()">Sync</button>
             <button role="menuitem" onclick="closeMenus(); openAtmosphere()">Atmosphere</button>
             <button role="menuitem" onclick="closeMenus(); openSettings()">Settings</button>
@@ -1356,6 +1379,57 @@
       </div>
       <button id="btnLookUpSelected" onclick="lookUpSelected()">Look up<span class="sel-more"> again</span></button>
       <button id="btnDeleteSelected" onclick="deleteSelected()">Remove<span class="sel-more"> from Frame</span></button>
+    </div>
+  </section>
+
+  <section class="collection" id="libraryView" aria-labelledby="lbTitle" hidden>
+    <div class="collection-head">
+      <h2 class="sg-head collection-title" id="lbTitle">library <span class="sg-light" id="lbCount"></span></h2>
+      <div class="toolbar">
+        <div class="sg-menuwrap">
+          <button class="sg-solid" aria-haspopup="listbox" aria-expanded="false" onclick="toggleLbMenu(event, 'lbMenu')"><span id="lbMenuLabel">All pictures</span></button>
+          <div class="sg-popmenu" id="lbMenu" role="listbox" aria-label="Folder"></div>
+        </div>
+        <button class="sg-solid" id="lbPut" onclick="openPutOnFrame(lbTarget())" disabled>Put on Frame</button>
+        <button id="lbLoad" onclick="askTransfer('load')" disabled>Load</button>
+        <button id="lbUnload" onclick="askTransfer('unload')" disabled>Unload</button>
+        <button id="lbAdd" onclick="document.getElementById('lbFileInput').click()" disabled>Add pictures</button>
+        <input type="file" id="lbFileInput" accept=".jpg,.jpeg,.png,image/jpeg,image/png" multiple hidden onchange="onLbFiles(this)">
+        <button onclick="selectAllLb()">Select all</button>
+        <div class="sg-menuwrap">
+          <button aria-haspopup="menu" aria-expanded="false" onclick="toggleLbMenu(event, 'lbMore')">More</button>
+          <div class="sg-popmenu right" id="lbMore" role="menu">
+            <button role="menuitem" onclick="closeMenus(); openLibraryView()">Read the folder again</button>
+            <button role="menuitem" id="lbNewFolder" onclick="newLbFolder()">New folder</button>
+            <button role="menuitem" id="lbRenameFolder" onclick="renameLbFolder()" hidden>Rename folder</button>
+            <button role="menuitem" class="danger" id="lbDeleteFolder" onclick="deleteLbFolder()" hidden>Delete folder</button>
+            <button role="menuitem" id="lbRestore" onclick="openLbRestore()">Restore from backup</button>
+            <label class="lib-check"><input type="checkbox" id="lbBackups" onchange="setLbBackups(this.checked)" checked>Keep backups</label>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="lb-line"><span class="lib-path" id="lbFolder"></span><button id="lbChoose" onclick="openFolderChooser()">Change folder</button></div>
+    <div class="lb-line">
+      <span id="lbSlideState" role="status">Slideshow</span>
+      <select id="lbSlideInterval" aria-label="How often the picture changes"><option value="3">3 minutes</option><option value="15" selected>15 minutes</option><option value="60">1 hour</option><option value="720">12 hours</option><option value="1440">1 day</option></select>
+      <label class="lib-check"><input type="checkbox" id="lbSlideShuffle" checked>Shuffle</label>
+      <button onclick="setLbSlideshow(Number(document.getElementById('lbSlideInterval').value))">Start slideshow</button>
+      <button onclick="setLbSlideshow(0)">Stop</button>
+    </div>
+    <div id="lbStatus" role="status"></div>
+    <div id="lbTvState" role="status"></div>
+    <div class="lb-grid" id="lbGrid"></div>
+    <div class="selection-bar" id="lbSelection" role="toolbar" aria-label="Selected pictures">
+      <span class="selection-info" id="lbSelectionInfo"></span>
+      <button id="lbShow" onclick="askTransfer('display')">Show</button>
+      <button id="lbUpdate" onclick="askTransfer('update')" hidden>Update Frame copy</button>
+      <button id="lbCrop" onclick="cropLbImage()">Crop</button>
+      <button id="lbRename" onclick="renameLbImage()">Rename</button>
+      <button id="lbMove" onclick="transferLbFiles('move')">Move</button>
+      <button id="lbCopy" onclick="transferLbFiles('copy')">Copy</button>
+      <button class="danger" id="lbDelete" onclick="deleteLbFiles()">Delete</button>
+      <button onclick="clearLbSelection()">Clear</button>
     </div>
   </section>
 
@@ -1711,6 +1785,8 @@
             <select id="putInterval"><option value="3">3 minutes</option><option value="15" selected>15 minutes</option><option value="60">1 hour</option><option value="720">12 hours</option><option value="1440">1 day</option></select>
           </label>
           <label class="lib-check"><input type="checkbox" id="putShuffle" checked>Shuffle</label>
+          <div id="putMatte"></div>
+          <div class="ask-thumbs" id="putThumbs" aria-hidden="true" style="flex-wrap: wrap"></div>
           <label class="lib-check" id="putUnknownWrap" hidden><input type="checkbox" id="putUnknown"><span id="putUnknownText"></span></label>
         </div>
         <div class="ask-btns">
@@ -1735,6 +1811,22 @@
           <button class="dlg-big" id="folderNative" onclick="pickFolderNative()" hidden>Open system dialog</button>
           <button class="dlg-big" onclick="closeLibraryDialogs()">Cancel</button>
           <button class="sg-solid dlg-big" id="folderUse" onclick="useFolder()">Use this folder</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="sg-modal ask-modal" id="lbFormModal" onclick="if (event.target === this) closeLibraryDialogs()">
+    <section class="sg-sheet ask-sheet" role="dialog" aria-modal="true" aria-labelledby="lbFormHead">
+      <div class="sg-dhead sg-field" style="--pop: var(--sg-ochre-pale)">
+        <span class="sg-grain" aria-hidden="true"></span>
+        <h2 class="sg-head ask-title" id="lbFormHead"></h2>
+      </div>
+      <div class="dlg-body ask-body">
+        <div class="dlg-body" id="lbFormBody" style="padding: 0; gap: 14px"></div>
+        <div class="ask-btns">
+          <button class="dlg-big" id="lbFormCancel" onclick="closeLibraryDialogs()">Cancel</button>
+          <button class="sg-solid dlg-big" id="lbFormOk"></button>
         </div>
       </div>
     </section>
@@ -2301,6 +2393,7 @@
       loadCollections();
       loadLibrary();
       lookInit();
+      if (storeGet('view') === 'library') setLibraryView(true);
 
       const savedSize = storeGet('thumbSize');
       setZoom(savedSize === null ? 1 : savedSize);
@@ -3958,7 +4051,6 @@
     let libraryInfo = null;
     let folderShown = null;
     let putPlan = null;
-    let putName = '';
     let putPolling = false;
 
     async function loadLibrary() {
@@ -3980,37 +4072,44 @@
         `<span>${esc(c.name || 'Loose pictures')}</span><span class="count">${c.count}</span></button>`).join('');
       html += `<button class="add" onclick="closeMenus(); openFolderChooser()">${lib.configured ? 'Change folder' : 'Choose a folder'}</button>`;
       if (lib.configured) html += '<button onclick="closeMenus(); stopSlideshow()">Stop slideshow</button>';
+      html += '<button onclick="setLibraryView(true)">Manage the library</button>';
       return html;
     }
 
     function closeLibraryDialogs() {
       document.getElementById('putModal').classList.remove('active');
       document.getElementById('folderModal').classList.remove('active');
+      document.getElementById('lbFormModal').classList.remove('active');
     }
 
-    async function openPutOnFrame(name) {
-      putName = name;
+    // target is a folder name from the collection menu, or {collection} / {paths}.
+    async function openPutOnFrame(target) {
+      if (typeof target === 'string') target = { collection: target };
+      lb.target = target;
       putPlan = null;
       const say = document.getElementById('putSay');
       document.getElementById('putOptions').hidden = true;
       document.getElementById('putGo').hidden = true;
-      document.getElementById('putCancel').textContent = 'Cancel';
+      document.getElementById('putCancel').textContent = 'Close';
       document.getElementById('putModal').classList.add('active');
       document.getElementById('putCancel').focus({ preventScroll: true });
-      if (putPolling) { followPut(); return; }
+      if (putPolling) return;
       say.textContent = 'Checking the Frame. A large collection takes a minute.';
       try {
-        const plan = await api('/library/plan', { method: 'POST', body: { collection: name }, timeout: 300000 });
-        if (putName !== name) return;
+        const plan = await api('/library/plan', { method: 'POST', body: target, timeout: 300000 });
+        if (lb.target !== target) return;
         putPlan = plan;
         const unknown = plan.unknown.length;
-        const pictures = n => `${n} picture${n === 1 ? '' : 's'}`;
-        say.textContent = `${name || 'Loose pictures'}: ${pictures(plan.upload)} to send, ${plan.keep} already there, ` +
-          `${pictures(plan.delete)} from your folder to take off.`;
+        const label = target.collection !== undefined ? lbLabel(target.collection) : 'Your selection';
+        say.textContent = `${label}: ${lbPlural(plan.upload.length)} to send, ${plan.keep} already there, ` +
+          `${lbPlural(plan.delete.length)} from your folder to take off.`;
         document.getElementById('putUnknownWrap').hidden = !unknown;
         document.getElementById('putUnknown').checked = false;
         document.getElementById('putUnknownText').textContent =
-          `Also remove ${pictures(unknown)} that ${unknown === 1 ? 'is' : 'are'} not in your folder. Docent has no copy, so this cannot be undone.`;
+          `Also remove ${lbPlural(unknown)} that ${unknown === 1 ? 'is' : 'are'} not in your folder. Docent has no copy, so this cannot be undone.`;
+        document.getElementById('putThumbs').innerHTML = plan.unknown.map(id => `<img src="/api/thumbnail/${esc(encodeURIComponent(id))}" alt="">`).join('');
+        document.getElementById('putMatte').replaceChildren(
+          lbEl('label', { className: 'dlg-field' }, 'Matte', matteSelect(target.collection)));
         document.getElementById('putOptions').hidden = false;
         document.getElementById('putGo').hidden = false;
       } catch (e) {
@@ -4018,54 +4117,534 @@
       }
     }
 
-    async function putOnFrame() {
+    function putOnFrame() {
       if (!putPlan) return;
       document.getElementById('putOptions').hidden = true;
       document.getElementById('putGo').hidden = true;
-      try {
-        await api('/library/show', { method: 'POST', body: {
-          collection: putName,
-          interval: Number(document.getElementById('putInterval').value),
-          shuffle: document.getElementById('putShuffle').checked,
-          delete_unknown: document.getElementById('putUnknown').checked ? putPlan.unknown : [],
-        } });
-        followPut();
-      } catch (e) {
-        document.getElementById('putSay').textContent = 'Could not start. ' + _extractError(e);
-      }
+      startJob('show', {
+        ...lb.target,
+        interval: Number(document.getElementById('putInterval').value),
+        shuffle: document.getElementById('putShuffle').checked,
+        matte: document.querySelector('#putMatte select').value,
+        delete_unknown: document.getElementById('putUnknown').checked ? putPlan.unknown : [],
+      });
     }
 
-    // The server keeps working if the dialog is closed; this only reports it.
-    async function followPut() {
-      document.getElementById('putCancel').textContent = 'Close';
+    // --- Library view: manage the folder and choose what is on the Frame ---
+    // Names from disk are inserted as text or data attributes, never into script.
+
+    const LB_INTERVALS = { 3: '3 minutes', 15: '15 minutes', 60: '1 hour', 720: '12 hours', 1440: '1 day' };
+    const lb = {
+      collection: null,  // null = everything, '' = loose pictures, else a folder
+      images: [], onTv: {}, outdated: {}, selected: new Set(),
+      running: false, version: 0, token: 0, afterJob: null, target: null,
+    };
+    const lbId = id => document.getElementById(id);
+    const lbLabel = name => name || 'Loose pictures';
+    const lbPlural = n => `${n} picture${n === 1 ? '' : 's'}`;
+
+    function lbEl(tag, props = {}, ...children) {
+      const node = Object.assign(document.createElement(tag), props);
+      node.append(...children);
+      return node;
+    }
+
+    function libraryViewActive() { return document.body.classList.contains('library-view'); }
+
+    function setLibraryView(on) {
+      closeMenus();
+      document.body.classList.toggle('library-view', on);
+      lbId('libraryView').hidden = !on;
+      lbId('btnLibrary').setAttribute('aria-pressed', String(on));
+      storeSet('view', on ? 'library' : 'frame');
+      window.scrollTo(0, 0);
+      if (on) { openLibraryView(); refreshSlideshowState(); }
+    }
+
+    function lbStatus(text) { lbId('lbStatus').textContent = text; }
+
+    async function openLibraryView() {
+      await loadLibrary();
+      const info = libraryInfo;
+      if (!info) { lbStatus('Could not load the library. Is Docent still running?'); return; }
+      lb.version += 1;
+      lbId('lbFolder').textContent = info.configured ? info.root : 'No folder chosen';
+      if (lb.collection !== null && !info.collections.some(c => c.name === lb.collection)) lb.collection = null;
+      if (!info.available) {
+        lb.images = [];
+        lb.selected.clear();
+        renderLbGrid();
+        lbStatus(info.configured
+          ? 'This folder cannot be reached. If it is on a network drive, check that it is connected.'
+          : 'Choose the folder that holds your pictures. Its sub-folders become collections.');
+        return;
+      }
+      lbStatus('');
+      await loadLbImages();
+      const job = await api('/library/status').catch(e => { console.debug('status failed:', e); return null; });
+      if (job?.state === 'running') followJob();
+      else refreshOnTv();
+    }
+
+    async function loadLbImages() {
+      const token = ++lb.token;
+      const query = lb.collection === null ? '' : '?collection=' + encodeURIComponent(lb.collection);
+      try {
+        const data = await api('/library/images' + query, { timeout: 120000 });
+        if (token !== lb.token) return;
+        lb.images = data.images;
+      } catch (e) {
+        if (token !== lb.token) return;
+        lb.images = [];
+        lbStatus('Could not list the pictures. ' + _extractError(e));
+      }
+      lb.selected = new Set(lb.images.map(i => i.path).filter(p => lb.selected.has(p)));
+      renderLbGrid();
+    }
+
+    async function refreshOnTv() {
+      if (lb.running || !libraryInfo?.available) return;
+      lbId('lbTvState').textContent = 'Checking what is on the Frame…';
+      try {
+        const data = await api('/library/tv', { timeout: 300000 });
+        lb.onTv = data.on_tv;
+        lb.outdated = data.outdated;
+        lbId('lbTvState').textContent = '';
+      } catch (e) {
+        console.debug('on-TV check failed:', e);
+        lb.onTv = {};
+        lb.outdated = {};
+        lbId('lbTvState').textContent = 'Could not check the Frame, so “On the Frame” labels are hidden.';
+      }
+      renderLbGrid();
+    }
+
+    function openLbCollection(name) {
+      closeMenus();
+      lb.collection = name;
+      lb.selected.clear();
+      loadLbImages();
+    }
+
+    function toggleLbMenu(e, id) {
+      e.stopPropagation();
+      toggleMenu(id, e.currentTarget);
+    }
+
+    function renderLbMenu() {
+      const list = libraryInfo?.available ? libraryInfo.collections : [];
+      const option = (name, label, count) => {
+        const button = lbEl('button', { type: 'button' },
+          lbEl('span', { textContent: label }), lbEl('span', { className: 'count', textContent: String(count) }));
+        button.setAttribute('role', 'option');
+        button.setAttribute('aria-selected', String(lb.collection === name));
+        button.onclick = () => openLbCollection(name);
+        return button;
+      };
+      lbId('lbMenu').replaceChildren(
+        option(null, 'All pictures', list.reduce((n, c) => n + c.count, 0)),
+        ...list.map(c => option(c.name, lbLabel(c.name), c.count)));
+    }
+
+    function renderLbGrid() {
+      lbId('lbGrid').replaceChildren(...lb.images.map(image => {
+        const card = lbEl('button', { type: 'button', className: 'lb-card', title: image.path },
+          lbEl('img', { loading: 'lazy', alt: '', src: `/api/library/thumb?path=${encodeURIComponent(image.path)}&v=${lb.version}` }),
+          lbEl('span', { className: 'lb-name', textContent: image.name }));
+        if (lb.onTv[image.path]) card.append(lbEl('span', { className: 'lb-badge', textContent: 'On the Frame' }));
+        else if (lb.outdated[image.path]) card.append(lbEl('span', { className: 'lb-badge old', textContent: 'Frame copy is old' }));
+        card.setAttribute('aria-pressed', String(lb.selected.has(image.path)));
+        card.onclick = () => {
+          if (!lb.selected.delete(image.path)) lb.selected.add(image.path);
+          card.setAttribute('aria-pressed', String(lb.selected.has(image.path)));
+          renderLbActions();
+        };
+        return card;
+      }));
+      renderLbActions();
+    }
+
+    function renderLbActions() {
+      renderLbMenu();
+      const count = lb.selected.size;
+      const ready = Boolean(libraryInfo?.available) && !lb.running;
+      const title = lb.collection === null ? 'All pictures' : lbLabel(lb.collection);
+      lbId('lbMenuLabel').textContent = title;
+      lbId('lbCount').textContent = String(lb.images.length);
+      lbId('lbSelection').classList.toggle('open', count > 0);
+      lbId('lbSelectionInfo').textContent = `${count} selected`;
+
+      const set = (id, enabled, hint) => { const b = lbId(id); b.disabled = !enabled; if (hint) b.title = hint; };
+      const what = count ? `the ${lbPlural(count)} you selected`
+        : lb.collection ? `every picture in “${lb.collection}”` : 'every picture listed here';
+      const any = ready && lb.images.length > 0;
+      set('lbPut', any, `Make the Frame hold ${what}, then start a slideshow. You see the changes first.`);
+      set('lbLoad', any, `Copy ${what} to the Frame. Nothing is removed.`);
+      set('lbUnload', any, `Take ${what} off the Frame. Your files are not deleted.`);
+      set('lbShow', ready && count === 1, count === 1 ? 'Show it now and stop any slideshow' : 'Select exactly one picture to show it');
+      set('lbCrop', ready && count === 1, count === 1 ? 'Cut it to the Frame’s 16:9 shape' : 'Select exactly one picture to crop it');
+      set('lbRename', ready && count === 1, count === 1 ? 'Rename this file' : 'Select exactly one picture to rename it');
+      set('lbMove', ready, 'Move these files to another folder');
+      set('lbCopy', ready, 'Copy these files into another folder');
+      set('lbDelete', ready, 'Delete these files from your folder');
+      const stale = [...lb.selected].filter(p => lb.outdated[p]);
+      lbId('lbUpdate').hidden = !stale.length;
+      set('lbUpdate', ready, 'Replace the old copy on the Frame with the cropped one');
+      set('lbAdd', ready, `Copy pictures from this device into “${lbLabel(lb.collection || '')}”. You can also drop them on the page.`);
+      set('lbChoose', !lb.running, 'Choose which folder holds your pictures');
+      lbId('lbRenameFolder').hidden = lbId('lbDeleteFolder').hidden = !lb.collection;
+      lbId('lbNewFolder').disabled = lbId('lbRestore').disabled = lbId('lbBackups').disabled = !ready;
+      lbId('lbBackups').checked = libraryInfo?.backups ?? true;
+    }
+
+    function selectAllLb() {
+      lb.images.forEach(i => lb.selected.add(i.path));
+      renderLbGrid();
+    }
+
+    function clearLbSelection() {
+      lb.selected.clear();
+      renderLbGrid();
+    }
+
+    // What an action applies to: the selection, else the open folder.
+    function lbTarget() {
+      if (lb.selected.size) return { paths: [...lb.selected] };
+      if (lb.collection) return { collection: lb.collection };
+      return { paths: lb.images.map(i => i.path) };
+    }
+
+    function matteSelect(collection) {
+      const select = lbEl('select', {}, new Option('None', 'none'));
+      for (const [type, t] of Object.entries(MATTE_TYPES)) {
+        if (type === 'none') continue;
+        for (const [color, c] of Object.entries(MATTE_COLORS)) select.add(new Option(`${t.label}, ${c.label}`, buildMatteId(type, color)));
+      }
+      select.value = libraryInfo?.collections.find(c => c.name === collection)?.matte || 'none';
+      if (select.selectedIndex === -1) select.value = 'none';
+      return select;
+    }
+
+    // A sheet for the library's questions. onConfirm returns false to stay open,
+    // or a function to run once the sheet has closed.
+    function openLbForm(headline, nodes, act, onConfirm, { danger = false } = {}) {
+      lbId('lbFormHead').textContent = headline;
+      lbId('lbFormBody').replaceChildren(...nodes);
+      const ok = lbId('lbFormOk');
+      ok.hidden = !onConfirm;
+      ok.textContent = act || '';
+      ok.classList.toggle('danger', danger);
+      ok.classList.toggle('sg-solid', !danger);
+      ok.onclick = () => {
+        const next = onConfirm();
+        if (next === false) return;
+        closeLibraryDialogs();
+        if (next) next();
+      };
+      lbId('lbFormModal').classList.add('active');
+      (danger || ok.hidden ? lbId('lbFormCancel') : ok).focus({ preventScroll: true });
+    }
+
+    const lbSay = text => lbEl('p', { className: 'sg-serif ask-say', textContent: text });
+
+    async function startJob(action, body) {
+      lb.running = true;
+      renderLbActions();
+      lbStatus('Starting…');
+      try {
+        await api('/library/' + action, { method: 'POST', body, timeout: 120000 });
+      } catch (e) {
+        lb.running = false;
+        lb.afterJob = null;
+        renderLbActions();
+        const message = 'Could not start. ' + _extractError(e);
+        lbStatus(message);
+        lbId('putSay').textContent = message;
+        return;
+      }
+      followJob();
+    }
+
+    // Send, take off, show or update: ask for a matte only if something is sent.
+    function askTransfer(action) {
+      const target = lbTarget();
+      const n = lb.selected.size || lb.images.length;
+      const words = {
+        load: ['load onto the Frame', 'Load', `${lbPlural(n)} to copy. Pictures already there are skipped; nothing is removed.`],
+        unload: ['take off the Frame?', 'Take off', `${lbPlural(n)} come off the Frame. Your files are not changed.`],
+        update: ['update the Frame?', 'Update', 'The cropped picture is sent and the old copy is removed.'],
+        display: ['show it', 'Show', 'It is copied to the Frame if needed, then shown. Any slideshow stops.'],
+      }[action];
+      if (action === 'display' && lb.onTv[target.paths?.[0]]) { startJob(action, target); return; }
+      const matte = action === 'unload' ? null : matteSelect(target.collection);
+      const nodes = [lbSay(words[2])];
+      if (matte) nodes.push(lbEl('label', { className: 'dlg-field' }, 'Matte', matte));
+      openLbForm(words[0], nodes, words[1],
+        () => () => startJob(action, matte ? { ...target, matte: matte.value } : target),
+        { danger: action === 'unload' });
+    }
+
+    // One job at a time runs on the server; this only reports it.
+    async function followJob() {
       if (putPolling) return;
       putPolling = true;
+      lb.running = true;
+      renderLbActions();
       let failures = 0;
-      while (putPolling) {
+      let job = null;
+      while (true) {
         try {
-          const job = await api('/library/status');
+          job = await api('/library/status');
           failures = 0;
-          const count = job.total ? ` ${job.done} of ${job.total}` : '';
-          document.getElementById('putSay').textContent = job.state === 'running' ? `${job.step}${count}` : job.message;
-          if (job.state !== 'running') {
-            putPolling = false;
-            toast(job.message, job.state === 'done' ? 'success' : 'error');
-            if (job.state === 'done') closeLibraryDialogs();
-            await loadArtworkMeta();
-            loadArt();
-            loadCollections();
-            return;
-          }
-        } catch (err) {
-          console.debug('library status failed:', err);
-          if (++failures >= 5) {
-            putPolling = false;
-            document.getElementById('putSay').textContent = 'Lost contact with Docent. Open the menu to check again.';
-            return;
-          }
+          if (job.state !== 'running') break;
+          const text = job.step + (job.total ? ` ${job.done} of ${job.total}` : '');
+          lbStatus(text + '… Keep Docent running.');
+          lbId('putSay').textContent = text;
+        } catch (e) {
+          console.debug('library status failed:', e);
+          if (++failures >= 5) { job = { state: 'error', message: 'Lost contact with Docent.' }; break; }
         }
         await new Promise(r => setTimeout(r, 1000));
       }
+      putPolling = false;
+      lb.running = false;
+      lb.selected.clear();
+      lbStatus(job.message || '');
+      lbId('putSay').textContent = job.message || '';
+      toast(job.message, job.state === 'done' ? 'success' : 'error', 6000);
+      if (job.state === 'done') lbId('putModal').classList.remove('active');
+      const after = lb.afterJob;
+      lb.afterJob = null;
+      if (after && job.state === 'done') await after();
+      // The TV can reuse IDs, so forget thumbnails held by the page.
+      Object.keys(thumbCache).forEach(id => delete thumbCache[id]);
+      await loadArtworkMeta();
+      loadArt();
+      loadCollections();
+      if (libraryViewActive()) { renderLbGrid(); refreshOnTv(); refreshSlideshowState(); }
+    }
+
+    // --- Slideshow (the TV runs it; Docent only sets it) ---
+
+    async function refreshSlideshowState() {
+      const state = lbId('lbSlideState');
+      try {
+        const s = await api('/slideshow', { timeout: 90000 });
+        state.textContent = s.running
+          ? `Slideshow every ${LB_INTERVALS[s.interval] || s.interval + ' minutes'}${s.shuffle ? ', shuffled' : ''}`
+          : 'Slideshow off';
+      } catch (e) {
+        console.debug('slideshow status failed:', e);
+        state.textContent = 'Slideshow: could not ask the Frame';
+      }
+    }
+
+    async function setLbSlideshow(duration) {
+      lbId('lbSlideState').textContent = 'Updating the slideshow…';
+      try {
+        await api('/slideshow', { method: 'POST', body: { duration, shuffle: lbId('lbSlideShuffle').checked, category_id: 'MY-C0002' }, timeout: 90000 });
+        toast(duration ? 'Slideshow started' : 'Slideshow stopped', 'success');
+      } catch (e) {
+        toast('Could not change the slideshow. ' + _extractError(e), 'error');
+      }
+      refreshSlideshowState();
+    }
+
+    // --- Files and folders ---
+
+    // Make a change to the folder, then read it again. Returns the reply or null.
+    async function changeLibrary(path, body, done, method = 'POST') {
+      let reply = null;
+      try {
+        reply = await api(path, { method, body, timeout: 300000 });
+        if (done) toast(done, 'success');
+      } catch (e) {
+        toast(_extractError(e), 'error', 8000);
+      }
+      lb.selected.clear();
+      await openLibraryView();
+      return reply;
+    }
+
+    async function addLibraryFiles(fileList) {
+      const files = [...fileList];
+      if (!files.length) return;
+      if (!libraryInfo?.available || lb.running) { toast('The library is not ready for new pictures yet.', 'info'); return; }
+      const collection = lb.collection || '';
+      let added = 0;
+      const failed = [];
+      for (const [index, file] of files.entries()) {
+        lbStatus(`Adding ${index + 1} of ${files.length} to ${lbLabel(collection)}…`);
+        const form = new FormData();
+        form.append('collection', collection);
+        form.append('files', file);
+        try {
+          const reply = await api('/library/files', { method: 'POST', body: form, timeout: 300000 });
+          added += reply.added.length;
+          failed.push(...reply.errors.map(x => `${x.name}: ${x.error}`));
+        } catch (e) {
+          failed.push(`${file.name}: ${_extractError(e)}`);
+        }
+      }
+      await openLibraryView();
+      lbStatus(`Added ${lbPlural(added)}.` + (failed.length ? ` Not added: ${failed.join('; ')}` : ''));
+    }
+
+    function onLbFiles(input) {
+      addLibraryFiles(input.files).finally(() => { input.value = ''; });
+    }
+
+    async function renameLbImage() {
+      const [path] = lb.selected;
+      const file = path.split('/').pop();
+      const name = await ask({ headline: 'rename it', body: file, act: 'Rename', input: { label: 'New name', value: file.slice(0, file.lastIndexOf('.')) } });
+      if (name) changeLibrary('/library/files/rename', { path, name }, 'Renamed');
+    }
+
+    function transferLbFiles(kind) {
+      const paths = [...lb.selected];
+      const verb = kind === 'move' ? 'Move' : 'Copy';
+      const select = lbEl('select', {}, ...['', ...libraryInfo.collections.map(c => c.name).filter(Boolean)].map(n => new Option(n || 'Top folder', n)));
+      openLbForm(`${verb.toLowerCase()} pictures`,
+        [lbSay(`${lbPlural(paths.length)}. A file with the same name is kept; the new one gets a number.`),
+         lbEl('label', { className: 'dlg-field' }, 'To', select)],
+        verb, () => () => changeLibrary(`/library/files/${kind}`, { paths, collection: select.value }, kind === 'move' ? 'Moved' : 'Copied'));
+    }
+
+    const lbBackupNote = () => libraryInfo.backups
+      ? 'A copy is kept in the .backups folder, and you can restore it.'
+      : 'Backups are off. This cannot be undone.';
+
+    // Ask about the Frame copies, take them off if wanted, and only then delete.
+    function confirmLbDelete(headline, question, paths, remove) {
+      const onTv = paths.filter(p => lb.onTv[p] || lb.outdated[p]);
+      const box = lbEl('input', { type: 'checkbox' });
+      const nodes = [lbSay(`${question} ${lbBackupNote()}`)];
+      if (onTv.length) nodes.push(lbEl('label', { className: 'lib-check' }, box, `Also take ${lbPlural(onTv.length)} off the Frame`));
+      openLbForm(headline, nodes, 'Delete', () => () => {
+        if (!box.checked) return remove();
+        lb.afterJob = remove;
+        return startJob('unload', { paths: onTv });
+      }, { danger: true });
+    }
+
+    function deleteLbFiles() {
+      const paths = [...lb.selected];
+      confirmLbDelete('delete them?', `${lbPlural(paths.length)} will be deleted from your folder.`, paths,
+        () => changeLibrary('/library/files/delete', { paths }, 'Deleted'));
+    }
+
+    async function newLbFolder() {
+      closeMenus();
+      const name = await ask({ headline: 'new folder', act: 'Create', input: { label: 'Folder name' } });
+      if (name && await changeLibrary('/library/collections', { name }, 'Folder created')) openLbCollection(name);
+    }
+
+    async function renameLbFolder() {
+      closeMenus();
+      const name = lb.collection;
+      const wanted = await ask({ headline: 'rename folder', act: 'Rename', input: { label: 'Folder name', value: name } });
+      if (!wanted || wanted === name) return;
+      const reply = await changeLibrary('/library/collections', { name, new_name: wanted }, 'Renamed', 'PUT');
+      if (reply) { await loadCollections(); openLbCollection(reply.name); }
+    }
+
+    function deleteLbFolder() {
+      closeMenus();
+      const name = lb.collection;
+      const paths = lb.images.map(i => i.path);
+      confirmLbDelete('delete folder?', `“${name}” and its ${lbPlural(paths.length)} will be deleted.`, paths, async () => {
+        const reply = await changeLibrary('/library/collections/delete', { name }, 'Folder deleted');
+        if (reply && !reply.folder_removed) lbStatus(`The pictures were deleted. “${name}” was kept because it holds other files.`);
+      });
+    }
+
+    function cropLbImage() {
+      const [path] = lb.selected;
+      const wasOnTv = Boolean(lb.onTv[path] || lb.outdated[path]);
+      const image = lbEl('img', { alt: path, draggable: false });
+      const frame = lbEl('div', { className: 'lb-crop-frame', title: 'Drag to move' });
+      const size = lbEl('input', { type: 'range', min: 20, max: 100, value: 100 });
+      const box = { left: 0, top: 0, width: 1 };  // fractions of the picture
+      let widest = 0;
+      const height = () => box.width * image.naturalWidth / (16 / 9) / image.naturalHeight;
+      const draw = () => {
+        box.left = Math.min(Math.max(box.left, 0), 1 - box.width);
+        box.top = Math.min(Math.max(box.top, 0), Math.max(0, 1 - height()));
+        Object.assign(frame.style, { left: `${box.left * 100}%`, top: `${box.top * 100}%`, width: `${box.width * 100}%`, height: `${height() * 100}%` });
+      };
+      image.onload = () => {
+        widest = Math.min(1, image.naturalHeight * (16 / 9) / image.naturalWidth);
+        box.width = widest;
+        box.left = (1 - box.width) / 2;
+        box.top = (1 - height()) / 2;
+        draw();
+      };
+      image.src = `/api/library/preview?path=${encodeURIComponent(path)}&v=${lb.version}`;
+      size.oninput = () => {
+        if (!widest) return;
+        const x = box.left + box.width / 2, y = box.top + height() / 2;
+        box.width = widest * size.value / 100;
+        box.left = x - box.width / 2;
+        box.top = y - height() / 2;
+        draw();
+      };
+      frame.onpointerdown = start => {
+        start.preventDefault();
+        frame.setPointerCapture(start.pointerId);
+        const from = { x: start.clientX, y: start.clientY, left: box.left, top: box.top };
+        frame.onpointermove = move => {
+          box.left = from.left + (move.clientX - from.x) / image.clientWidth;
+          box.top = from.top + (move.clientY - from.y) / image.clientHeight;
+          draw();
+        };
+        frame.onpointerup = frame.onpointercancel = () => { frame.onpointermove = null; };
+      };
+      openLbForm('crop it',
+        [lbEl('div', { className: 'lb-crop' }, image, frame), lbEl('label', { className: 'dlg-field' }, 'Size', size), lbSay(lbBackupNote())],
+        'Crop', () => {
+          if (!widest) return false;
+          return async () => {
+            const reply = await changeLibrary('/library/crop', { path, ...box }, 'Cropped');
+            if (reply && wasOnTv) {
+              openLbForm('update the Frame?', [lbSay('The Frame still shows the picture as it was. You can also do this later.')],
+                'Update', () => () => { lb.selected = new Set([path]); askTransfer('update'); });
+            }
+          };
+        });
+    }
+
+    async function openLbRestore() {
+      closeMenus();
+      let backups;
+      try {
+        ({ backups } = await api('/library/backups', { timeout: 120000 }));
+      } catch (e) {
+        toast(_extractError(e), 'error', 8000);
+        return;
+      }
+      const rows = backups.map(entry => {
+        const when = entry.saved.replace(/(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)\d\d/, '$1-$2-$3 $4:$5');
+        const button = lbEl('button', { type: 'button', textContent: 'Restore', title: 'Nothing is overwritten' });
+        button.onclick = () => { closeLibraryDialogs(); changeLibrary('/library/backups/restore', { id: entry.id }, 'Restored'); };
+        return lbEl('div', { className: 'lb-restore' },
+          lbEl('img', { loading: 'lazy', alt: '', src: '/api/library/backups/thumb?id=' + encodeURIComponent(entry.id) }),
+          lbEl('span', { textContent: `${entry.name}, ${lbLabel(entry.collection)}, saved ${when}` }), button);
+      });
+      openLbForm('restore', rows.length ? [lbEl('div', { className: 'lb-restore-list' }, ...rows)] : [lbSay('There are no backups yet.')], null, null);
+    }
+
+    function setLbBackups(on) {
+      changeLibrary('/library/options', { backups: on }, on ? 'Backups on' : 'Backups off', 'PUT');
+    }
+
+    // The folder chooser was used: start again from the top of the new folder.
+    function afterFolderChange() {
+      lb.collection = null;
+      lb.selected.clear();
+      lb.onTv = {};
+      lb.outdated = {};
+      if (libraryViewActive()) openLibraryView();
     }
 
     async function stopSlideshow() {
@@ -4109,6 +4688,7 @@
         renderCollectionFilter();
         closeLibraryDialogs();
         toast('Folder set. Its sub-folders are in the collection menu.', 'success');
+        afterFolderChange();
       } catch (e) {
         toast('Could not use that folder. ' + _extractError(e), 'error');
       }
@@ -4124,6 +4704,7 @@
         renderCollectionFilter();
         closeLibraryDialogs();
         toast('Folder set. Its sub-folders are in the collection menu.', 'success');
+        afterFolderChange();
       } catch (e) {
         toast('Could not open the dialog. Choose from the list instead.', 'error');
       } finally {
@@ -4283,6 +4864,7 @@
       _dragDepth = 0;
       globalDropOverlay.classList.remove('visible');
       const files = e.dataTransfer.files;
+      if (libraryViewActive()) { addLibraryFiles(files); return; }
       if (files && files.length) {
         openUploadDrawer();
         handleFiles(files);
@@ -6549,7 +7131,7 @@
         if (e.key === 'Escape') closeAsk(false);
         return;
       }
-      if (document.querySelector('#putModal.active, #folderModal.active')) {
+      if (document.querySelector('#putModal.active, #folderModal.active, #lbFormModal.active')) {
         if (e.key === 'Escape') closeLibraryDialogs();
         return;
       }
@@ -6575,6 +7157,8 @@
         }
         return;
       }
+
+      if (libraryViewActive() && e.key !== 'Escape') return;
 
       if (lightboxOpen) {
         if (e.key === 'ArrowLeft') { navigateDetail(-1); openLightbox(); return; }
