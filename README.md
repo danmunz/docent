@@ -162,7 +162,8 @@ Copy `.env.example` to `.env` and edit:
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `DOCENT_TV_IP` | *(required)* | Your Samsung Frame TV's IP address |
+| `DOCENT_TV_IP` | *(found automatically)* | Your Samsung Frame TV's IP address. If it is unset or the TV has moved, Docent searches the local network and remembers the TV in `tv_state.json`. With more than one Frame, set it. |
+| `DOCENT_TV_DISCOVERY` | `1` | Set to `0` to never search the network for the TV. |
 | `DOCENT_TV_MAC` | *(unset)* | TV's MAC address. When set, Docent sends a Wake-on-LAN packet to wake a sleeping Frame before retrying a connection. Find it with `arp -n <tv-ip>`. |
 | `DOCENT_TV_PORT` | `8001` | TV WebSocket port |
 | `DOCENT_TV_TIMEOUT` | `10` | Per-attempt TV connection/operation timeout in seconds |

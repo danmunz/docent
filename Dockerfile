@@ -14,7 +14,7 @@ WORKDIR /app
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev
 
-COPY server.py index.html ./
+COPY server.py tv_discovery.py index.html ./
 COPY assets/ assets/
 
 ENV DOCENT_DATA_DIR=/data
