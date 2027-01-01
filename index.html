@@ -1015,6 +1015,16 @@
 
   /* --- Ask: confirmations and small prompts --- */
   .ask-modal { z-index: 600; }
+  .sg-popmenu .menu-label { padding: 6px 12px 2px; font-size: 15px; font-weight: 600; color: var(--sg-muted); }
+  #collectionMenu { max-height: min(70vh, 560px); overflow-y: auto; }
+  .lib-check { display: flex; align-items: flex-start; gap: 10px; font-size: 18px; }
+  .lib-check input { width: 20px; height: 20px; margin-top: 2px; flex: none; }
+  .lib-path { font-size: 17px; overflow-wrap: anywhere; }
+  .lib-places { display: flex; flex-wrap: wrap; gap: 8px; }
+  .lib-folders { max-height: 40vh; overflow-y: auto; display: flex; flex-direction: column; border: 2px solid var(--sg-ink); }
+  .lib-folders button { text-align: left; justify-content: flex-start; padding: 10px 12px; border: 0; border-radius: 0; background: none; overflow-wrap: anywhere; }
+  .lib-folders button:hover { background: rgba(28, 26, 23, .08); }
+  .lib-folders p { padding: 10px 12px; color: var(--sg-muted); }
   .ask-sheet { margin-top: clamp(0px, 6vw, 90px); width: min(540px, 100%); }
   .ask-sheet .sg-dhead { padding: 18px 20px 20px; }
   .ask-title { position: relative; z-index: 1; font-size: clamp(34px, 9cqw, 50px); line-height: .94; text-wrap: balance; overflow-wrap: anywhere; }
@@ -1688,6 +1698,48 @@
     </section>
   </div>
 
+  <div class="sg-modal ask-modal" id="putModal" onclick="if (event.target === this) closeLibraryDialogs()">
+    <section class="sg-sheet ask-sheet" role="dialog" aria-modal="true" aria-labelledby="putModalHead">
+      <div class="sg-dhead sg-field" style="--pop: var(--sg-ochre-pale)">
+        <span class="sg-grain" aria-hidden="true"></span>
+        <h2 class="sg-head ask-title" id="putModalHead">put it on the Frame?</h2>
+      </div>
+      <div class="dlg-body ask-body">
+        <p class="sg-serif ask-say" id="putSay" role="status"></p>
+        <div id="putOptions" hidden>
+          <label class="dlg-field">Change picture every
+            <select id="putInterval"><option value="3">3 minutes</option><option value="15" selected>15 minutes</option><option value="60">1 hour</option><option value="720">12 hours</option><option value="1440">1 day</option></select>
+          </label>
+          <label class="lib-check"><input type="checkbox" id="putShuffle" checked>Shuffle</label>
+          <label class="lib-check" id="putUnknownWrap" hidden><input type="checkbox" id="putUnknown"><span id="putUnknownText"></span></label>
+        </div>
+        <div class="ask-btns">
+          <button class="dlg-big" id="putCancel" onclick="closeLibraryDialogs()">Cancel</button>
+          <button class="sg-solid dlg-big" id="putGo" onclick="putOnFrame()" hidden>Put on Frame</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="sg-modal ask-modal" id="folderModal" onclick="if (event.target === this) closeLibraryDialogs()">
+    <section class="sg-sheet ask-sheet" role="dialog" aria-modal="true" aria-labelledby="folderModalHead">
+      <div class="sg-dhead sg-field" style="--pop: var(--sg-ochre-pale)">
+        <span class="sg-grain" aria-hidden="true"></span>
+        <h2 class="sg-head ask-title" id="folderModalHead">choose a folder</h2>
+      </div>
+      <div class="dlg-body ask-body">
+        <p class="lib-path" id="folderPath"></p>
+        <div class="lib-places" id="folderPlaces"></div>
+        <div class="lib-folders" id="folderList"></div>
+        <div class="ask-btns">
+          <button class="dlg-big" id="folderNative" onclick="pickFolderNative()" hidden>Open system dialog</button>
+          <button class="dlg-big" onclick="closeLibraryDialogs()">Cancel</button>
+          <button class="sg-solid dlg-big" id="folderUse" onclick="useFolder()">Use this folder</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
   <div class="sg-modal ask-modal" id="askModal" onclick="if (event.target === this) closeAsk(false)">
     <section class="sg-sheet ask-sheet" role="alertdialog" aria-modal="true" aria-labelledby="askHead" aria-describedby="askBody">
       <div class="sg-dhead sg-field" id="askHeadWrap">
@@ -2247,6 +2299,7 @@
       loadArt();
       loadMattes();
       loadCollections();
+      loadLibrary();
       lookInit();
 
       const savedSize = storeGet('thumbSize');
@@ -3848,7 +3901,8 @@
         (active
           ? `<button onclick="closeMenus(); renameActiveCollection()">Rename ${esc(active.name)}</button>` +
             `<button class="danger" onclick="closeMenus(); deleteActiveCollection()">Delete ${esc(active.name)}</button>`
-          : '');
+          : '') +
+        libraryMenu();
     }
 
     // Rename or delete the collection being shown. Deleting one never touches
@@ -3896,6 +3950,185 @@
     function toggleCollectionMenu(e) {
       e.stopPropagation();
       toggleMenu('collectionMenu', e.currentTarget);
+      loadLibrary(); // pictures may have been added to the folder since
+    }
+
+    // --- Folder library: put a folder of pictures on the Frame ---
+
+    let libraryInfo = null;
+    let folderShown = null;
+    let putPlan = null;
+    let putName = '';
+    let putPolling = false;
+
+    async function loadLibrary() {
+      try {
+        libraryInfo = await api('/library');
+        renderCollectionFilter();
+      } catch (err) { console.debug('loadLibrary failed:', err); }
+    }
+
+    // Folder names come from disk, so they travel in data attributes, never
+    // inside the script of an onclick.
+    function libraryMenu() {
+      const lib = libraryInfo;
+      if (!lib) return '';
+      let html = '<span class="rule" aria-hidden="true"></span><span class="menu-label">From your folder</span>';
+      if (lib.configured && !lib.available) html += '<span class="menu-label">The folder is not reachable</span>';
+      html += lib.collections.map(c =>
+        `<button data-name="${esc(c.name)}" onclick="closeMenus(); openPutOnFrame(this.dataset.name)">` +
+        `<span>${esc(c.name || 'Loose pictures')}</span><span class="count">${c.count}</span></button>`).join('');
+      html += `<button class="add" onclick="closeMenus(); openFolderChooser()">${lib.configured ? 'Change folder' : 'Choose a folder'}</button>`;
+      if (lib.configured) html += '<button onclick="closeMenus(); stopSlideshow()">Stop slideshow</button>';
+      return html;
+    }
+
+    function closeLibraryDialogs() {
+      document.getElementById('putModal').classList.remove('active');
+      document.getElementById('folderModal').classList.remove('active');
+    }
+
+    async function openPutOnFrame(name) {
+      putName = name;
+      putPlan = null;
+      const say = document.getElementById('putSay');
+      document.getElementById('putOptions').hidden = true;
+      document.getElementById('putGo').hidden = true;
+      document.getElementById('putCancel').textContent = 'Cancel';
+      document.getElementById('putModal').classList.add('active');
+      document.getElementById('putCancel').focus({ preventScroll: true });
+      if (putPolling) { followPut(); return; }
+      say.textContent = 'Checking the Frame. A large collection takes a minute.';
+      try {
+        const plan = await api('/library/plan', { method: 'POST', body: { collection: name }, timeout: 300000 });
+        if (putName !== name) return;
+        putPlan = plan;
+        const unknown = plan.unknown.length;
+        const pictures = n => `${n} picture${n === 1 ? '' : 's'}`;
+        say.textContent = `${name || 'Loose pictures'}: ${pictures(plan.upload)} to send, ${plan.keep} already there, ` +
+          `${pictures(plan.delete)} from your folder to take off.`;
+        document.getElementById('putUnknownWrap').hidden = !unknown;
+        document.getElementById('putUnknown').checked = false;
+        document.getElementById('putUnknownText').textContent =
+          `Also remove ${pictures(unknown)} that ${unknown === 1 ? 'is' : 'are'} not in your folder. Docent has no copy, so this cannot be undone.`;
+        document.getElementById('putOptions').hidden = false;
+        document.getElementById('putGo').hidden = false;
+      } catch (e) {
+        say.textContent = 'Could not check the Frame. ' + _extractError(e);
+      }
+    }
+
+    async function putOnFrame() {
+      if (!putPlan) return;
+      document.getElementById('putOptions').hidden = true;
+      document.getElementById('putGo').hidden = true;
+      try {
+        await api('/library/show', { method: 'POST', body: {
+          collection: putName,
+          interval: Number(document.getElementById('putInterval').value),
+          shuffle: document.getElementById('putShuffle').checked,
+          delete_unknown: document.getElementById('putUnknown').checked ? putPlan.unknown : [],
+        } });
+        followPut();
+      } catch (e) {
+        document.getElementById('putSay').textContent = 'Could not start. ' + _extractError(e);
+      }
+    }
+
+    // The server keeps working if the dialog is closed; this only reports it.
+    async function followPut() {
+      document.getElementById('putCancel').textContent = 'Close';
+      if (putPolling) return;
+      putPolling = true;
+      let failures = 0;
+      while (putPolling) {
+        try {
+          const job = await api('/library/status');
+          failures = 0;
+          const count = job.total ? ` ${job.done} of ${job.total}` : '';
+          document.getElementById('putSay').textContent = job.state === 'running' ? `${job.step}${count}` : job.message;
+          if (job.state !== 'running') {
+            putPolling = false;
+            toast(job.message, job.state === 'done' ? 'success' : 'error');
+            if (job.state === 'done') closeLibraryDialogs();
+            await loadArtworkMeta();
+            loadArt();
+            loadCollections();
+            return;
+          }
+        } catch (err) {
+          console.debug('library status failed:', err);
+          if (++failures >= 5) {
+            putPolling = false;
+            document.getElementById('putSay').textContent = 'Lost contact with Docent. Open the menu to check again.';
+            return;
+          }
+        }
+        await new Promise(r => setTimeout(r, 1000));
+      }
+    }
+
+    async function stopSlideshow() {
+      try {
+        await api('/slideshow', { method: 'POST', body: { duration: 0 }, timeout: 90000 });
+        toast('Slideshow stopped', 'success');
+      } catch (e) {
+        toast('Could not stop the slideshow. ' + _extractError(e), 'error');
+      }
+    }
+
+    async function openFolderChooser() {
+      document.getElementById('folderModal').classList.add('active');
+      document.getElementById('folderNative').hidden = !libraryInfo?.native_picker;
+      await browseFolder(libraryInfo?.available ? libraryInfo.root : '');
+    }
+
+    async function browseFolder(path) {
+      let data;
+      try {
+        data = await api('/library/browse?path=' + encodeURIComponent(path || ''));
+      } catch (e) {
+        if (path) return browseFolder(''); // outside the places offered, or gone
+        toast('Could not list folders. ' + _extractError(e), 'error');
+        return;
+      }
+      folderShown = data.path;
+      document.getElementById('folderPath').textContent = data.path;
+      const go = (p, label) => `<button data-path="${esc(p)}" onclick="browseFolder(this.dataset.path)">${esc(label)}</button>`;
+      document.getElementById('folderPlaces').innerHTML =
+        (data.parent ? go(data.parent, 'Up one folder') : '') + data.places.map(p => go(p, p)).join('');
+      const join = name => data.path.replace(/[\\/]$/, '') + (data.path.includes('\\') ? '\\' : '/') + name;
+      document.getElementById('folderList').innerHTML =
+        data.folders.map(f => go(join(f), f)).join('') || '<p>No folders inside this one.</p>';
+      document.getElementById('folderUse').focus({ preventScroll: true });
+    }
+
+    async function useFolder() {
+      try {
+        libraryInfo = { ...libraryInfo, ...await api('/library/settings', { method: 'PUT', body: { root: folderShown } }) };
+        renderCollectionFilter();
+        closeLibraryDialogs();
+        toast('Folder set. Its sub-folders are in the collection menu.', 'success');
+      } catch (e) {
+        toast('Could not use that folder. ' + _extractError(e), 'error');
+      }
+    }
+
+    async function pickFolderNative() {
+      const button = document.getElementById('folderNative');
+      button.disabled = true;
+      try {
+        const result = await api('/library/pick', { method: 'POST', body: {}, timeout: 660000 });
+        if (result.cancelled) return;
+        libraryInfo = result;
+        renderCollectionFilter();
+        closeLibraryDialogs();
+        toast('Folder set. Its sub-folders are in the collection menu.', 'success');
+      } catch (e) {
+        toast('Could not open the dialog. Choose from the list instead.', 'error');
+      } finally {
+        button.disabled = false;
+      }
     }
 
     function filterByCollection(id) {
@@ -6314,6 +6547,10 @@
 
       if (document.getElementById('askModal').classList.contains('active')) {
         if (e.key === 'Escape') closeAsk(false);
+        return;
+      }
+      if (document.querySelector('#putModal.active, #folderModal.active')) {
+        if (e.key === 'Escape') closeLibraryDialogs();
         return;
       }
       const lightboxOpen = document.getElementById('lightbox').classList.contains('active');

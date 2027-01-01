@@ -13,6 +13,7 @@ import queue
 import random
 import re
 import socket
+import sys
 import tempfile
 import threading
 import time
@@ -34,6 +35,8 @@ from starlette.staticfiles import StaticFiles
 from PIL import Image, UnidentifiedImageError
 from samsungtvws import SamsungTVWS
 from samsungtvws.exceptions import ConnectionFailure, ResponseError
+
+import library_routes
 
 try:
     from dotenv import load_dotenv
@@ -70,6 +73,9 @@ ARTWORK_META_FILE = DATA_DIR / "artwork_meta.json"
 AI_CONFIG_FILE = DATA_DIR / "ai_config.json"
 API_USAGE_FILE = DATA_DIR / "api_usage.json"
 DRIVE_SYNC_FILE = DATA_DIR / "drive_sync.json"
+# Folder library: each sub-folder is a collection that can be put on the TV.
+LIBRARY_DIR = Path(os.environ["DOCENT_LIBRARY_DIR"]) if os.environ.get("DOCENT_LIBRARY_DIR") else None
+LIBRARY_STATE_FILE = DATA_DIR / "library_state.json"
 ATMOSPHERE_HISTORY_FILE = DATA_DIR / "atmosphere_history.json"
 ATMOSPHERE_HISTORY_MAX = 200
 
@@ -685,6 +691,11 @@ async def log_requests(request: Request, call_next):
     duration = time.time() - start
     log.info("%s %s %d %.2fs", request.method, request.url.path, response.status_code, duration)
     return response
+
+
+# Passing this module in avoids a circular import, including under
+# ``python server.py`` where it is named ``__main__``.
+app.include_router(library_routes.build_router(sys.modules[__name__]))
 
 
 # --- Static frontend ---

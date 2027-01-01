@@ -164,6 +164,7 @@ Copy `.env.example` to `.env` and edit:
 |----------|---------|-------------|
 | `DOCENT_TV_IP` | *(required)* | Your Samsung Frame TV's IP address |
 | `DOCENT_TV_MAC` | *(unset)* | TV's MAC address. When set, Docent sends a Wake-on-LAN packet to wake a sleeping Frame before retrying a connection. Find it with `arp -n <tv-ip>`. |
+| `DOCENT_LIBRARY_DIR` | *(unset)* | Folder library: each sub-folder is a collection you can put on the Frame. It can also be chosen in the app. |
 | `DOCENT_TV_PORT` | `8001` | TV WebSocket port |
 | `DOCENT_TV_TIMEOUT` | `10` | Per-attempt TV connection/operation timeout in seconds |
 | `DOCENT_TV_ATTEMPTS` | `3` | How many times to retry establishing a TV connection (the Frame often accepts the socket without answering the art handshake) |
@@ -296,3 +297,9 @@ Inspired by **[ha-samsungtv-smart](https://github.com/TheFab21/ha-samsungtv-smar
 ## License
 
 [MIT](LICENSE)
+
+## Folder library
+
+Keep more art than the Frame holds in a folder on disk (a network share works), one sub-folder per set. Choose the folder from the collection menu, then pick a sub-folder: Docent sends what is missing, takes the other folder's pictures off and starts the TV's slideshow. Pictures that are not in your folder stay on the Frame unless you tick the box to remove them. Docent only reads the folder.
+
+The list of folders works in any browser. A system folder dialog is also offered when the browser is on the computer running Docent (macOS, Windows, or Linux with `zenity` or `kdialog`). Docent has no sign-in: anyone who can open it can list folder names in these places.
