@@ -1032,6 +1032,8 @@
   .lb-folders .count { color: var(--sg-muted); }
   .lb-side-acts { display: flex; flex-direction: column; gap: 6px; }
   @media (max-width: 700px) { .lb-side { max-width: none; } }
+  #libraryView > #lbBack { align-self: flex-start; margin-bottom: -16px; }
+  body.library-view .logo-lockup { cursor: pointer; }
   .lb-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .lb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 14px; }
   .lb-card { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 0; overflow: hidden; border-radius: 0; background: var(--sg-white); }
@@ -1210,7 +1212,7 @@
   <a class="sg-skip" href="#collection">Skip to your collection</a>
   <header>
     <div class="header-in">
-      <div class="logo-lockup">
+      <div class="logo-lockup" onclick="if (libraryViewActive()) setLibraryView(false)" title="Docent home">
         <img class="logo-mark" id="logoMark" src="/assets/logo/docent-logo.png" alt="">
         <h1>Docent</h1>
       </div>
@@ -1393,6 +1395,7 @@
   </section>
 
   <section class="collection" id="libraryView" aria-labelledby="lbTitle" hidden>
+    <button id="lbBack" onclick="setLibraryView(false)">← Back to the Frame</button>
     <div class="collection-head">
       <h2 class="sg-head collection-title" id="lbTitle">library <span class="sg-light" id="lbCount"></span></h2>
       <div class="toolbar">
@@ -2405,7 +2408,6 @@
       loadCollections();
       loadLibrary();
       lookInit();
-      if (storeGet('view') === 'library') setLibraryView(true);
 
       const savedSize = storeGet('thumbSize');
       setZoom(savedSize === null ? 1 : savedSize);
@@ -4099,6 +4101,8 @@
       if (typeof target === 'string') target = { collection: target };
       lb.target = target;
       putPlan = null;
+      recallSlideChoice();
+      refreshSlideshowState();
       const say = document.getElementById('putSay');
       document.getElementById('putOptions').hidden = true;
       document.getElementById('putGo').hidden = true;
@@ -4131,6 +4135,7 @@
 
     function putOnFrame() {
       if (!putPlan) return;
+      showSlideChoice(Number(lbId('putInterval').value), lbId('putShuffle').checked);
       document.getElementById('putOptions').hidden = true;
       document.getElementById('putGo').hidden = true;
       startJob('show', {
@@ -4168,9 +4173,8 @@
       document.body.classList.toggle('library-view', on);
       lbId('libraryView').hidden = !on;
       lbId('btnLibrary').setAttribute('aria-pressed', String(on));
-      storeSet('view', on ? 'library' : 'frame');
       window.scrollTo(0, 0);
-      if (on) { openLibraryView(); refreshSlideshowState(); }
+      if (on) { recallSlideChoice(); openLibraryView(); refreshSlideshowState(); }
     }
 
     function lbStatus(text) { lbId('lbStatus').textContent = text; }
@@ -4431,12 +4435,30 @@
 
     // --- Slideshow (the TV runs it; Docent only sets it) ---
 
+    // Both time pickers show what the TV is running, else what was last chosen.
+    function showSlideChoice(interval, shuffle) {
+      for (const [select, box] of [['lbSlideInterval', 'lbSlideShuffle'], ['putInterval', 'putShuffle']]) {
+        const picker = lbId(select);
+        if (![...picker.options].some(o => o.value === String(interval))) picker.add(new Option(`${interval} minutes`, interval));
+        picker.value = String(interval);
+        lbId(box).checked = shuffle;
+      }
+      storeSet('slideInterval', String(interval));
+      storeSet('slideShuffle', String(shuffle));
+    }
+
+    function recallSlideChoice() {
+      const interval = Number(storeGet('slideInterval'));
+      if (interval) showSlideChoice(interval, storeGet('slideShuffle') !== 'false');
+    }
+
     async function refreshSlideshowState() {
       const state = lbId('lbSlideState');
       try {
         const s = await api('/slideshow', { timeout: 90000 });
+        if (s.running) showSlideChoice(s.interval, s.shuffle);
         state.textContent = s.running
-          ? `Slideshow every ${LB_INTERVALS[s.interval] || s.interval + ' minutes'}${s.shuffle ? ', shuffled' : ''}`
+          ? `Slideshow every ${(LB_INTERVALS[s.interval] || s.interval + ' minutes').replace(/^1 /, '')}${s.shuffle ? ', shuffled' : ''}`
           : 'Slideshow off';
       } catch (e) {
         console.debug('slideshow status failed:', e);
@@ -4445,6 +4467,7 @@
     }
 
     async function setLbSlideshow(duration) {
+      if (duration) showSlideChoice(duration, lbId('lbSlideShuffle').checked);
       lbId('lbSlideState').textContent = 'Updating the slideshow…';
       try {
         await api('/slideshow', { method: 'POST', body: { duration, shuffle: lbId('lbSlideShuffle').checked, category_id: 'MY-C0002' }, timeout: 90000 });
