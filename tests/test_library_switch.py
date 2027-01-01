@@ -379,7 +379,7 @@ async def test_chooser_failure_is_reported(client, lib, chooser):
 async def test_chooser_is_only_offered_to_a_browser_on_this_computer(lib, chooser):
     from httpx import ASGITransport, AsyncClient
 
-    remote = ASGITransport(app=server.app, client=("10.0.1.50", 5000))
+    remote = ASGITransport(app=server.app, client=("192.0.2.50", 5000))
     async with AsyncClient(transport=remote, base_url="http://test") as other:
         assert (await other.get("/api/library")).json()["native_picker"] is False
         assert (await other.post("/api/library/pick", json={})).status_code == 403
